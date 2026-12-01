@@ -5,7 +5,7 @@ import { Clock } from "lucide-react";
 import { LocalDateTime } from "@/components/local-date-time";
 import { useMinuteNow } from "@/hooks/use-minute-now";
 import { formatTimeLeft, formatTimeLeftSpoken } from "@/lib/format";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import type { Auction, AuctionStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -29,15 +29,22 @@ export function ListingTiming({ id, initial, initialNow }: { id: string; initial
   useEffect(() => {
     if (!watching) return;
     const supabase = getBrowserSupabase();
-    const channel = supabase
-      .channel(`my-listing:${id}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${id}` }, (payload: RealtimePostgresUpdatePayload<Auction>) => {
-        const n = payload.new;
-        setT({ status: n.status, starts_at: n.starts_at, ends_at: n.ends_at });
-      })
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the seller's token, or RLS hides the closing update (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
+        .channel(`my-listing:${id}`)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${id}` }, (payload: RealtimePostgresUpdatePayload<Auction>) => {
+          const n = payload.new;
+          setT({ status: n.status, starts_at: n.starts_at, ends_at: n.ends_at });
+        })
+        .subscribe();
+    });
     return () => {
-      void supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [id, watching]);
 

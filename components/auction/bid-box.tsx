@@ -8,6 +8,8 @@ import { Countdown } from "./countdown";
 import { InfoTip } from "@/components/info-tip";
 import { HELP, holdHelp } from "@/lib/help";
 import { ReserveBadge } from "./badges";
+import { PriceLocked } from "./price-locked";
+import { resultLabel } from "@/lib/price-visibility";
 import { WatchButton, WatchCount } from "./watch-button";
 import { formatEur } from "@/lib/format";
 import { buyersPremium, minNextBid, QUICK_INCREMENTS } from "@/lib/pricing";
@@ -58,10 +60,20 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
 
       <div className="grid grid-cols-2 border-b border-line">
         <div className={cn("p-4", flash && "animate-bid-flash")}>
-          <p className="text-xs text-mute">{auction.current_bid ? "Current bid" : "Starting bid"}</p>
-          <p className="font-wide text-2xl font-black tabular">
-            {formatEur(auction.current_bid ?? auction.starting_bid)}
-          </p>
+          {auction.price_hidden ? (
+            // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
+            <>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count)}</p>
+              <PriceLocked blurClassName="text-2xl font-black" />
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-mute">{auction.current_bid ? "Current bid" : "Starting bid"}</p>
+              <p className="font-wide text-2xl font-black tabular">
+                {formatEur(auction.current_bid ?? auction.starting_bid)}
+              </p>
+            </>
+          )}
           <p className="text-xs text-mute">{auction.bid_count} {auction.bid_count === 1 ? "bid" : "bids"}</p>
         </div>
         <div className="border-l border-line p-4">

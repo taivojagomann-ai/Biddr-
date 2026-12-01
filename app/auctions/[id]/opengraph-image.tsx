@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { formatEur, formatKm } from "@/lib/format";
-import { getServerSupabase } from "@/lib/supabase/server";
+import { getAdminSupabase } from "@/lib/supabase/server";
+import { resultDate } from "@/lib/price-visibility";
 import { SITE_INTRO } from "@/lib/site";
 import type { Auction } from "@/lib/types";
 
@@ -12,7 +13,7 @@ export const contentType = "image/png";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Row = Pick<Auction, "title" | "status" | "current_bid" | "mileage_km" | "location_city" | "gallery_urls" | "is_demo">;
+type Row = Pick<Auction, "title" | "status" | "current_bid" | "bid_count" | "ends_at" | "mileage_km" | "location_city" | "gallery_urls" | "is_demo">;
 
 /** The cover as a JPEG data URL: the image renderer can't read WebP, which listings use. */
 async function coverDataUrl(url: string | undefined): Promise<string | null> {
@@ -30,22 +31,29 @@ async function coverDataUrl(url: string | undefined): Promise<string | null> {
   }
 }
 
+/** Live bids are public; a closed auction's image shows the result and day, never an amount (DECISIONS.md point 9). */
 function resultLine(a: Row): string {
   if (a.status === "live") return a.current_bid ? `Live · high bid ${formatEur(a.current_bid)}` : "Live auction";
   if (a.status === "upcoming") return "Upcoming auction";
-  if (a.status === "sold" && a.current_bid) return `Sold for ${formatEur(a.current_bid)}`;
-  if (a.status === "reserve_not_met") return "Ended · reserve not met";
+  const day = resultDate(a.ends_at);
+  const on = day ? ` · ${day}` : "";
+  if (a.status === "sold") return `Sold on Biddr${on}`;
+  if (a.status === "reserve_not_met") return `Ended${on} · reserve not met`;
   if (a.status === "withdrawn") return "Withdrawn";
-  return "Auction ended";
+  return a.bid_count > 0 ? `Auction ended${on}` : `Ended without bids${on}`;
 }
 
 export default async function OpengraphImage({ params }: { params: { id: string } }) {
   let a: Row | null = null;
   if (UUID_RE.test(params.id)) {
-    const { data } = await getServerSupabase()
+    // Crawlers are signed out and can't read closed auctions (0038): read with the service
+    // role, only public listings, and never draw a closed auction's amount.
+    const { data } = await getAdminSupabase()
       .from("auctions")
-      .select("title,status,current_bid,mileage_km,location_city,gallery_urls,is_demo")
+      .select("title,status,current_bid,bid_count,ends_at,mileage_km,location_city,gallery_urls,is_demo")
       .eq("id", params.id)
+      .in("status", ["upcoming", "live", "ended", "sold", "reserve_not_met", "withdrawn"])
+      .eq("withdrawn_before_review", false)
       .maybeSingle<Row>();
     a = data ?? null;
   }

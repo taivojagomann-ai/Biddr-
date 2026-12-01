@@ -9,7 +9,9 @@ import { getCurrentAdminId } from "@/lib/admin";
 import { PREVIEW_TEXT, isPreviewStatus } from "@/lib/listing-preview";
 import { loadSellerInfo } from "@/lib/seller-info";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
-import { formatEur, formatKm } from "@/lib/format";
+import { formatKm } from "@/lib/format";
+import { CLOSED_STATUSES, bidsWithoutAmounts, forViewer, isClosedStatus, shareResult } from "@/lib/price-visibility";
+import { cache } from "react";
 import { DecisionPanel } from "@/app/account/listings/decision-panel";
 import { COMMENT_COLUMNS, type SellerInspectionDecision, type Auction, type BidHistoryRow, type CommentRow } from "@/lib/types";
 
@@ -18,13 +20,38 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOLD_EUR = Number(process.env.BID_HOLD_AMOUNT_EUR ?? 500);
 
-async function loadAuction(id: string): Promise<Auction | null> {
+/**
+ * The auction as this viewer may see it. A signed-out visitor can't read closed auctions
+ * from the database (0038), so the server reads a closed one with the service role; either
+ * way, a signed-out visitor gets it without any amounts (DECISIONS.md point 9).
+ * Cached per request: the metadata and the page share one read.
+ */
+const loadAuction = cache(async (id: string): Promise<{ auction: Auction; signedIn: boolean } | null> => {
   if (!UUID_RE.test(id)) return null;
-  const { data } = await getServerSupabase().from("auctions").select("*").eq("id", id).maybeSingle<Auction>();
-  return data;
-}
+  const supabase = getServerSupabase();
+  const [{ data: { user } }, { data }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("auctions").select("*").eq("id", id).maybeSingle<Auction>(),
+  ]);
+  const signedIn = Boolean(user);
+  let auction = data;
+  if (!auction && !signedIn) {
+    const { data: closed } = await getAdminSupabase()
+      .from("auctions")
+      .select("*")
+      .eq("id", id)
+      .in("status", [...CLOSED_STATUSES])
+      .eq("withdrawn_before_review", false)
+      .maybeSingle<Auction>();
+    auction = closed;
+  }
+  return auction ? { auction: forViewer(auction, signedIn), signedIn } : null;
+});
 
-/** "2019 · 42,800 km · Tallinn. Live auction on Biddr." or the result. */
+/**
+ * "2019 · 42,800 km · Tallinn. Live auction on Biddr." or the result. Link previews are
+ * public, so a closed auction's result never has an amount: "Sold on Biddr, 21 Nov 2026."
+ */
 function shareDescription(a: Auction): string {
   const facts = `${a.year} · ${formatKm(a.mileage_km)} · ${a.location_city}.`;
   const result =
@@ -32,20 +59,14 @@ function shareDescription(a: Auction): string {
       ? "Live auction on Biddr."
       : a.status === "upcoming"
         ? "Upcoming auction on Biddr."
-        : a.status === "sold" && a.current_bid
-          ? `Sold for ${formatEur(a.current_bid)} on Biddr.`
-          : a.status === "reserve_not_met"
-            ? "Auction ended: reserve not met."
-            : a.status === "withdrawn"
-              ? "Auction withdrawn."
-              : a.status === "ended"
-                ? "Auction ended with no bids."
-                : "On Biddr.";
+        : isClosedStatus(a.status)
+          ? shareResult(a.status, a.bid_count, a.ends_at)
+          : "On Biddr.";
   return `${a.is_demo ? "Demo listing. " : ""}${facts} ${result}`;
 }
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const a = await loadAuction(params.id);
+  const a = (await loadAuction(params.id))?.auction;
   if (!a) return { title: "Auction not found" };
   const description = shareDescription(a);
   const url = `/auctions/${a.id}`;
@@ -63,8 +84,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
 export default async function AuctionPage({ params }: { params: { id: string } }) {
   const supabase = getServerSupabase();
-  const auction = await loadAuction(params.id);
-  if (!auction) notFound();
+  const loaded = await loadAuction(params.id);
+  if (!loaded) notFound();
+  const { auction } = loaded;
 
   const [{ data: { user } }, bidsRes, commentsRes] = await Promise.all([
     supabase.auth.getUser(),
@@ -203,7 +225,7 @@ export default async function AuctionPage({ params }: { params: { id: string } }
       ) : null}
       <AuctionView
         auction={auction}
-        bids={bidsRes.data ?? []}
+        bids={auction.price_hidden ? bidsWithoutAmounts(bidsRes.data ?? []) : bidsRes.data ?? []}
         comments={commentsRes.data ?? []}
         userId={user?.id ?? null}
         hasHold={hasHold}

@@ -4,7 +4,7 @@ import type { RealtimePostgresUpdatePayload } from "@supabase/supabase-js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useServerNow } from "@/hooks/use-server-clock";
 import { FEATURED_AUTOPLAY_MS, compareFeatured, hasPremiumSeat, type FeaturedCard } from "@/lib/featured";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import { FeaturedLot } from "./featured-lot";
 
 /** Slide timings: long enough to follow, short enough not to feel slow (Material-style 400–700 ms). */
@@ -63,7 +63,12 @@ export function FeaturedCarousel({
   // Realtime: bids, extensions and closing.
   useEffect(() => {
     const supabase = getBrowserSupabase();
-    const channel = supabase
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the member's token, or RLS hides closed auctions' updates (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
       .channel("featured:auctions")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions" }, (payload: RealtimePostgresUpdatePayload<FeaturedCard>) => {
         const n = payload.new;
@@ -85,8 +90,10 @@ export function FeaturedCarousel({
         );
       })
       .subscribe();
+    });
     return () => {
-      void supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
     };
   }, []);
 

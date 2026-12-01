@@ -105,6 +105,11 @@ export interface Auction {
   /** 0035: premium seat in the featured carousel (labelled "Featured"). */
   premium_seat_until?: string | null;
   premium_seat_source?: "paid" | "admin" | null;
+  /**
+   * Set by the server for a signed-out visitor on a closed auction: every amount was
+   * removed (current_bid null, starting_bid and min_bid_increment 0). Never a database column.
+   */
+  price_hidden?: boolean;
 }
 
 /** Admin-only row in auction_private. Never select this with the browser client. */
@@ -192,6 +197,7 @@ export type AuctionCard = Pick<
   | "id" | "title" | "make" | "model" | "year" | "mileage_km" | "location_city" | "location_country"
   | "condition_type" | "inspection_partner_name" | "gallery_urls" | "starting_bid" | "has_reserve"
   | "reserve_met" | "current_bid" | "bid_count" | "ends_at" | "starts_at" | "status" | "is_demo" | "watch_count" | "inspection_type"
+  | "price_hidden"
 >;
 
 /**
@@ -214,7 +220,8 @@ export interface SearchSuggestion {
 
 export interface BidHistoryRow {
   id: string;
-  amount: number;
+  /** null for a signed-out visitor on a closed auction (0038; the server removes it too). */
+  amount: number | null;
   created_at: string;
   bidder_id: string;
   username: string | null;

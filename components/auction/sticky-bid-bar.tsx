@@ -11,6 +11,8 @@ import type { BidUiState } from "./bid-box";
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { contactLabel } from "./contact-seller";
+import { PriceLocked } from "./price-locked";
+import { resultLabel } from "@/lib/price-visibility";
 
 /** Below the lg breakpoint (no sidebar), this bar pinned to the bottom of the viewport on the auction page. */
 export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, preview = false, contact = null }: BidUiState) {
@@ -21,10 +23,19 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
     <div data-sticky-bottom="bid" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel/95 pb-safe pt-3 backdrop-blur lg:hidden">
       <div className="container flex items-center gap-3">
         <div className={cn("min-w-0 flex-1 rounded-md", flash && "animate-bid-flash")}>
-          <p className={cn("text-xs", wasOutbid && !isLeading && live ? "font-semibold text-signal" : "text-mute")}>
-            {isLeading ? "Your high bid" : wasOutbid && live ? "You've been outbid" : auction.current_bid ? "Current bid" : "Starting bid"}
-          </p>
-          <p className="font-wide text-lg font-black leading-tight tabular">{formatEur(auction.current_bid ?? auction.starting_bid)}</p>
+          {auction.price_hidden ? (
+            <>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count)}</p>
+              <PriceLocked blurClassName="text-lg font-black leading-tight" />
+            </>
+          ) : (
+            <>
+              <p className={cn("text-xs", wasOutbid && !isLeading && live ? "font-semibold text-signal" : "text-mute")}>
+                {isLeading ? "Your high bid" : wasOutbid && live ? "You've been outbid" : auction.current_bid ? "Current bid" : "Starting bid"}
+              </p>
+              <p className="font-wide text-lg font-black leading-tight tabular">{formatEur(auction.current_bid ?? auction.starting_bid)}</p>
+            </>
+          )}
         </div>
         {preview ? (
           <p id="sticky-bid-preview-note" className="max-w-[9rem] text-right text-xs font-semibold leading-snug">

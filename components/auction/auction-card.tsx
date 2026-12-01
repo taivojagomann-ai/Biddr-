@@ -9,6 +9,8 @@ import { isDealerInspected } from "@/lib/inspection";
 import { useMinuteNow } from "@/hooks/use-minute-now";
 import { isNewListing } from "@/lib/feed";
 import { formatEur, formatKm } from "@/lib/format";
+import { resultLabel } from "@/lib/price-visibility";
+import { PriceLocked } from "./price-locked";
 import { cn } from "@/lib/utils";
 import type { AuctionCard as AuctionCardData } from "@/lib/types";
 
@@ -92,10 +94,20 @@ export function AuctionCard({
 
         <div className="ac-foot mt-auto border-t border-line pt-2 sm:pt-3">
           <div className={cn("min-w-0 rounded-md", flash && "animate-bid-flash")}>
-            <p className="text-[11px] leading-tight text-mute sm:text-xs">
-              {auction.status === "sold" ? "Sold for" : auction.current_bid ? "Current bid" : "Starting bid"}
-            </p>
-            <p className="break-all font-wide text-base font-bold leading-tight tabular sm:text-lg">{formatEur(price)}</p>
+            {auction.price_hidden ? (
+              // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
+              <>
+                <p className="text-[11px] leading-tight text-mute sm:text-xs">{resultLabel(auction.status, auction.bid_count)}</p>
+                <PriceLocked blurClassName="text-base sm:text-lg" />
+              </>
+            ) : (
+              <>
+                <p className="text-[11px] leading-tight text-mute sm:text-xs">
+                  {auction.status === "sold" ? "Sold for" : auction.current_bid ? "Current bid" : "Starting bid"}
+                </p>
+                <p className="break-all font-wide text-base font-bold leading-tight tabular sm:text-lg">{formatEur(price)}</p>
+              </>
+            )}
           </div>
           <div className="ac-meta min-w-0">
             <p className="text-[11px] leading-tight text-mute sm:text-xs">{bids}</p>

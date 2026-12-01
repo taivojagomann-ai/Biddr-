@@ -100,8 +100,10 @@ function sellDraft(step: number) {
 
 const PUBLIC_PAGES = [
   ["Home", "/"],
+  ["Home, past results", "/?status=past"],
   ["Home, search with no results", "/?q=Lotus"],
   ["Home, search results", "/?q=bmw"],
+  ["Home, search with only past results", "/?q=c63"],
   ["Live auction", `/auctions/${LIVE}`],
   ["Restored car", `/auctions/${RESTORED}`],
   ["Upcoming auction", `/auctions/${UPCOMING}`],
@@ -419,7 +421,7 @@ test.describe("newly listed", () => {
   test("tabs are in order, Newly listed shows its count and announces it", async ({ page }) => {
     await page.goto("/");
     const tabs = page.getByRole("navigation", { name: "Auction status" }).getByRole("link");
-    await expect(tabs).toHaveText(["Live", "Newly listed", "Ending in 24h", "Coming up"]);
+    await expect(tabs).toHaveText(["Live", "Newly listed", "Ending in 24h", "Coming up", "Past results"]);
     await page.getByRole("link", { name: "Newly listed" }).click();
     await expect(page).toHaveURL(/\?status=newest/);
     await expect(page.getByRole("link", { name: "Newly listed" })).toHaveAttribute("aria-current", "page");
@@ -436,13 +438,6 @@ test.describe("newly listed", () => {
     await expect(page.getByRole("link", { name: "Live", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
-  test("past results aren't shown publicly: no tab, and an old ?status=past link shows Live", async ({ page }) => {
-    await page.goto("/?status=past");
-    await expect(page.getByRole("link", { name: "Live", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("link", { name: "Past results" })).toHaveCount(0);
-    await expect(page.locator("article.auction-card", { hasText: "C 63 S" })).toHaveCount(0);
-  });
-
   test("cars that went live days ago have no New badge", async ({ page }) => {
     await page.goto("/?status=newest");
     const older = page.locator("article.auction-card", { hasText: "Audi RS 4" });
@@ -452,9 +447,9 @@ test.describe("newly listed", () => {
 
   test("on a narrow phone the active tab is scrolled into view", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
-    await page.goto("/?status=upcoming");
+    await page.goto("/?status=past");
     const nav = page.getByRole("navigation", { name: "Auction status" });
-    const active = nav.getByRole("link", { name: "Coming up" });
+    const active = nav.getByRole("link", { name: "Past results" });
     await expect(async () => {
       const n = await nav.boundingBox();
       const t = await active.boundingBox();
@@ -755,7 +750,7 @@ test.describe("search", () => {
     await box(page).click();
     await box(page).pressSequentially("merc");
     const list = page.getByRole("listbox", { name: "Suggestions" });
-    await expect(list.getByRole("option").first()).toHaveText("Mercedes-AMG (1 listing)"); // the sold C 63 S isn't suggested (0037)
+    await expect(list.getByRole("option").first()).toHaveText("Mercedes-AMG (2 listings)");
     await expect(box(page)).toHaveAttribute("aria-expanded", "true");
     await expectNoSeriousViolations(page, "Search suggestions", "[role=search]");
 
@@ -802,16 +797,19 @@ test.describe("search", () => {
     await page.getByLabel("History").selectOption("clean");
     await expect(page).toHaveURL(/condition=clean/);
     await expect(page).toHaveURL(/q=bmw/);
-    await page.getByRole("link", { name: "Coming up" }).click();
-    await expect(page).toHaveURL(/status=upcoming/);
+    await page.getByRole("link", { name: "Past results" }).click();
+    await expect(page).toHaveURL(/status=past/);
     await expect(page).toHaveURL(/q=bmw/);
     await expect(box(page)).toHaveValue("bmw");
   });
 
-  test("no live results offers clearing the search, never past results", async ({ page }) => {
+  test("no live results offers past results and clearing the search", async ({ page }) => {
     await page.goto("/?q=c63");
     await expect(page.getByText("No live results for “c63”.")).toBeVisible();
-    await expect(page.getByRole("link", { name: /past result/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "See 1 past result for “c63”" }).click();
+    await expect(page).toHaveURL(/status=past/);
+    await expect(page.getByRole("heading", { name: "Results for “c63” (1)" })).toBeVisible();
+    await expect(page.locator("article.auction-card", { hasText: "C 63 S" })).toBeVisible();
 
     await page.goto("/?q=Lotus");
     await expect(page.getByText("No live results for “Lotus”.")).toBeVisible();
@@ -1251,4 +1249,72 @@ test("the featured carousel: a labelled region of slides, Featured disclosed, co
   await carousel.getByRole("button", { name: "Next featured car" }).click();
   await expect(carousel).toHaveAttribute("data-current", "2");
   await expect(carousel.getByText(/^Slide 2 of 2: /)).toBeAttached();
+});
+
+// DECISIONS.md point 9: ended auctions are public, but sold prices and final bids are shown
+// only to signed-in users. The mock sends amounts to everyone, so these check that the site
+// itself never passes them on to a signed-out visitor.
+test.describe("sold prices only for signed-in users", () => {
+  // The sold C 63 S: €44,750 high bid, €38,000 starting bid.
+  const AMOUNTS = ["44,750", "44750", "38,000", "38000"];
+  const noAmounts = (body: string, where: string) => {
+    for (const a of AMOUNTS) expect(body.includes(a), `${where} contains ${a}`).toBe(false);
+  };
+
+  test("signed out: the sold auction shows the result and a placeholder; no amount in the HTML, the page data or the link preview", async ({ page, request }) => {
+    const res = await page.goto(`/auctions/${SOLD}`);
+    noAmounts(await res!.text(), "HTML");
+    // The React Server Components payload a client-side navigation fetches.
+    const rsc = await request.get(`/auctions/${SOLD}`, { headers: { RSC: "1" } });
+    noAmounts(await rsc.text(), "RSC payload");
+    noAmounts((await page.locator('meta[property="og:description"]').getAttribute("content")) ?? "", "og:description");
+    expect(await page.locator('meta[name="twitter:description"]').getAttribute("content")).toMatch(/Sold on Biddr, \d{1,2} [A-Z][a-z]{2} \d{4}\.$/);
+
+    const box = page.locator("#bid");
+    const locked = page.locator("[data-price-locked]").locator("visible=true").first();
+    await expect(locked).toBeVisible();
+    // The blurred stand-in is the same fake value for every car, hidden from screen readers.
+    const blur = locked.locator("[data-price-placeholder]");
+    await expect(blur).toHaveText("€00,000");
+    await expect(blur).toHaveAttribute("aria-hidden", "true");
+    await expect(locked).toContainText("Price shown to signed-in members.");
+    const link = locked.getByRole("link", { name: "Sign in to see the price" });
+    await expect(link).toHaveAttribute("href", `/login?next=${encodeURIComponent(`/auctions/${SOLD}`)}`);
+    await expect(page.getByText("Sold", { exact: true }).first()).toBeAttached();
+    await expect(box.getByText("€44,750")).toHaveCount(0);
+    await expectNoSeriousViolations(page, "Sold auction, signed out");
+  });
+
+  test("signed out: Past results and past-results search show the cars without amounts", async ({ page, request }) => {
+    for (const path of ["/?status=past", "/?status=past&q=c63"]) {
+      const res = await page.goto(path);
+      noAmounts(await res!.text(), `${path} HTML`);
+      noAmounts(await (await request.get(path, { headers: { RSC: "1" } })).text(), `${path} RSC payload`);
+      const card = page.locator("article.auction-card", { hasText: "C 63 S" });
+      await expect(card).toBeVisible();
+      await expect(card.getByText("Sold", { exact: true }).first()).toBeVisible();
+      await expect(card.getByRole("link", { name: "Sign in to see the price" })).toHaveAttribute(
+        "href",
+        `/login?next=${encodeURIComponent(path)}`,
+      );
+    }
+    await expectNoSeriousViolations(page, "Past results, signed out");
+  });
+
+  test("signed out: live auctions keep their current bid", async ({ page }) => {
+    await page.goto(`/auctions/${LIVE}`);
+    await expect(page.getByText("€52,500").locator("visible=true").first()).toBeVisible(); // bid box, or the phone bid bar
+    await expect(page.locator("[data-price-locked]")).toHaveCount(0);
+  });
+
+  test.describe("signed in", () => {
+    test.beforeEach(async ({ context }) => signIn(context));
+    test("the sold price and Past results amounts are shown", async ({ page }) => {
+      await page.goto(`/auctions/${SOLD}`);
+      await expect(page.getByText("€44,750").locator("visible=true").first()).toBeVisible();
+      await expect(page.locator("[data-price-locked]")).toHaveCount(0);
+      await page.goto("/?status=past");
+      await expect(page.locator("article.auction-card", { hasText: "C 63 S" })).toContainText("€44,750");
+    });
+  });
 });

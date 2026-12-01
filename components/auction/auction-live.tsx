@@ -8,9 +8,10 @@ import { BidModal } from "./bid-modal";
 import { Comments } from "./comments";
 import { StickyBidBar } from "./sticky-bid-bar";
 import type { ContactLink } from "./contact-seller";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import { formatEur } from "@/lib/format";
 import { minNextBid } from "@/lib/pricing";
+import { bidsWithoutAmounts, forViewer, pricesHidden } from "@/lib/price-visibility";
 import { setWatchCount } from "@/lib/client/watch-store";
 import { PREVIEW_TEXT } from "@/lib/listing-preview";
 import { COMMENT_COLUMNS, type Auction, type BidHistoryRow, type CommentRow, type PlaceBidResult } from "@/lib/types";
@@ -69,10 +70,13 @@ export function AuctionLive({
 
   const refreshBids = useCallback(async () => {
     const { data } = await supabase.rpc("get_bid_history", { p_auction_id: initialAuction.id, p_limit: 100 }).returns<BidHistoryRow[]>();
-    if (data) setBids(data);
-  }, [supabase, initialAuction.id]);
+    // A signed-out visitor never keeps amounts of a closed auction (0038 already leaves them out).
+    if (data) setBids(pricesHidden(prev.current.status, Boolean(userId)) ? bidsWithoutAmounts(data) : data);
+  }, [supabase, initialAuction.id, userId]);
 
-  const applyAuction = useCallback((next: Auction) => {
+  const applyAuction = useCallback((incoming: Auction) => {
+    // Signed out and the auction has closed: no amounts (DECISIONS.md point 9).
+    const next = forViewer(incoming, Boolean(userId));
     const before = prev.current;
     const messages: string[] = [];
     if (next.bid_count > before.bid_count && next.current_bid) {
@@ -98,6 +102,7 @@ export function AuctionLive({
       messages.push(next.status === "sold" ? "The auction has ended. The car is sold." : "The auction has ended.");
     }
     if (messages.length) setAnnouncement(messages.join(" "));
+    if (next.price_hidden && !before.price_hidden) setBids((list) => bidsWithoutAmounts(list));
     prev.current = next;
     if (typeof next.watch_count === "number") setWatchCount(next.id, next.watch_count);
     setAuction(next);
@@ -111,7 +116,12 @@ export function AuctionLive({
 
   useEffect(() => {
     if (preview) return;
-    const channel = supabase
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the member's token, or RLS hides the closing update (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
       .channel(`auction:${initialAuction.id}`)
       .on("postgres_changes",
         { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${initialAuction.id}` },
@@ -126,9 +136,37 @@ export function AuctionLive({
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refetchAll();
       });
+    });
 
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
   }, [supabase, initialAuction.id, applyAuction, refetchAll, preview]);
+
+  // A new server render (router.refresh) brings a newer status: take it over.
+  useEffect(() => {
+    if (initialAuction.status === prev.current.status) return;
+    applyAuction(initialAuction);
+    setBids(initialBids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the server sends a new auction
+  }, [initialAuction]);
+
+  // Signed out: Realtime doesn't send a closed auction (0038), so when the clock runs out the
+  // page asks the server again until it has closed (the result then shows without amounts).
+  useEffect(() => {
+    if (preview || userId || auction.status !== "live" || !auction.ends_at) return;
+    const endsAt = Date.parse(auction.ends_at);
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      if (tries++ >= 12) return;
+      router.refresh();
+      timer = setTimeout(check, 10_000);
+    };
+    timer = setTimeout(check, Math.max(0, endsAt - Date.now()) + 3_000);
+    return () => clearTimeout(timer);
+  }, [preview, userId, auction.status, auction.ends_at, router]);
 
   // Returning from a 3-D Secure redirect: record the hold, then reopen the modal at
   // "Confirm your bid". If the bank said no, say so (nothing was held).
@@ -181,7 +219,7 @@ export function AuctionLive({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-10">
           {children}
-          <div className="lg:hidden"><BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} /></div>
+          <div className="lg:hidden"><BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} /></div>
           <Comments auctionId={auction.id} sellerId={auction.seller_id} comments={comments} currentUserId={userId} canComment={canComment}
             initialNow={initialNow} closedReason={preview ? PREVIEW_TEXT.comments : undefined}
             onPosted={(c) => setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, c]))} />
@@ -190,7 +228,7 @@ export function AuctionLive({
         <aside className="hidden lg:block">
           <div className="sticky top-20 flex flex-col gap-4">
             <BidBox {...ui} />
-            <BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} />
+            <BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} />
           </div>
         </aside>
       </div>

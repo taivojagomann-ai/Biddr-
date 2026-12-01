@@ -7,13 +7,17 @@ import { FeaturedCarousel } from "./featured-carousel";
 import { setWatchCount } from "@/lib/client/watch-store";
 import { compareForTab, tabLabel, type FeedStatus } from "@/lib/feed";
 import { noResultsText, resultsCountText } from "@/lib/search";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { forViewer } from "@/lib/price-visibility";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import type { FeaturedCard } from "@/lib/featured";
 import type { Auction, AuctionCard as AuctionCardData } from "@/lib/types";
 
 /** An active search (?q=), worked out on the server. */
 export interface FeedSearch {
   query: string;
+  /** Matches in Past results, offered when this tab has none. */
+  pastCount: number;
+  pastHref: string;
   clearHref: string;
 }
 
@@ -68,7 +72,12 @@ export function AuctionFeed({
 
   useEffect(() => {
     const supabase = getBrowserSupabase();
-    const channel = supabase
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the member's token, or RLS hides closed auctions' updates (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
       .channel("feed:auctions")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions" },
         (payload: RealtimePostgresUpdatePayload<Auction>) => {
@@ -78,24 +87,32 @@ export function AuctionFeed({
           setAuctions((list) => {
             const updated = list.map((a) =>
               a.id === next.id
-                ? {
-                    ...a,
-                    current_bid: next.current_bid,
-                    bid_count: next.bid_count,
-                    ends_at: next.ends_at,
-                    starts_at: next.starts_at,
-                    status: next.status,
-                    reserve_met: next.reserve_met,
-                    watch_count: next.watch_count,
-                  }
+                ? // Signed out and the auction has closed: no amounts (DECISIONS.md point 9).
+                  forViewer(
+                    {
+                      ...a,
+                      current_bid: next.current_bid,
+                      bid_count: next.bid_count,
+                      ends_at: next.ends_at,
+                      starts_at: next.starts_at,
+                      status: next.status,
+                      reserve_met: next.reserve_met,
+                      watch_count: next.watch_count,
+                    },
+                    Boolean(userId),
+                  )
                 : a,
             );
             return sortRef.current ? updated.sort(sortRef.current) : updated;
           });
         })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, []);
+    });
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   // Rendered in the same place whatever is shown, so it's there before it changes.
   const liveRegion = (
@@ -113,6 +130,13 @@ export function AuctionFeed({
             <>
               <p className="font-semibold">{noResultsText(status, search.query)}</p>
               <ul className="mt-3 flex flex-col items-center gap-2 text-sm">
+                {status !== "past" && search.pastCount > 0 && (
+                  <li>
+                    <Link href={search.pastHref} scroll={false} className="font-semibold text-signal underline underline-offset-4">
+                      See {search.pastCount} past {search.pastCount === 1 ? "result" : "results"} for “{search.query}”
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link href={search.clearHref} scroll={false} className="text-chalk underline underline-offset-4">
                     Clear the search
@@ -123,7 +147,7 @@ export function AuctionFeed({
           ) : (
             <>
               <p className="font-semibold">No cars match these filters.</p>
-              <p className="mt-1 text-sm text-mute">Clear a filter to see more cars.</p>
+              <p className="mt-1 text-sm text-mute">Clear a filter, or check Past results to see what similar cars sold for.</p>
             </>
           )}
         </div>
