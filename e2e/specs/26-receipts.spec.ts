@@ -44,13 +44,16 @@ async function invoiceFor(paymentId: string) {
   return data!;
 }
 
-/** Downloads a receipt as the signed-in member of `req`: follows the redirect to the signed link. */
+/**
+ * Downloads a receipt as the signed-in member of `req`. Like invoices, it's rendered from the
+ * receipt's stored data on every download, so older receipts get the current layout.
+ */
 async function openReceipt(req: APIRequestContext, id: string) {
   const res = await req.get(`${APP_URL}/api/receipts/${id}`, { maxRedirects: 0 });
-  if (res.status() !== 302) return { status: res.status(), pdf: null };
-  const file = await req.get(res.headers().location!);
-  expect(file.headers()["content-type"]).toContain("application/pdf");
-  return { status: 302, pdf: await PDFDocument.load(await file.body()) };
+  if (res.status() !== 200) return { status: res.status(), pdf: null };
+  expect(res.headers()["content-type"]).toContain("application/pdf");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  return { status: 200, pdf: await PDFDocument.load(await res.body()) };
 }
 
 test("hold only: paid, then one receipt with the hold capture, the card and the invoice's VAT; the winner is told and can open it, others can't", async ({ page, context, request, browser }) => {
@@ -83,9 +86,9 @@ test("hold only: paid, then one receipt with the hold capture, the card and the 
   await expect(link).toHaveAttribute("href", `/api/receipts/${r!.id}`);
   await expect(link).toHaveAttribute("target", "_blank");
 
-  // The winner opens it (a short-lived signed link to the private file).
+  // The winner opens it.
   const mine = await openReceipt(page.request, r!.id);
-  expect(mine.status).toBe(302);
+  expect(mine.status).toBe(200);
   expect(mine.pdf!.getTitle()).toBe(`Receipt ${r!.number}`);
 
   // Nobody else: another member gets 404, a signed-out visitor 401, and the file isn't public.
