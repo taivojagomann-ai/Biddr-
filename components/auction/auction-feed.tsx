@@ -8,7 +8,7 @@ import { setWatchCount } from "@/lib/client/watch-store";
 import { compareForTab, tabLabel, type FeedStatus } from "@/lib/feed";
 import { noResultsText, resultsCountText } from "@/lib/search";
 import { forViewer } from "@/lib/price-visibility";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import type { FeaturedCard } from "@/lib/featured";
 import type { Auction, AuctionCard as AuctionCardData } from "@/lib/types";
 
@@ -72,7 +72,12 @@ export function AuctionFeed({
 
   useEffect(() => {
     const supabase = getBrowserSupabase();
-    const channel = supabase
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the member's token, or RLS hides closed auctions' updates (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
       .channel("feed:auctions")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "auctions" },
         (payload: RealtimePostgresUpdatePayload<Auction>) => {
@@ -102,7 +107,11 @@ export function AuctionFeed({
           });
         })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    });
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
   }, [userId]);
 
   // Rendered in the same place whatever is shown, so it's there before it changes.

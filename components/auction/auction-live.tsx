@@ -8,7 +8,7 @@ import { BidModal } from "./bid-modal";
 import { Comments } from "./comments";
 import { StickyBidBar } from "./sticky-bid-bar";
 import type { ContactLink } from "./contact-seller";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import { formatEur } from "@/lib/format";
 import { minNextBid } from "@/lib/pricing";
 import { bidsWithoutAmounts, forViewer, pricesHidden } from "@/lib/price-visibility";
@@ -116,7 +116,12 @@ export function AuctionLive({
 
   useEffect(() => {
     if (preview) return;
-    const channel = supabase
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    // Join with the member's token, or RLS hides the closing update (0038).
+    void realtimeAuthReady().then(() => {
+      if (cancelled) return;
+      channel = supabase
       .channel(`auction:${initialAuction.id}`)
       .on("postgres_changes",
         { event: "UPDATE", schema: "public", table: "auctions", filter: `id=eq.${initialAuction.id}` },
@@ -131,8 +136,12 @@ export function AuctionLive({
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refetchAll();
       });
+    });
 
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
   }, [supabase, initialAuction.id, applyAuction, refetchAll, preview]);
 
   // A new server render (router.refresh) brings a newer status: take it over.
