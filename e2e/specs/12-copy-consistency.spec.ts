@@ -78,6 +78,14 @@ test.describe("copy consistency", () => {
     expect(readFileSync("components/auction/badges.tsx", "utf8")).toMatch(/<span data-featured-label[^>]*>\s*Featured\s*<\/span>/);
   });
 
+  test("invoices and receipts carry no Stripe ids", async ({}, info) => {
+    test.skip(info.project.name !== "desktop-berlin", "Source check runs once");
+    const pdf = readFileSync("lib/invoice/pdf.ts", "utf8");
+    for (const bad of ["Stripe reference", "(Stripe ", "Stripe sandbox", ".paymentIntent", "c.charge", "c.refund", "p.reference"]) {
+      expect(pdf, `lib/invoice/pdf.ts prints ${bad}`).not.toContain(bad);
+    }
+  });
+
   test("the carVertical logo is used only in the history report section", async ({}, info) => {
     test.skip(info.project.name !== "desktop-berlin", "Source check runs once");
     const users = ["app", "components", "lib"]

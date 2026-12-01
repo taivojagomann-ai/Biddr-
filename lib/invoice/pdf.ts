@@ -60,7 +60,7 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   text(title.toUpperCase(), right, y + 2, { font: bold, size: 18, align: "right" });
   y -= 22;
   if (testMode) {
-    text("Test mode (Stripe sandbox): not a valid invoice.", right, y, { size: 9, color: SIGNAL, align: "right" });
+    text("Test mode: not a valid invoice.", right, y, { size: 9, color: SIGNAL, align: "right" });
   }
   y -= 26;
 
@@ -142,7 +142,8 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   text(credit ? "Refunded to the buyer's card." : "Paid in full by card. Nothing is due.", left, y);
   y -= 15;
   for (const p of inv.details.payments) {
-    text(`${p.label}: ${formatCents(p.amountCents)}${p.reference ? `  (Stripe ${p.reference})` : ""}`, left, y, { size: 9.5, color: MUTE });
+    // Stripe's ids (pi_…, ch_…) stay in Biddr's records and the admin pages, not on the document.
+    text(`${p.label}: ${formatCents(p.amountCents)}`, left, y, { size: 9.5, color: MUTE });
     y -= 13;
   }
   y -= 18;
@@ -232,7 +233,7 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
   page.drawCircle({ x: left + bold.widthOfTextAtSize("Biddr", 24) + 4, y: y + 2.5, size: 2.6, color: SIGNAL });
   text(title.toUpperCase(), right, y + 2, { font: bold, size: 18, align: "right" });
   y -= 22;
-  if (testMode) text("Test mode (Stripe sandbox): not a valid receipt.", right, y, { size: 9, color: SIGNAL, align: "right" });
+  if (testMode) text("Test mode: not a valid receipt.", right, y, { size: 9, color: SIGNAL, align: "right" });
   y -= 26;
 
   const meta: [string, string][] = [
@@ -319,7 +320,8 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
   }
   y -= 12;
 
-  // Payment details: each charge (or refund), the card and Stripe's reference.
+  // Payment details: each charge (or refund) and the card. Stripe's ids (pi_…, ch_…, re_…)
+  // stay in Biddr's records and the admin pages, not on the receipt.
   text(refund ? "Refund details" : "Payment details", left, y, { font: bold, size: 9, color: MUTE });
   y -= 15;
   for (const c of r.charges) {
@@ -327,11 +329,6 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
     const line = `${formatCents(c.amountCents)} ${c.label.charAt(0).toLowerCase()}${c.label.slice(1)}${card ? `, ${card}` : ""}`;
     text(line, left, y);
     y -= 13;
-    const stripeRef = [c.refund, c.paymentIntent, c.charge].filter(Boolean).join(" · ");
-    if (stripeRef) {
-      text(`Stripe reference: ${stripeRef}`, left + 10, y, { size: 8.5, color: MUTE });
-      y -= 13;
-    }
   }
   y -= 10;
   text(refund ? "Refunded to your card. It can take 5–10 days to appear." : "Paid in full. Thank you.", left, y, { font: bold, size: 11 });
@@ -341,7 +338,7 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
     ? [`This refund refers to receipt ${r.details.refunds?.receiptNumber ?? ""} and invoice ${r.details.reference.invoiceNumber ?? ""}.`]
     : [
         "The buyer's premium includes VAT. The car itself is paid directly to the seller and is not part of this receipt.",
-        "Questions about this payment? Write to us with the receipt number and the Stripe reference above.",
+        "Questions about this payment? Write to us with the receipt number above.",
       ];
   for (const n of notes) for (const l of wrap(n, regular, 9, right - left)) {
     text(l, left, y, { size: 9, color: MUTE });
