@@ -6,7 +6,8 @@ import { parseFeedStatus, type FeedStatus } from "@/lib/feed";
 import { COUNTRY_NAMES, isEuCountry } from "@/lib/countries";
 import { parseSearchQuery } from "@/lib/search";
 import { SITE_INTRO } from "@/lib/site";
-import { getServerSupabase } from "@/lib/supabase/server";
+import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
+import { forViewer } from "@/lib/price-visibility";
 import { AUCTION_CARD_COLUMNS, type AuctionCard, type AuctionSearchRow, type Country } from "@/lib/types";
 import { FEATURED_COLUMNS, FEATURED_WINDOW_MS, pickFeatured, type FeaturedCard } from "@/lib/featured";
 
@@ -38,16 +39,23 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // URL values kept for old links: restored = accident repaired and dealer inspected; restored_any = every accident-repaired car.
   const condition = CONDITIONS.find((c) => c === searchParams.condition) ?? null;
   const now = Date.now();
+  const { data: { user } } = await supabase.auth.getUser();
+  // Past results stay public, but a signed-out visitor can't read closed auctions from the
+  // database (0038): the server reads them with the service role and removes every amount
+  // before anything is sent (DECISIONS.md point 9). Only past-results reads use it.
+  const pastDb = user ? supabase : getAdminSupabase();
 
   let data: AuctionCard[] | null;
   let error: unknown;
   let count: number | null;
+  // With a search, how many past results exist (offered when the tab has none).
+  let pastCount = 0;
 
   if (q) {
     // search_auctions (0012): every word must match, ordered like the tab with exact
     // model matches first; RLS applies (security invoker).
     const searchTab = (tab: FeedStatus, limit: number) =>
-      supabase
+      (tab === "past" ? pastDb : supabase)
         .rpc("search_auctions", {
           p_query: q, p_tab: tab, p_country: country, p_condition: condition, p_limit: limit, p_offset: 0,
         })
@@ -57,9 +65,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     error = res.error;
     data = (res.data ?? []).map(({ sort_rank: _rank, total_count: _total, ...card }) => card);
     count = res.data?.[0] ? Number(res.data[0].total_count) : 0;
+    if (!error && count === 0 && status !== "past") {
+      const past = await searchTab("past", 1);
+      pastCount = past.data?.[0] ? Number(past.data[0].total_count) : 0;
+    }
   } else {
     // count: total matches for the tab (the grid shows up to 48), for the heading and announcement.
-    let query = supabase.from("auctions").select(AUCTION_CARD_COLUMNS, { count: "exact" }).limit(48);
+    let query = (status === "past" ? pastDb : supabase).from("auctions").select(AUCTION_CARD_COLUMNS, { count: "exact" }).limit(48);
 
     switch (status) {
       case "live":
@@ -78,6 +90,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
       case "upcoming":
         query = query.eq("status", "upcoming").order("starts_at", { ascending: true });
         break;
+      case "past":
+        query = query.in("status", ["ended", "sold", "reserve_not_met"]).order("ends_at", { ascending: false });
+        break;
     }
 
     if (country) query = query.eq("location_country", country);
@@ -90,6 +105,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     const res = await query.returns<AuctionCard[]>();
     ({ data, error, count } = res);
   }
+  // Signed out: no amounts for closed auctions, whichever way they were read.
+  data = data?.map((a) => forViewer(a, Boolean(user))) ?? null;
 
   // The featured carousel (Live tab without search or filters): premium seats and cars
   // ending within 24 hours (DECISIONS.md point 9).
@@ -111,7 +128,6 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   }
 
   // Which of the shown cars the signed-in user watches (RLS: own rows only).
-  const { data: { user } } = await supabase.auth.getUser();
   let watchedIds: string[] = [];
   const shownIds = [...new Set([...(data ?? []).map((a) => a.id), ...(featured ?? []).map((a) => a.id)])];
   if (user && shownIds.length) {
@@ -123,16 +139,19 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   const search = q
     ? {
         query: q,
+        pastCount,
+        pastHref: homeHref({ status: "past", q, country, condition }),
         clearHref: homeHref({ status: status === "live" ? null : status, country, condition }),
       }
     : null;
 
-  // The country filter offers only countries with upcoming or live listings (past results
-  // aren't shown publicly), plus the one in the address so it never disappears while selected.
-  const { data: countryRows } = await supabase
+  // The country filter offers only countries that have listings people can see
+  // (plus the one in the address, so it never disappears while selected).
+  // Only the country column is read, so the service role is fine for signed-out visitors.
+  const { data: countryRows } = await pastDb
     .from("auctions")
     .select("location_country")
-    .in("status", ["upcoming", "live"])
+    .in("status", ["upcoming", "live", "ended", "sold", "reserve_not_met"])
     .returns<{ location_country: Country }[]>();
   const present = new Set<Country>((countryRows ?? []).map((r) => r.location_country));
   if (country) present.add(country);
