@@ -1,20 +1,22 @@
 import { logAdminAction, requireAdmin } from "@/lib/admin";
-import { financeCsv, financeFor, financeMonth } from "@/lib/finance";
+import { financeCsv, financeFor, financePeriod } from "@/lib/finance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** CSV of one month's revenue and costs, ?month=YYYY-MM (admins with two-step verification only). */
+/** CSV of revenue and costs for ?from=YYYY-MM&to=YYYY-MM (or ?month=YYYY-MM); admins with two-step verification only. */
 export async function GET(req: Request): Promise<Response> {
   const ctx = await requireAdmin();
   if (!ctx) return new Response("Not found", { status: 404 });
-  const month = financeMonth(new URL(req.url).searchParams.get("month"));
-  const f = await financeFor(ctx.db, month);
-  await logAdminAction(ctx, null, "finance.export", { month });
-  return new Response(financeCsv(f), {
+  const q = new URL(req.url).searchParams;
+  const period = financePeriod({ from: q.get("from"), to: q.get("to"), month: q.get("month") });
+  const report = await financeFor(ctx.db, period);
+  await logAdminAction(ctx, null, "finance.export", period);
+  const name = period.from === period.to ? period.from : `${period.from}-to-${period.to}`;
+  return new Response(financeCsv(report), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="biddr-finance-${month}.csv"`,
+      "content-disposition": `attachment; filename="biddr-finance-${name}.csv"`,
       "cache-control": "private, no-store",
     },
   });
