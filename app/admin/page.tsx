@@ -10,6 +10,10 @@ import { isDemoDataEnabled } from "@/lib/demo/config";
 import { countDemoAuctions } from "@/lib/demo/seed";
 import { DemoDataPanel } from "./demo-data-panel";
 import { ADMIN_STATUS_LABELS, ADMIN_TABS, type AdminTab } from "@/lib/admin-schemas";
+import { chatSettings, monthCost } from "@/lib/chatbot/server";
+
+const cents = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatCents = (n: number) => cents.format(n);
 import { formatEur } from "@/lib/format";
 import { formatUsd } from "@/lib/listing-checks/costs";
 import type { Auction, Country } from "@/lib/types";
@@ -49,6 +53,14 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
     .returns<{ auction_id: string | null; cost_usd: number }[]>();
   const checkCost = (costRows ?? []).reduce((sum, r) => sum + Number(r.cost_usd), 0);
   const checkedListings = new Set((costRows ?? []).map((r) => r.auction_id).filter(Boolean)).size;
+  // The support assistant this month (DECISIONS.md point 19).
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+  const [{ count: chatCount }, { count: handoverCount }, cost] = await Promise.all([
+    ctx.db.from("support_chats").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
+    ctx.db.from("support_threads").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
+    monthCost(ctx.db),
+  ]);
+  const assistant = { chats: chatCount ?? 0, handovers: handoverCount ?? 0, cost, budget: chatSettings().budgetEur };
 
   const counts = await Promise.all(
     ADMIN_TABS.map(async (t) => {
@@ -110,6 +122,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
           Reported conversations
         </Link>
         {" · "}
+        <Link href="/admin/messages?tab=support" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
+          Support
+        </Link>
+        {" · "}
         <Link href="/admin/premium-seats" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
           Premium seats
         </Link>
@@ -117,6 +133,12 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
       <p className="mt-1 text-xs text-mute">
         Fake-listing checks, last 30 days: {checkedListings} {checkedListings === 1 ? "listing" : "listings"}, estimated API cost{" "}
         {formatUsd(checkCost)}.
+      </p>
+      <p id="assistant" data-assistant-stats className="mt-1 text-xs text-mute">
+        Assistant, this month: {assistant.chats} {assistant.chats === 1 ? "conversation" : "conversations"}, {assistant.handovers}{" "}
+        {assistant.handovers === 1 ? "handover" : "handovers"} to the team, estimated cost {formatCents(assistant.cost)} of the{" "}
+        {formatEur(assistant.budget)} monthly budget
+        {assistant.cost >= assistant.budget ? " (budget used up: the assistant is off until next month)" : ""}.
       </p>
 
       <nav aria-label="Auction status" className="-mx-4 mt-6 overflow-x-auto px-4">

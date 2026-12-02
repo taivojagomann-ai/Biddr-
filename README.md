@@ -181,6 +181,18 @@ vercel.json                     daily cron for hold release (/api/stripe/release
 
 See [TESTING.md](TESTING.md). `npm run test:e2e` runs the end-to-end tests against a local Supabase stack, a local mail catcher and stripe-mock, with no real keys, users or payments. `npm run test:migrations` proves every migration can run twice. [MANUAL_TESTS.md](MANUAL_TESTS.md) lists what a person still needs to check (Google sign-in, real cards, real emails, real phones, link previews). All automated tests run on every pull request.
 
+## Support assistant ("Help")
+
+DECISIONS.md point 19. A Help button on every page (not Admin) opens the Biddr assistant, which answers from Biddr's own content only.
+
+- **What it knows** (`lib/chatbot/content.ts`): `content/legal/*.md` (Terms, Bidding terms, Privacy), `content/faq.md`, `content/generated/how-it-works.md` and the public points of DECISIONS.md. The How it works file is generated from the page by `npm run chat-content` (it also runs before every build); a copy test fails if it's out of date. To change what the assistant says, change those pages or files: nothing else is needed. The content is sent as one cached system prompt (`lib/chatbot/prompt.ts`, cached for an hour), rebuilt when a file changes.
+- **Settings** (`.env.example`): `CHATBOT_ANTHROPIC_API_KEY` (falls back to `ANTHROPIC_API_KEY`), `CHATBOT_MODEL` (default `claude-haiku-5-5`), `CHATBOT_MONTHLY_BUDGET_EUR` (default 20), `SUPPORT_EMAIL`, optional `CHATBOT_IP_SALT`. Without a key the assistant says it's unavailable and offers the team or the email.
+- **Limits:** 1,000 characters per message, 20 messages per conversation, 20 an hour per signed-out visitor (hashed IP), 60 an hour per member. Card numbers, passwords and ID numbers are removed before anything is stored or sent (`lib/chatbot/sensitive.ts`).
+- **Cost:** tokens and an estimated cost (EUR) are stored per answer. Admins get a notification at 80% of the monthly budget; at 100% the assistant pauses until the next month. The admin dashboard shows this month's conversations, handovers and cost.
+- **A person:** members can press **Talk to the Biddr team**; it starts a conversation in Messages with the last question and answer. Admins reply in **Admin → Messages → Support** as "Biddr team". Signed-out visitors get `SUPPORT_EMAIL`.
+- **Data:** chats are kept 90 days (`purge_support_chats`, daily). The privacy page says chats are processed by Anthropic.
+- **Tests:** the Anthropic API is mocked (`tests/mocks/anthropic-chat.mjs`); the tests check Biddr's side (content sent, masking, limits, budget, handover), not how well a real model answers. Try real questions by hand before launch.
+
 ## Accessibility
 
 Product decisions live in [DECISIONS.md](DECISIONS.md); check changes against them. The last full review is in [CONSISTENCY_REVIEW.md](CONSISTENCY_REVIEW.md).
@@ -189,7 +201,7 @@ The site targets WCAG 2.2 AA. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for what 
 
 ## Environment variables
 
-See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` and `GOOGLE_VISION_API_KEY` are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.ee`) must be set in Vercel for share links and link previews.
+See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GOOGLE_VISION_API_KEY` and the `CHATBOT_*` settings are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.ee`) must be set in Vercel for share links and link previews.
 
 ## Setup
 
@@ -241,6 +253,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0037_search_suggestions_current_only.sql` | Search suggestions offered only upcoming and live listings (while Past results was hidden); replaced by 0038 | Superseded: if you run it, run 0038 after it |
 | `0038_sold_prices_signed_in_only.sql` | Sold prices only for signed-in users: signed-out visitors (`anon`) read only upcoming and live auctions, so the API and Realtime never send a closed auction's amounts; `get_bid_history` returns no amounts to them for closed auctions; search suggestions cover every public listing again | Run before deploying this version (the site reads closed auctions for signed-out visitors on the server, without amounts) |
 | `0039_post_auction_sale.sql` | Sale after the auction when the reserve isn't met (DECISIONS.md point 12a): `post_auction_turns` and `post_auction_offers` (RLS: the seller sees all, a bidder only their own started turn), `auctions.post_auction_until`/`post_auction_closed_at`/`post_auction_close_reason`, `sold_via`, `final_price`, `buyer_id` (existing sales backfilled as `auction`), `buyer_payments.post_auction_offer_id`; functions `post_auction_offer`, `post_auction_accept` (one transaction: payment row, sold, window closed), `post_auction_decline`, `post_auction_next_bidder`, `post_auction_sale_lapsed`, `post_auction_close`; triggers open the window on reserve not met with bids and close it on withdrawal or relisting; `post_auction_tick()` every 15 minutes (pg_cron); nine notification types, all emailed | Run before deploying this version |
+| `0040_support_chat.sql` | Support assistant and "Talk to the Biddr team" (DECISIONS.md point 19): `support_chats` and `support_chat_messages` (masked text, tokens and cost per answer; RLS: members read only their own), `chatbot_budget_alerts`, `support_threads` and `support_messages` (the member and "Biddr team"); `chatbot_month_cost()`; `purge_support_chats()` daily at 03:17 UTC (pg_cron) deletes assistant chats older than 90 days; four notification types | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 

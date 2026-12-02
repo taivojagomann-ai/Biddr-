@@ -24,6 +24,12 @@ export default function PrivacyPage() {
           registration documents are deleted 30 days after the auction ends.
         </p>
       </section>
+      <section aria-labelledby="support-chat" className="mt-4 rounded-md border border-line p-3 text-sm">
+        <h2 id="support-chat" className="font-semibold">
+          [Placeholder: support chat]
+        </h2>
+        <p className="mt-1 text-mute">[To be reviewed by a lawyer.] Support chat conversations are processed by Anthropic and kept for 90 days.</p>
+      </section>
       <p className="mt-2 text-mute">
         Questions in the meantime? Email{" "}
         <a href={`mailto:${SUPPORT_EMAIL}`} className="text-chalk underline underline-offset-4 hover:text-signal">

@@ -81,6 +81,8 @@ export default defineConfig({
         ANTHROPIC_API_KEY: "sk-ant-e2e-only",
         GOOGLE_VISION_BASE_URL: "http://127.0.0.1:54330",
         GOOGLE_VISION_API_KEY: "e2e-vision-key",
+        // The support assistant uses the same mock (ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY as its fallback).
+        SUPPORT_EMAIL: "support@biddr.test",
       },
     },
   ],
