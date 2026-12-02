@@ -25,6 +25,7 @@ import {
   auctionIdSchema,
   premiumSeatSchema,
   premiumRefundSchema,
+  postAuctionCloseSchema,
   premiumSettingsSchema,
   type AdminResult,
 } from "@/lib/admin-schemas";
@@ -922,4 +923,21 @@ export async function refundPremiumSeat(input: unknown): Promise<AdminResult> {
   revalidatePath("/admin/premium-seats");
   refresh(p.auction_id);
   return { ok: true, message: "Refunded, and the seat removed. The seller gets a credit note and a refund receipt." };
+}
+
+// -----------------------------------------------------------------------------
+// Post-auction sale (0039)
+// -----------------------------------------------------------------------------
+
+/** Closes an open post-auction window with a reason (logged); the seller and the bidder in turn are told. */
+export async function closePostAuction(input: unknown): Promise<AdminResult> {
+  const g = await guard(postAuctionCloseSchema, input);
+  if ("result" in g) return g.result;
+  const { ctx, data: v } = g;
+  const { data: closed, error } = await ctx.db.rpc("post_auction_close", { p_auction: v.auctionId, p_reason: "admin" });
+  if (error) return { ok: false, error: "The window couldn't be closed. Try again." };
+  if (!closed) return STALE;
+  await logAdminAction(ctx, v.auctionId, "post_auction.close", { reason: v.reason });
+  refresh(v.auctionId);
+  return { ok: true, message: "Closed. The seller and the bidder in turn were told." };
 }

@@ -1318,3 +1318,67 @@ test.describe("sold prices only for signed-in users", () => {
     });
   });
 });
+
+// DECISIONS.md point 12a: the sale after the auction, from both sides (mock: 0039 turns and offers).
+test.describe("sale after the auction", () => {
+  const YARIS = "10000000-0000-4000-8000-00000000000a";
+  test.beforeEach(async ({ context }) => signIn(context));
+
+  test("the bidder in turn: deadline, the rule, offers, Accept with price, premium and total, Decline and Counter", async ({ page }) => {
+    await page.goto(`/auctions/${YARIS}`);
+    const panel = page.getByRole("region", { name: "The seller can agree a sale with you" });
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("During these 7 days, selling or buying this car outside Biddr between you isn't allowed.");
+    await expect(panel).toContainText(/You can agree a sale until .+\(.+ left\)/);
+    await expect(panel.locator("[data-offer-history] li")).toHaveCount(3);
+    await expect(panel).toContainText("The seller offers €32,500");
+    await expect(panel.getByLabel(/Your counter-offer \(whole euros, at least €30,000\)/)).toBeVisible();
+    await expectNoSeriousViolations(page, "Sale after the auction, bidder");
+
+    await panel.getByRole("button", { name: "Accept" }).click();
+    const dialog = page.getByRole("dialog", { name: "Accept €32,500?" });
+    await expect(dialog).toContainText("Buyer's premium (paid to Biddr, VAT included)");
+    await expect(dialog).toContainText("€1,625"); // 5% of €32,500
+    await expect(dialog).toContainText("€34,125");
+    await expect(dialog).toContainText("Accepting is binding");
+    await expectNoSeriousViolations(page, "Accept dialog");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    await panel.getByRole("button", { name: "Decline" }).click();
+    await expect(page.getByRole("dialog", { name: "Decline the car?" })).toContainText("you can't buy this car after the auction any more");
+  });
+
+  test("the seller: eligible bidders in order, the bidder in turn, an offer to answer; on My listings too", async ({ page }) => {
+    await page.goto("/auctions/10000000-0000-4000-8000-00000000000b");
+    const panel = page.getByRole("region", { name: "Reserve not met: you can still agree a sale" });
+    await expect(panel).toBeVisible();
+    const bidders = panel.getByRole("list").first().getByRole("listitem");
+    await expect(bidders).toHaveCount(2);
+    await expect(bidders.nth(0)).toContainText("Declined");
+    await expect(bidders.nth(1)).toContainText("In turn now");
+    await expect(panel).toContainText("In turn now: baltic_m, highest bid €24,000.");
+    await expect(panel.getByRole("button", { name: "Accept" })).toBeVisible();
+    await expectNoSeriousViolations(page, "Sale after the auction, seller");
+
+    await page.goto("/account/listings");
+    await expect(page.locator('[data-post-auction="seller"]')).toBeVisible();
+    await expectNoSeriousViolations(page, "My listings with a sale after the auction");
+  });
+
+  test("My purchases shows the bidder's turn", async ({ page }) => {
+    await page.goto("/account/purchases");
+    const panel = page.locator('[data-post-auction="bidder"]');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("link", { name: "2021 Toyota GR Yaris Circuit Pack" })).toHaveAttribute("href", `/auctions/${YARIS}`);
+    await expectNoSeriousViolations(page, "My purchases with a sale after the auction");
+  });
+
+  test("signed out: only the result, no panel", async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`/auctions/${YARIS}`);
+    await expect(page.locator("[data-post-auction]")).toHaveCount(0);
+    await expect(page.getByText("Reserve not met").locator("visible=true").first()).toBeVisible();
+    await context.close();
+  });
+});

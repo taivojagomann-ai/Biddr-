@@ -9,7 +9,7 @@ import { InfoTip } from "@/components/info-tip";
 import { HELP, holdHelp } from "@/lib/help";
 import { ReserveBadge } from "./badges";
 import { PriceLocked } from "./price-locked";
-import { resultLabel } from "@/lib/price-visibility";
+import { resultLabel, soldPrice } from "@/lib/price-visibility";
 import { WatchButton, WatchCount } from "./watch-button";
 import { formatEur } from "@/lib/format";
 import { buyersPremium, minNextBid, QUICK_INCREMENTS } from "@/lib/pricing";
@@ -63,14 +63,22 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           {auction.price_hidden ? (
             // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
             <>
-              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count)}</p>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
               <PriceLocked blurClassName="text-2xl font-black" />
             </>
           ) : (
             <>
-              <p className="text-xs text-mute">{auction.current_bid ? "Current bid" : "Starting bid"}</p>
+              <p className="text-xs text-mute">
+                {auction.status === "sold"
+                  ? auction.sold_via === "post_auction"
+                    ? "Sold after the auction for"
+                    : "Sold for"
+                  : auction.current_bid
+                    ? "Current bid"
+                    : "Starting bid"}
+              </p>
               <p className="font-wide text-2xl font-black tabular">
-                {formatEur(auction.current_bid ?? auction.starting_bid)}
+                {formatEur((auction.status === "sold" ? soldPrice(auction) : auction.current_bid) ?? auction.starting_bid)}
               </p>
             </>
           )}

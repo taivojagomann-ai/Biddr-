@@ -9,7 +9,7 @@ import { isDealerInspected } from "@/lib/inspection";
 import { useMinuteNow } from "@/hooks/use-minute-now";
 import { isNewListing } from "@/lib/feed";
 import { formatEur, formatKm } from "@/lib/format";
-import { resultLabel } from "@/lib/price-visibility";
+import { resultLabel, soldPrice } from "@/lib/price-visibility";
 import { PriceLocked } from "./price-locked";
 import { cn } from "@/lib/utils";
 import type { AuctionCard as AuctionCardData } from "@/lib/types";
@@ -30,7 +30,7 @@ export function AuctionCard({
   const cover = auction.gallery_urls.exterior[0];
   const inspected = isDealerInspected(auction);
   const finished = ["ended", "sold", "reserve_not_met"].includes(auction.status);
-  const price = auction.current_bid ?? auction.starting_bid;
+  const price = auction.status === "sold" ? (soldPrice(auction) ?? auction.starting_bid) : (auction.current_bid ?? auction.starting_bid);
   // One shared minute timer, so the badge drops off 24 hours after going live.
   const now = useMinuteNow(initialNow);
 
@@ -97,13 +97,19 @@ export function AuctionCard({
             {auction.price_hidden ? (
               // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
               <>
-                <p className="text-[11px] leading-tight text-mute sm:text-xs">{resultLabel(auction.status, auction.bid_count)}</p>
+                <p className="text-[11px] leading-tight text-mute sm:text-xs">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
                 <PriceLocked blurClassName="text-base sm:text-lg" />
               </>
             ) : (
               <>
                 <p className="text-[11px] leading-tight text-mute sm:text-xs">
-                  {auction.status === "sold" ? "Sold for" : auction.current_bid ? "Current bid" : "Starting bid"}
+                  {auction.status === "sold"
+                    ? auction.sold_via === "post_auction"
+                      ? "Sold after the auction for"
+                      : "Sold for"
+                    : auction.current_bid
+                      ? "Current bid"
+                      : "Starting bid"}
                 </p>
                 <p className="break-all font-wide text-base font-bold leading-tight tabular sm:text-lg">{formatEur(price)}</p>
               </>

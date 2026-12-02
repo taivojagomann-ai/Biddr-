@@ -18,6 +18,8 @@ import { nextBidder, type SecondChanceOffer } from "@/lib/after-sale";
 import { contactForPaidPayment } from "@/lib/contacts";
 import type { BuyerPaymentRow } from "@/lib/settlement";
 import { SalePanel, type SaleState } from "./sale-panel";
+import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
+import { loadPostAuction, type PostAuctionView } from "@/lib/post-auction";
 import type { ReportStatus } from "@/lib/reports";
 import { DecisionPanel } from "./decision-panel";
 import { WithdrawActions } from "./withdraw-actions";
@@ -38,6 +40,7 @@ export const dynamic = "force-dynamic";
 type ListingRow = Pick<
   Auction,
   "id" | "title" | "make" | "status" | "current_bid" | "bid_count" | "gallery_urls" | "created_at" | "starts_at" | "ends_at" | "damage_history_summary" | "premium_seat_until"
+  | "sold_via" | "final_price" | "post_auction_until" | "post_auction_closed_at"
 > & { relisted_from: string | null };
 
 type PrivateRow = Pick<
@@ -67,7 +70,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
 
   const { data } = await supabase
     .from("auctions")
-    .select("id, title, make, status, current_bid, bid_count, gallery_urls, created_at, starts_at, ends_at, premium_seat_until, damage_history_summary, relisted_from")
+    .select("id, title, make, status, current_bid, bid_count, gallery_urls, created_at, starts_at, ends_at, premium_seat_until, damage_history_summary, relisted_from, sold_via, final_price, post_auction_until, post_auction_closed_at")
     .eq("seller_id", user.id)
     .order("created_at", { ascending: false })
     .returns<ListingRow[]>();
@@ -210,6 +213,14 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
     }
   }
 
+  // Reserve not met with bids: the 7-day sale after the auction (DECISIONS.md point 12a).
+  const postAuction = new Map<string, PostAuctionView>();
+  for (const l of listings.filter((x) => x.status === "reserve_not_met" && x.post_auction_until)) {
+    const view = await loadPostAuction(supabase, l.id, user.id);
+    if (view) postAuction.set(l.id, view);
+  }
+  const renderedAt = Date.now();
+
   return (
     <main className="container max-w-3xl py-12 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -268,7 +279,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
                     <span className={cn("rounded-sm border px-1.5 py-0.5 text-xs font-semibold", STATUS_STYLES[l.status])}>
                       {deciding ? "Waiting for your decision" : STATUS_LABELS[l.status]}
                     </span>
-                    {l.current_bid ? (
+                    {l.status === "sold" && l.sold_via === "post_auction" && l.final_price ? (
+                      <span className="text-mute">
+                        Sold after the auction for <span className="font-semibold text-chalk">{formatEur(l.final_price)}</span>
+                      </span>
+                    ) : l.current_bid ? (
                       <span className="text-mute">
                         {l.status === "live" ? "Current bid" : "High bid"}{" "}
                         <span className="font-semibold text-chalk">{formatEur(l.current_bid)}</span>
@@ -342,6 +357,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
                     />
                   ) : null}
                   {l.status === "sold" && sales.has(l.id) ? <SalePanel auctionId={l.id} title={l.title} state={sales.get(l.id)!} /> : null}
+                  {postAuction.has(l.id) ? (
+                    <div className="mt-3">
+                      <PostAuctionPanel view={postAuction.get(l.id)!} initialNow={renderedAt} anchorId={`after-auction-${l.id}`} />
+                    </div>
+                  ) : null}
                   {/* Rejected, or sent again after a rejection (the reason stays until the next review). */}
                   {l.status === "draft" &&
                   (priv?.history_review_status === "rejected" || (priv?.history_review_status === "pending" && priv.history_review_note)) ? (

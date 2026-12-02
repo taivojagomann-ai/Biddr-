@@ -137,6 +137,40 @@ const AUCTIONS = [
     location_city: "Tallinn", condition_type: "clean", gallery_urls: gallery("a110"), starting_bid: 45000,
     starts_at: iso(-3 * 24 * H), ends_at: iso(5 * 24 * H), status: "live", seller: { username: "test_admin", country: "EE" },
   },
+  // Reserve not met: a sale after the auction (0039). The test user is the bidder in turn here...
+  {
+    ...base, id: "10000000-0000-4000-8000-00000000000a", seller_id: SELLER, title: "2021 Toyota GR Yaris Circuit Pack",
+    make: "Toyota", model: "GR Yaris", variant: "Circuit Pack", year: 2021, vin: "JTNKB3BE00J012345", mileage_km: 24000,
+    location_city: "Tallinn", condition_type: "clean", gallery_urls: gallery("yaris"), starting_bid: 25000,
+    current_bid: 30000, bid_count: 4, leading_bidder_id: ME, has_reserve: true, reserve_met: false,
+    starts_at: iso(-8 * 24 * H), ends_at: iso(-2 * 24 * H), status: "reserve_not_met",
+    post_auction_until: iso(5 * 24 * H), post_auction_closed_at: null, post_auction_close_reason: null,
+  },
+  // ...and the seller here.
+  {
+    ...base, id: "10000000-0000-4000-8000-00000000000b", seller_id: ME, title: "2018 Honda Civic Type R",
+    make: "Honda", model: "Civic", variant: "Type R", year: 2018, vin: "SHHFK8G70JU012345", mileage_km: 41000,
+    location_city: "Tallinn", condition_type: "clean", gallery_urls: gallery("civic"), starting_bid: 20000,
+    current_bid: 25000, bid_count: 3, leading_bidder_id: BIDDER, has_reserve: true, reserve_met: false,
+    starts_at: iso(-7 * 24 * H), ends_at: iso(-1 * 24 * H), status: "reserve_not_met", seller: { username: "test_admin", country: "EE" },
+    post_auction_until: iso(6 * 24 * H), post_auction_closed_at: null, post_auction_close_reason: null,
+  },
+];
+
+// The sale after the auction (0039): turns and offers for the two cars above.
+const YARIS = "10000000-0000-4000-8000-00000000000a";
+const CIVIC = "10000000-0000-4000-8000-00000000000b";
+const POST_AUCTION_TURNS = [
+  { auction_id: YARIS, bidder_id: ME, position: 1, highest_bid: 30000, status: "active", started_at: iso(-2 * 24 * H), ended_at: null },
+  { auction_id: YARIS, bidder_id: BIDDER, position: 2, highest_bid: 28000, status: "waiting", started_at: null, ended_at: null },
+  { auction_id: CIVIC, bidder_id: BIDDER, position: 1, highest_bid: 25000, status: "declined", started_at: iso(-24 * H), ended_at: iso(-12 * H) },
+  { auction_id: CIVIC, bidder_id: SELLER, position: 2, highest_bid: 24000, status: "active", started_at: iso(-12 * H), ended_at: null },
+];
+const POST_AUCTION_OFFERS = [
+  { id: "50000000-0000-4000-8000-000000000001", auction_id: YARIS, bidder_id: ME, from_user_id: SELLER, to_user_id: ME, amount: 34000, status: "countered", expires_at: iso(-20 * H), created_at: iso(-44 * H), responded_at: iso(-30 * H) },
+  { id: "50000000-0000-4000-8000-000000000002", auction_id: YARIS, bidder_id: ME, from_user_id: ME, to_user_id: SELLER, amount: 31000, status: "countered", expires_at: iso(-6 * H), created_at: iso(-30 * H), responded_at: iso(-10 * H) },
+  { id: "50000000-0000-4000-8000-000000000003", auction_id: YARIS, bidder_id: ME, from_user_id: SELLER, to_user_id: ME, amount: 32500, status: "open", expires_at: iso(38 * H), created_at: iso(-10 * H), responded_at: null },
+  { id: "50000000-0000-4000-8000-000000000004", auction_id: CIVIC, bidder_id: SELLER, from_user_id: SELLER, to_user_id: ME, amount: 24500, status: "open", expires_at: iso(40 * H), created_at: iso(-8 * H), responded_at: null },
 ];
 
 const PROFILES = [
@@ -209,6 +243,8 @@ const TABLES = {
       withdraw_requested_at: iso(-2 * H), auction: { seller_id: SELLER, status: "live" } },
     { auction_id: "10000000-0000-4000-8000-000000000006", rejection_reason: "The photos don't show the underside. Add them and submit again.", auction: { seller_id: ME } }],
   admin_actions: [],
+  post_auction_turns: POST_AUCTION_TURNS,
+  post_auction_offers: POST_AUCTION_OFFERS,
   conversations: [],
   messages: [],
   viewing_requests: [],

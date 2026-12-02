@@ -105,6 +105,14 @@ export interface Auction {
   /** 0035: premium seat in the featured carousel (labelled "Featured"). */
   premium_seat_until?: string | null;
   premium_seat_source?: "paid" | "admin" | null;
+  /** 0039: the window to agree a sale after the auction (reserve not met), and how it ended. */
+  post_auction_until?: string | null;
+  post_auction_closed_at?: string | null;
+  post_auction_close_reason?: string | null;
+  /** 0039: how a sold car was sold, at what price, to whom ('auction': the winning bid). */
+  sold_via?: "auction" | "post_auction" | null;
+  final_price?: number | null;
+  buyer_id?: string | null;
   /**
    * Set by the server for a signed-out visitor on a closed auction: every amount was
    * removed (current_bid null, starting_bid and min_bid_increment 0). Never a database column.
@@ -190,14 +198,14 @@ export interface AdminActionRow {
 
 /** Columns the feed needs; keeps list queries light. */
 export const AUCTION_CARD_COLUMNS =
-  "id,title,make,model,year,mileage_km,location_city,location_country,condition_type,inspection_partner_name,gallery_urls,starting_bid,has_reserve,reserve_met,current_bid,bid_count,ends_at,starts_at,status,is_demo,watch_count,inspection_type" as const;
+  "id,title,make,model,year,mileage_km,location_city,location_country,condition_type,inspection_partner_name,gallery_urls,starting_bid,has_reserve,reserve_met,current_bid,bid_count,ends_at,starts_at,status,is_demo,watch_count,inspection_type,sold_via,final_price" as const;
 
 export type AuctionCard = Pick<
   Auction,
   | "id" | "title" | "make" | "model" | "year" | "mileage_km" | "location_city" | "location_country"
   | "condition_type" | "inspection_partner_name" | "gallery_urls" | "starting_bid" | "has_reserve"
   | "reserve_met" | "current_bid" | "bid_count" | "ends_at" | "starts_at" | "status" | "is_demo" | "watch_count" | "inspection_type"
-  | "price_hidden"
+  | "price_hidden" | "sold_via" | "final_price"
 >;
 
 /**
@@ -265,7 +273,9 @@ export type NotificationType =
   | "viewing_update" | "conversation_reported" | "messaging_unblocked"
   | "identity_required" | "identity_verified" | "listing_on_hold" | "listing_needs_check" | "listing_edited"
   | "premium_seat_paid" | "premium_seat_refunded" | "premium_seat_available"
-  | "receipt_ready";
+  | "receipt_ready"
+  | "post_auction_opened" | "post_auction_turn" | "post_auction_offer" | "post_auction_accepted" | "post_auction_declined"
+  | "post_auction_expiring" | "post_auction_turn_passed" | "post_auction_turn_ended" | "post_auction_closed";
 
 /** A row of public.notifications (0009) with the car title joined in. */
 export interface NotificationRow {

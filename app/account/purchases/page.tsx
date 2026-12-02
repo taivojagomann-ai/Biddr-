@@ -16,6 +16,8 @@ import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { CompletePayment, PaymentReturn } from "./complete-payment";
 import { OfferButtons } from "./offer-buttons";
+import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
+import { loadPostAuction, type PostAuctionView } from "@/lib/post-auction";
 import { STATUS_LABELS as REPORT_STATUS, type ReportStatus } from "@/lib/reports";
 
 export const metadata: Metadata = { title: "My purchases" };
@@ -31,13 +33,20 @@ function statusText(r: BuyerPaymentRow): string {
     case "paid":
       return "Paid";
     case "action_required":
-      return "Your bank needs you to confirm the payment.";
+      // A sale agreed after the auction, with no saved card (DECISIONS.md point 12a).
+      return r.post_auction_offer_id && r.failure_reason?.startsWith("Add a card")
+        ? "Add a card and pay the buyer's premium to complete your purchase."
+        : "Your bank needs you to confirm the payment.";
     case "failed":
       return `Payment failed${r.failure_reason ? `: ${r.failure_reason}` : "."}`;
     case "refunded":
       return "Refunded";
     case "cancelled":
-      return r.second_chance_offer_id ? "Not paid in time: the offer ended." : "Cancelled";
+      return r.second_chance_offer_id
+        ? "Not paid in time: the offer ended."
+        : r.post_auction_offer_id
+          ? "No card was added in time: the sale lapsed."
+          : "Cancelled";
     case "unpaid":
       return "Not paid in time: the sale was cancelled.";
   }
@@ -69,6 +78,21 @@ export default async function PurchasesPage() {
     .order("created_at", { ascending: false })
     .returns<(SecondChanceOffer & { auction: { id: string; title: string } | null })[]>();
   const offers = offerRows ?? [];
+
+  // Sales after the auction where it's (or was) this member's turn and the 7 days still run
+  // (RLS: only turns that have started; DECISIONS.md point 12a).
+  const { data: turnRows } = await supabase
+    .from("post_auction_turns")
+    .select("auction_id, status")
+    .eq("bidder_id", user.id)
+    .in("status", ["active"])
+    .returns<{ auction_id: string; status: string }[]>();
+  const postAuctions: PostAuctionView[] = [];
+  for (const t of turnRows ?? []) {
+    const view = await loadPostAuction(supabase, t.auction_id, user.id);
+    if (view?.windowOpen) postAuctions.push(view);
+  }
+  const renderedAt = Date.now();
 
   // Blocked from bidding (a premium not paid in time): say so, with the reason.
   const { data: bidder } = await supabase.rpc("bidder_status");
@@ -137,6 +161,12 @@ export default async function PurchasesPage() {
         </section>
       ) : null}
 
+      {postAuctions.map((v) => (
+        <div key={v.auctionId} className="mt-6">
+          <PostAuctionPanel view={v} initialNow={renderedAt} anchorId={`after-auction-${v.auctionId}`} showTitle />
+        </div>
+      ))}
+
       {offers.length ? (
         <section aria-labelledby="offers-heading" className="mt-8">
           <h2 id="offers-heading" className="text-lg font-bold">
@@ -200,7 +230,7 @@ export default async function PurchasesPage() {
                     </Link>
                   </h2>
                   <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
-                    <dt className="text-mute">Winning bid (paid to the seller)</dt>
+                    <dt className="text-mute">{r.post_auction_offer_id ? "Agreed price (paid to the seller)" : "Winning bid (paid to the seller)"}</dt>
                     <dd className="text-right tabular">{formatEur(r.winning_bid)}</dd>
                     <dt className="text-mute">Buyer&apos;s premium</dt>
                     <dd className="text-right font-semibold tabular">{formatEur(r.premium_amount)}</dd>

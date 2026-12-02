@@ -12,6 +12,8 @@ import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { formatKm } from "@/lib/format";
 import { CLOSED_STATUSES, bidsWithoutAmounts, forViewer, isClosedStatus, shareResult } from "@/lib/price-visibility";
 import { cache } from "react";
+import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
+import { loadPostAuction } from "@/lib/post-auction";
 import { DecisionPanel } from "@/app/account/listings/decision-panel";
 import { COMMENT_COLUMNS, type SellerInspectionDecision, type Auction, type BidHistoryRow, type CommentRow } from "@/lib/types";
 
@@ -60,7 +62,7 @@ function shareDescription(a: Auction): string {
       : a.status === "upcoming"
         ? "Upcoming auction on Biddr."
         : isClosedStatus(a.status)
-          ? shareResult(a.status, a.bid_count, a.ends_at)
+          ? shareResult(a.status, a.bid_count, a.ends_at, a.sold_via)
           : "On Biddr.";
   return `${a.is_demo ? "Demo listing. " : ""}${facts} ${result}`;
 }
@@ -174,8 +176,17 @@ export default async function AuctionPage({ params }: { params: { id: string } }
     }
   }
 
+  // The sale after the auction (DECISIONS.md point 12a): the seller and the bidder in turn
+  // see the panel; everyone else sees only the result ("Reserve not met", "Sold after the auction").
+  const postAuction = auction.post_auction_until ? await loadPostAuction(supabase, auction.id, user?.id ?? null) : null;
+
   return (
     <main className="container py-6">
+      {postAuction ? (
+        <div className="mb-6">
+          <PostAuctionPanel view={postAuction} initialNow={Date.now()} />
+        </div>
+      ) : null}
       {preview ? (
         <div className="mb-5">
           <PreviewBanner

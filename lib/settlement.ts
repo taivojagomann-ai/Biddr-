@@ -44,9 +44,15 @@ export interface BuyerPaymentRow {
   sale_completed_at?: string | null;
   /** Set when this sale is a second-chance offer to the next bidder. */
   second_chance_offer_id?: string | null;
+  /** 0039: set when this sale was agreed after the auction (the accepted offer). */
+  post_auction_offer_id?: string | null;
 }
 
 import { PAYMENT_DUE_HOURS, REMINDER_HOURS, SECOND_CHANCE_HOURS } from "@/lib/settlement-constants";
+import { POST_AUCTION_CARD_HOURS } from "@/lib/post-auction-shared";
+
+/** A post-auction buyer with no saved card (DECISIONS.md point 12a): they add one and pay within 48 hours. */
+const ADD_CARD_REASON = "Add a card to complete the purchase.";
 import { notifyFreedSeats } from "@/lib/premium-seat";
 export { PAYMENT_DUE_HOURS, REMINDER_HOURS, SECOND_CHANCE_HOURS, SELLER_PAYMENT_DAYS } from "@/lib/settlement-constants";
 /** A claimed attempt older than this is considered abandoned and can be retried. */
@@ -119,8 +125,15 @@ async function markPaid(admin: Admin, row: BuyerPaymentRow, receipt: string | nu
   await ensureReceipt(admin, row.id).catch((e) => console.error("receipt: issuing failed", row.id, e));
 }
 
-async function needsWinner(admin: Admin, row: BuyerPaymentRow, kind: "action_required" | "failed", reason: string, remainderPi: string | null) {
-  const due = new Date(Date.now() + PAYMENT_DUE_HOURS * 3600 * 1000).toISOString();
+async function needsWinner(
+  admin: Admin,
+  row: BuyerPaymentRow,
+  kind: "action_required" | "failed",
+  reason: string,
+  remainderPi: string | null,
+  hours = PAYMENT_DUE_HOURS,
+) {
+  const due = new Date(Date.now() + hours * 3600 * 1000).toISOString();
   await update(admin, row.id, {
     status: kind,
     failure_reason: reason,
@@ -128,7 +141,12 @@ async function needsWinner(admin: Admin, row: BuyerPaymentRow, kind: "action_req
     ...(remainderPi ? { remainder_payment_intent_id: remainderPi } : {}),
   });
   await notify(admin, [
-    { user_id: row.winner_id, type: "premium_due", auction_id: row.auction_id, data: { reason: kind, due_at: due, amount: row.premium_amount } },
+    {
+      user_id: row.winner_id,
+      type: "premium_due",
+      auction_id: row.auction_id,
+      data: { reason: kind, due_at: due, amount: row.premium_amount, ...(reason === ADD_CARD_REASON ? { add_card: true } : {}) },
+    },
   ]);
   if (kind === "failed") {
     const admins = (await adminIds(admin)).filter((id) => id !== row.winner_id);
@@ -199,6 +217,12 @@ async function settle(admin: Admin, row: BuyerPaymentRow): Promise<BuyerPaymentS
     paymentMethod = list.data[0]?.id ?? null;
   }
   if (!customer || !paymentMethod) {
+    // A sale agreed after the auction: the buyer adds a card and pays within 48 hours
+    // before the sale is final; otherwise it lapses (DECISIONS.md point 12a).
+    if (row.post_auction_offer_id) {
+      await needsWinner(admin, row, "action_required", ADD_CARD_REASON, null, POST_AUCTION_CARD_HOURS);
+      return "action_required";
+    }
     await needsWinner(admin, row, "failed", "No saved card to charge.", null);
     return "failed";
   }
@@ -371,6 +395,8 @@ async function expirePayment(admin: Admin, row: BuyerPaymentRow): Promise<BuyerP
     if (pi && pi.status !== "canceled") await stripe.paymentIntents.cancel(pi.id).catch(() => undefined);
   }
 
+  if (row.post_auction_offer_id) return expirePostAuctionPayment(admin, row);
+
   const secondChance = row.second_chance_offer_id ?? null;
   const nowIso = new Date().toISOString();
   const { data: done } = await admin
@@ -411,6 +437,51 @@ async function expirePayment(admin: Admin, row: BuyerPaymentRow): Promise<BuyerP
     await ensureInvoice(admin, row.id).catch((e) => console.error("invoice: issuing failed", row.id, e));
   }
   return "unpaid";
+}
+
+/**
+ * A sale agreed after the auction wasn't paid in time (DECISIONS.md point 12a). No card was
+ * ever added: the sale just lapses. A card that needed confirming or was declined: binding,
+ * like an auction win, so the buyer is blocked from bidding as for "Buyer didn't pay".
+ * Either way the auction goes back to "reserve not met", this bidder's turn has passed, and
+ * the seller may continue with the next bidder while the 7 days last (post_auction_sale_lapsed).
+ */
+async function expirePostAuctionPayment(admin: Admin, row: BuyerPaymentRow): Promise<BuyerPaymentStatus | null> {
+  const noCard = row.failure_reason === ADD_CARD_REASON && (row.captured_from_hold ?? 0) === 0;
+  const status: BuyerPaymentStatus = noCard ? "cancelled" : "unpaid";
+  const nowIso = new Date().toISOString();
+  const { data: done } = await admin
+    .from("buyer_payments")
+    .update({
+      status,
+      unpaid_at: nowIso,
+      due_at: null,
+      failure_reason: noCard
+        ? `No card was added within ${POST_AUCTION_CARD_HOURS} hours, so the sale lapsed.`
+        : `Not paid within ${PAYMENT_DUE_HOURS} hours.`,
+    })
+    .eq("id", row.id)
+    .in("status", ["action_required", "failed"])
+    .select("id");
+  if (!done?.length) return null;
+
+  if (!noCard) {
+    const title = await auctionTitle(admin, row.auction_id);
+    await admin
+      .from("profiles")
+      .update({ bidding_blocked_at: nowIso, bidding_block_reason: `The buyer's premium for ${title} wasn't paid in time.` })
+      .eq("id", row.winner_id)
+      .is("bidding_blocked_at", null);
+    const admins = (await adminIds(admin)).filter((id) => id !== row.winner_id);
+    await notify(admin, [
+      { user_id: row.winner_id, type: "premium_unpaid", auction_id: row.auction_id, data: { kept: row.captured_from_hold ?? 0 } },
+      ...admins.map((id) => ({ user_id: id, type: "buyer_did_not_pay", auction_id: row.auction_id, data: { role: "admin" } })),
+    ]);
+  }
+  // Back to "reserve not met"; the seller is told and may continue with the next bidder.
+  const { error } = await admin.rpc("post_auction_sale_lapsed", { p_payment_id: row.id });
+  if (error) console.error("post-auction: lapsing the sale failed", row.id, error);
+  return status;
 }
 
 /**

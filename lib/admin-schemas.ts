@@ -91,6 +91,12 @@ export const premiumSettingsSchema = z.object({
 });
 
 /** Refund (and remove) a paid premium seat, with a reason for the log. */
+/** Closing a post-auction sale window by hand (0039), with a reason for the log. */
+export const postAuctionCloseSchema = z.object({
+  auctionId: id,
+  reason: text("reason", 3, 300),
+});
+
 export const premiumRefundSchema = z.object({
   purchaseId: id,
   reason: text("reason", 3, 300),

@@ -28,7 +28,7 @@ const ROW_COLUMNS =
   "id,title,status,is_demo,condition_type,location_country,created_at,gallery_urls,current_bid,bid_count,ends_at,starts_at,seller:profiles!auctions_seller_id_fkey(username,country)";
 
 
-export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; requests?: string } }) {
+export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; requests?: string; post?: string } }) {
   const ctx = await requireAdmin();
   if (!ctx) notFound();
 
@@ -72,6 +72,9 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
   let query = ctx.db.from("auctions").select(ROW_COLUMNS).in("status", [...active.statuses]).limit(200);
   if (onlyRequests) query = query.in("id", requestIds.size ? [...requestIds] : ["00000000-0000-0000-0000-000000000000"]);
   if (active.key === "checks") query = query.in("id", needsIds.length ? needsIds : ["00000000-0000-0000-0000-000000000000"]);
+  // Finished → "Post-auction sales" (0039): every auction that had the 7-day window.
+  const onlyPostAuction = active.key === "finished" && searchParams.post === "1";
+  if (onlyPostAuction) query = query.not("post_auction_until", "is", null);
   query =
     active.key === "live"
       ? query.order("ends_at", { ascending: true })
@@ -145,6 +148,31 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
           })}
         </ul>
       </nav>
+
+      {active.key === "finished" ? (
+        <nav aria-label="Finished auction filter" className="mt-4 flex flex-wrap gap-2 text-sm">
+          <Link
+            href="/admin?tab=finished"
+            aria-current={onlyPostAuction ? undefined : "page"}
+            className={cn(
+              "inline-flex min-h-9 items-center rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
+              onlyPostAuction ? "border-field text-mute hover:text-chalk" : "border-chalk font-semibold",
+            )}
+          >
+            All finished
+          </Link>
+          <Link
+            href="/admin?tab=finished&post=1"
+            aria-current={onlyPostAuction ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-9 items-center rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
+              onlyPostAuction ? "border-chalk font-semibold" : "border-field text-mute hover:text-chalk",
+            )}
+          >
+            Post-auction sales
+          </Link>
+        </nav>
+      ) : null}
 
       {active.key === "live" ? (
         <nav aria-label="Live auction filter" className="mt-4 flex flex-wrap gap-2 text-sm">

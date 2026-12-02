@@ -27,6 +27,7 @@ import { Section } from "./section";
 import { StatusActions, type ApprovalCheck } from "./status-actions";
 import { ChecksSection } from "./checks-section";
 import { SellerEdits } from "./seller-edits";
+import { PostAuctionAdmin } from "./post-auction-admin";
 import { loadVerification } from "@/lib/listing-checks/run";
 
 export const metadata: Metadata = { title: "Review auction" };
@@ -457,6 +458,14 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
               hasReserve: a.has_reserve,
             }}
           />
+        </Section>
+
+        <Section
+          id="after-auction"
+          title="Sale after the auction"
+          intro="Reserve not met with bids: the seller has 7 days to agree a sale with the top 3 bidders, one at a time, highest first."
+        >
+          <PostAuctionAdmin db={ctx.db} auction={a} />
         </Section>
 
         <Section id="premium-seat" title="Premium seat" intro='Shows the car in the home page’s featured carousel until the auction ends, always labelled "Featured".'>
