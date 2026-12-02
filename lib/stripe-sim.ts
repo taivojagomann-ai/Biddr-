@@ -132,6 +132,36 @@ function identitySession(id: string, metadata: Record<string, string>) {
 export function simulateStripe(method: string, url: URL, body: URLSearchParams): Response | null {
   const path = url.pathname;
 
+  // Admin → Finance reads Stripe's fees from the balance transactions. Known fees in
+  // March 2021 (Estonian time), a failure in April 2021, nothing in other months.
+  if (method === "GET" && path === "/v1/balance_transactions") {
+    const gte = Number(url.searchParams.get("created[gte]") ?? 0);
+    const lt = Number(url.searchParams.get("created[lt]") ?? 0);
+    const april2021 = Date.UTC(2021, 3, 15) / 1000;
+    if (gte <= april2021 && april2021 < lt) return json({ error: { type: "api_error", message: "simulated outage" } }, 500);
+    const at = (day: number) => Date.UTC(2021, 2, day, 12) / 1000;
+    const tx = (id: string, type: string, created: number, amount: number, fee: number, currency = "eur") => ({
+      id: `txn_e2e_${id}`,
+      object: "balance_transaction",
+      type,
+      created,
+      amount,
+      fee,
+      net: amount - fee,
+      currency,
+      status: "available",
+    });
+    const all = [
+      tx("charge1", "charge", at(5), 150_000, 2_275),
+      tx("payment1", "payment", at(6), 2_900, 65),
+      tx("refund1", "refund", at(7), -2_900, -15),
+      tx("identity", "stripe_fee", at(20), -150, 0),
+      tx("usd", "charge", at(21), 1_000, 59, "usd"),
+      tx("nofee", "payout", at(22), -100_000, 0),
+    ].filter((t) => t.created >= gte && t.created < lt);
+    return json({ object: "list", url: "/v1/balance_transactions", has_more: false, data: all });
+  }
+
   if (method === "POST" && path === "/v1/identity/verification_sessions") {
     const metadata = metadataOf(body);
     // The member's id is part of the session id, so reading it back works from any route.
