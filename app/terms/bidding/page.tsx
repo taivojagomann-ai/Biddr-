@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Bidding terms" };
@@ -19,6 +20,13 @@ export default async function BiddingTermsPage() {
       </p>
       <p className="mt-4 text-sm text-mute">Version: {version ?? "not available"}</p>
       <p className="mt-6 text-mute">[Full bidding terms to be written with a lawyer]</p>
+      <p className="mt-4 text-mute">
+        [13.4 Sale after the auction when the reserve isn&apos;t met: to be written from the rules in{" "}
+        <Link href="/how-it-works#after-the-auction" className="text-chalk underline underline-offset-4 hover:text-signal">
+          How it works: Reserve not met, a sale after the auction
+        </Link>
+        .]
+      </p>
     </main>
   );
 }

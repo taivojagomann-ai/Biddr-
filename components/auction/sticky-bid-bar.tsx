@@ -12,7 +12,7 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { contactLabel } from "./contact-seller";
 import { PriceLocked } from "./price-locked";
-import { resultLabel, soldPrice } from "@/lib/price-visibility";
+import { isClosedStatus, resultLabel, soldPrice } from "@/lib/price-visibility";
 
 /** Below the lg breakpoint (no sidebar), this bar pinned to the bottom of the viewport on the auction page. */
 export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, preview = false, contact = null }: BidUiState) {
@@ -63,7 +63,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
             </p>
             <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
               initialNow={initialNow}
-              className={cn("font-wide font-black leading-tight", live || auction.status === "upcoming" ? "text-lg" : "text-sm")} />
+              className={cn("font-wide font-black leading-tight", isClosedStatus(auction.status) ? "text-sm" : "text-lg")} />
           </div>
         )}
         {showContact && contact ? (
@@ -76,7 +76,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
         <Button size="lg" className="shrink-0" disabled={!live || isLeading}
           aria-describedby={preview ? "sticky-bid-preview-note" : undefined}
           onClick={() => { setAmount(minNextBid(auction)); onPlaceBid(); }}>
-          {auction.is_demo ? "Demo only" : !live && auction.status !== "upcoming" ? "Closed" : isLeading ? "Leading" : "Place bid"}
+          {auction.is_demo ? "Demo only" : isClosedStatus(auction.status) ? "Closed" : isLeading ? "Leading" : "Place bid"}
         </Button>
       </div>
     </div>
