@@ -1,6 +1,7 @@
 // Area 12: copy consistency with DECISIONS.md. Forbidden phrases never appear in
 // the source or on any page, the fixed numbers are used everywhere, and times are
 // shown in the viewer's own zone with its abbreviation (Berlin vs Tallinn).
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
@@ -42,10 +43,16 @@ function walk(dir: string, out: string[] = []): string[] {
 const PAGES = ["/", "/?status=upcoming", "/?status=past", "/how-it-works", "/about", "/terms", "/terms/bidding", "/privacy", "/login"];
 
 test.describe("copy consistency", () => {
+  test("the assistant's How it works content matches the page (npm run chat-content)", async ({}, info) => {
+    test.skip(info.project.name !== "desktop-berlin", "Source check runs once");
+    // Fails if content/generated/how-it-works.md is out of date with app/how-it-works.
+    execFileSync("node_modules/.bin/tsx", ["scripts/build-chat-content.tsx", "--check"], { stdio: "pipe" });
+  });
+
   test("no forbidden phrase in the code, migrations, demo data or docs", async ({}, info) => {
     test.skip(info.project.name !== "desktop-berlin", "Source check runs once");
     const hits: string[] = [];
-    for (const file of ["app", "components", "lib", "hooks", "supabase/migrations", "README.md"].flatMap((d) => {
+    for (const file of ["app", "components", "lib", "hooks", "supabase/migrations", "content", "README.md"].flatMap((d) => {
       try {
         return statSync(d).isDirectory() ? walk(d) : [d];
       } catch {

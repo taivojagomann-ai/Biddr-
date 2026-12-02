@@ -15,6 +15,7 @@
 // GET /__calls?listing=<id> lists the models that were called for a listing.
 
 import { createServer } from "node:http";
+import { handleChat, isChatRequest, lastChatRequest } from "../tests/mocks/anthropic-chat.mjs";
 
 const PORT = Number(process.env.MOCK_APIS_PORT ?? 54330);
 const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? "http://127.0.0.1:54321";
@@ -98,12 +99,16 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
     if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { ok: true });
+    if (req.method === "GET" && url.pathname === "/__chat/last") return send(res, 200, lastChatRequest());
     if (req.method === "GET" && url.pathname === "/__calls") return send(res, 200, calls.get(url.searchParams.get("listing")) ?? []);
     if (req.method === "POST" && url.pathname === "/v1/messages") {
       // The SDK sends the key as x-api-key or as a bearer token: accept only the test key.
       const key = String(req.headers["x-api-key"] ?? String(req.headers.authorization ?? "").replace(/^Bearer /, ""));
       if (!key.startsWith("sk-ant-e2e")) return send(res, 401, { type: "error", error: { type: "authentication_error", message: "test key only" } });
-      return send(res, 200, await claude(JSON.parse(await readBody(req))));
+      const body = JSON.parse(await readBody(req));
+      // The support assistant (streaming) or the fake-listing checks.
+      if (isChatRequest(body)) return handleChat(body, res);
+      return send(res, 200, await claude(body));
     }
     if (req.method === "POST" && url.pathname === "/v1/images:annotate") {
       if (url.searchParams.get("key") !== "e2e-vision-key") return send(res, 403, { error: { message: "test key only" } });

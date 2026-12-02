@@ -26,6 +26,7 @@ const TYPES: readonly NotificationType[] = [
   "receipt_ready", "listing_edited",
   "premium_seat_paid", "premium_seat_refunded", "premium_seat_available",
   "post_auction_opened", "post_auction_turn", "post_auction_offer", "post_auction_accepted", "post_auction_declined", "post_auction_expiring", "post_auction_turn_passed", "post_auction_turn_ended", "post_auction_closed",
+  "support_handover", "support_message", "support_reply", "chatbot_budget",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -231,6 +232,23 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
         `Your vehicle history report wasn't accepted${reason ? `: ${reason}` : ""}. Upload another report or correct the description.`,
       );
     }
+    // Support (DECISIONS.md point 19).
+    case "support_handover":
+      return titled("A member asked to talk to the Biddr team");
+    case "support_message":
+      return titled("New message in a support conversation");
+    case "support_reply":
+      return titled("The Biddr team replied to you");
+    case "chatbot_budget": {
+      const spent = num(n.data.spent);
+      const budget = num(n.data.budget);
+      const amounts = spent !== null && budget !== null ? ` (${formatEur(spent)} of ${formatEur(budget)})` : "";
+      return titled(
+        n.data.percent === 100
+          ? `The assistant has used this month's budget${amounts} and is turned off until next month`
+          : `The assistant has used ${String(n.data.percent ?? 80)}% of this month's budget${amounts}`,
+      );
+    }
     // Post-auction sale (DECISIONS.md point 12a).
     case "post_auction_opened": {
       const until = str(n.data.until);
@@ -369,6 +387,13 @@ export function notificationHref(n: NotificationRow): string {
       return n.data.role === "seller" ? "/account/listings" : "/account/purchases";
     case "premium_failed":
       return "/admin/payments";
+    case "support_handover":
+    case "support_message":
+      return str(n.data.thread_id) ? `/admin/messages/support/${str(n.data.thread_id)}` : "/admin/messages?tab=support";
+    case "support_reply":
+      return str(n.data.thread_id) ? `/account/messages/support/${str(n.data.thread_id)}` : "/account/messages";
+    case "chatbot_budget":
+      return "/admin#assistant";
     case "post_auction_opened":
     case "post_auction_turn":
     case "post_auction_offer":

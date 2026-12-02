@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Car, MessageSquare } from "lucide-react";
+import { Car, LifeBuoy, MessageSquare } from "lucide-react";
+import { TEAM_NAME, type SupportThread } from "@/lib/support";
 import { LocalDateTime } from "@/components/local-date-time";
 import { loginPath } from "@/lib/login";
 import { isUnread, TOPIC_LABELS, type ConversationRow, type MessageRow } from "@/lib/messages";
@@ -47,6 +48,14 @@ export default async function MessagesPage() {
       : Promise.resolve({ data: [] as Latest[] }),
   ]);
   const names = new Map((profiles ?? []).map((p) => [p.id, p.username]));
+  // Conversations with the Biddr team, started from the assistant (RLS: own only).
+  const { data: supportRows } = await supabase
+    .from("support_threads")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("last_message_at", { ascending: false })
+    .returns<SupportThread[]>();
+  const support = supportRows ?? [];
   const last = new Map<string, Latest>();
   for (const m of latest ?? []) if (!last.has(m.conversation_id)) last.set(m.conversation_id, m);
 
@@ -56,6 +65,37 @@ export default async function MessagesPage() {
       <p className="mt-2 text-sm text-mute">
         Your conversations with buyers and sellers: questions and viewings before an auction ends, and the handover after a sale.
       </p>
+      {support.length ? (
+        <section aria-labelledby="support-heading" className="mt-8">
+          <h2 id="support-heading" className="text-sm font-semibold text-mute">
+            {TEAM_NAME}
+          </h2>
+          <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-panel" data-support-threads>
+            {support.map((t) => {
+              const unread = isUnread(t.last_message_at, t.user_last_read_at);
+              return (
+                <li key={t.id}>
+                  <Link href={`/account/messages/support/${t.id}`} className="flex min-h-11 gap-3 p-3 hover:bg-asphalt/40 sm:p-4">
+                    <LifeBuoy aria-hidden className="mt-0.5 size-5 shrink-0 text-signal" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-start justify-between gap-3">
+                        <span className={cn("min-w-0 truncate", unread ? "font-bold" : "font-semibold")}>Support conversation</span>
+                        {unread ? (
+                          <span className="shrink-0 rounded-sm bg-signal px-1.5 py-0.5 text-[11px] font-bold leading-none text-asphalt">
+                            New<span className="sr-only"> messages</span>
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="line-clamp-2 text-sm text-mute">{t.summary}</span>
+                      <LocalDateTime iso={t.last_message_at} className="text-xs text-mute" />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
       {rows.length === 0 ? (
         <p className="mt-8 rounded-lg border border-line bg-panel p-4 text-sm text-mute">
           <MessageSquare aria-hidden className="mr-2 inline size-4" />

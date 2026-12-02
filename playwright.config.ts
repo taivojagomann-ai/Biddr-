@@ -30,6 +30,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // The support assistant's stand-in for the Anthropic API (streaming).
+      command: "node tests/mocks/anthropic-chat.mjs",
+      url: "http://127.0.0.1:54331/health",
+      env: { MOCK_CHAT_PORT: "54331" },
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       // Builds into .next with the mock's URL baked in: run `npm run build` again before using .next for anything else.
       command: `npm run build && npx next start -p ${APP_PORT} -H 127.0.0.1`,
       url: `http://127.0.0.1:${APP_PORT}/login`,
@@ -43,6 +50,9 @@ export default defineConfig({
         STRIPE_SECRET_KEY: "sk_test_a11y",
         NEXT_TELEMETRY_DISABLED: "1",
         ENABLE_DEMO_DATA: "true",
+        CHATBOT_ANTHROPIC_BASE_URL: "http://127.0.0.1:54331",
+        CHATBOT_ANTHROPIC_API_KEY: "sk-ant-e2e-chat",
+        SUPPORT_EMAIL: "support@biddr.test",
       },
     },
   ],

@@ -16,6 +16,8 @@ const nextConfig = {
       "/api/invoices/[id]": ["./lib/invoice/fonts/**/*"],
       // The winner's "premium paid" email attaches the invoice PDF.
       "/api/email/send": ["./lib/invoice/fonts/**/*"],
+      // The support assistant reads Biddr's content (legal drafts, FAQ, How it works, rules).
+      "/api/chat": ["./content/**/*", "./DECISIONS.md"],
     },
   },
   images: {
