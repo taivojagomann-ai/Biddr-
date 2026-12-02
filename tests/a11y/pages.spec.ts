@@ -134,6 +134,7 @@ const SIGNED_IN_PAGES = [
   ["Admin auction, draft", `/admin/auctions/${MY_DRAFT}`],
   ["Admin auction, live", `/admin/auctions/${LIVE}`],
   ["Admin, reported conversations", "/admin/messages"],
+  ["Admin, finance", "/admin/finance"],
 ] as const;
 
 // Embedded YouTube/Vimeo players come from the internet. The tests must not

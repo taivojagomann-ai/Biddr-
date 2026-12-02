@@ -257,6 +257,7 @@ const TABLES = {
   listing_verifications: [],
   listing_checks: [],
   listing_check_costs: [],
+  invoices: [],
 };
 
 const USER = { id: ME, aud: "authenticated", role: "authenticated", email: "test.admin@example.com",
