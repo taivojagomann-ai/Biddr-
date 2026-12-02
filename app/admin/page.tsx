@@ -110,6 +110,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
           Invoices
         </Link>
         {" · "}
+        <Link href="/admin/finance" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
+          Finance
+        </Link>
+        {" · "}
         <Link href="/admin/users" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
           Users
         </Link>
