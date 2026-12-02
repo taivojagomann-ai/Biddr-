@@ -1484,6 +1484,11 @@ test.describe("support assistant", () => {
       const dialog = await open(page);
       await expect(dialog.getByRole("button", { name: "Talk to the Biddr team" })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Contact a person" })).toHaveCount(0);
+      // What's typed but not sent goes to the team with the handover; the panel says so.
+      await expect(dialog.locator("[data-chat-handover-note]")).toHaveCount(0);
+      await dialog.getByLabel("Your question").fill("My hold wasn't released");
+      await expect(dialog.locator("[data-chat-handover-note]")).toHaveText("What you've typed above will be sent to the team.");
+      await dialog.getByLabel("Your question").fill("");
       await dialog.getByRole("button", { name: "What does it cost to buy?" }).click();
       await expect(dialog.locator('[data-chat-line="assistant"]').last()).toContainText("5% buyer's premium");
       const sent = await (await request.get(`${CHAT_MOCK}/__chat/last`)).json();

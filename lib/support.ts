@@ -40,7 +40,13 @@ async function adminIds(db: SupabaseClient): Promise<string[]> {
 }
 
 /** Starts a support thread from an assistant chat. Returns the thread id, or an error message. */
-export async function handOver(db: SupabaseClient, userId: string, chatId: string | null): Promise<{ threadId: string } | { error: string }> {
+export async function handOver(
+  db: SupabaseClient,
+  userId: string,
+  chatId: string | null,
+  /** What the member had typed in the assistant (already masked): sent to the team as their first message. */
+  note: string | null = null,
+): Promise<{ threadId: string } | { error: string }> {
   if (chatId) {
     const { data: chat } = await db.from("support_chats").select("id, user_id").eq("id", chatId).maybeSingle<{ id: string; user_id: string | null }>();
     if (!chat || chat.user_id !== userId) return { error: "This conversation isn't yours. Reload the page." };
@@ -65,9 +71,13 @@ export async function handOver(db: SupabaseClient, userId: string, chatId: strin
     : { data: [] as { role: "user" | "assistant"; content: string; failed: boolean }[] };
   const question = last?.find((m) => m.role === "user")?.content ?? "";
   const answer = last?.find((m) => m.role === "assistant" && !m.failed && m.content)?.content ?? "";
-  const summary = question
+  const fromChat = question
     ? ["From the assistant chat:", `Question: ${clip(question, 600)}`, `Assistant: ${answer ? clip(answer, 600) : "(no answer)"}`].join("\n")
-    : "The member asked to talk to the Biddr team from the assistant, without a question yet.";
+    : null;
+  const text = note?.trim() || null;
+  // The member's own words first (if they typed any), then the assistant chat as context.
+  const firstMessage = [text, fromChat].filter(Boolean).join("\n\n") || "The member asked to talk to the Biddr team from the assistant, without a question yet.";
+  const summary = text ? clip(text, 600) : (fromChat ?? firstMessage);
 
   const now = new Date().toISOString();
   const { data: thread, error } = await db
@@ -76,7 +86,7 @@ export async function handOver(db: SupabaseClient, userId: string, chatId: strin
     .select("id")
     .single<{ id: string }>();
   if (error || !thread) return { error: "That didn't work. Please try again." };
-  await db.from("support_messages").insert({ thread_id: thread.id, sender_id: userId, sender_role: "member", body: summary });
+  await db.from("support_messages").insert({ thread_id: thread.id, sender_id: userId, sender_role: "member", body: clip(firstMessage, 4000) });
   if (chatId) await db.from("support_chats").update({ handed_over_at: now }).eq("id", chatId);
 
   const admins = (await adminIds(db)).filter((id) => id !== userId);
