@@ -9,6 +9,7 @@ import {
   FileWarning,
   FileX,
   Gavel,
+  Handshake,
   MessageCircleQuestion,
   MessageSquareReply,
   PlayCircle,
@@ -72,6 +73,15 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   premium_seat_paid: CircleCheck,
   premium_seat_refunded: Receipt,
   premium_seat_available: Star,
+  post_auction_opened: Handshake,
+  post_auction_turn: Handshake,
+  post_auction_offer: Handshake,
+  post_auction_accepted: CircleCheck,
+  post_auction_declined: CircleSlash,
+  post_auction_expiring: AlarmClock,
+  post_auction_turn_passed: Handshake,
+  post_auction_turn_ended: CircleSlash,
+  post_auction_closed: CircleSlash,
   receipt_ready: Receipt,
 };
 

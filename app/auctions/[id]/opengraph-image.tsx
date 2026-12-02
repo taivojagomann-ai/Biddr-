@@ -13,7 +13,7 @@ export const contentType = "image/png";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Row = Pick<Auction, "title" | "status" | "current_bid" | "bid_count" | "ends_at" | "mileage_km" | "location_city" | "gallery_urls" | "is_demo">;
+type Row = Pick<Auction, "title" | "status" | "current_bid" | "bid_count" | "ends_at" | "mileage_km" | "location_city" | "gallery_urls" | "is_demo" | "sold_via">;
 
 /** The cover as a JPEG data URL: the image renderer can't read WebP, which listings use. */
 async function coverDataUrl(url: string | undefined): Promise<string | null> {
@@ -37,7 +37,7 @@ function resultLine(a: Row): string {
   if (a.status === "upcoming") return "Upcoming auction";
   const day = resultDate(a.ends_at);
   const on = day ? ` · ${day}` : "";
-  if (a.status === "sold") return `Sold on Biddr${on}`;
+  if (a.status === "sold") return a.sold_via === "post_auction" ? "Sold after the auction on Biddr" : `Sold on Biddr${on}`;
   if (a.status === "reserve_not_met") return `Ended${on} · reserve not met`;
   if (a.status === "withdrawn") return "Withdrawn";
   return a.bid_count > 0 ? `Auction ended${on}` : `Ended without bids${on}`;
@@ -50,7 +50,7 @@ export default async function OpengraphImage({ params }: { params: { id: string 
     // role, only public listings, and never draw a closed auction's amount.
     const { data } = await getAdminSupabase()
       .from("auctions")
-      .select("title,status,current_bid,bid_count,ends_at,mileage_km,location_city,gallery_urls,is_demo")
+      .select("title,status,current_bid,bid_count,ends_at,mileage_km,location_city,gallery_urls,is_demo,sold_via")
       .eq("id", params.id)
       .in("status", ["upcoming", "live", "ended", "sold", "reserve_not_met", "withdrawn"])
       .eq("withdrawn_before_review", false)

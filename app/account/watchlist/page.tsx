@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 type Watched = Pick<
   Auction,
   "id" | "title" | "status" | "current_bid" | "starting_bid" | "bid_count" | "ends_at" | "starts_at" | "gallery_urls" | "leading_bidder_id"
+  | "sold_via" | "final_price"
 >;
 type Row = { created_at: string; auction: Watched | null };
 
@@ -25,7 +26,8 @@ const OPEN = new Set(["live", "upcoming"]);
 function result(a: Watched): string {
   switch (a.status) {
     case "sold":
-      return a.current_bid ? `Sold for ${formatEur(a.current_bid)}` : "Sold";
+      if (a.sold_via === "post_auction") return a.final_price ? `Sold after the auction for ${formatEur(a.final_price)}` : "Sold after the auction";
+      return a.current_bid ? `Sold for ${formatEur(a.final_price ?? a.current_bid)}` : "Sold";
     case "reserve_not_met":
       return a.current_bid ? `Reserve not met (high bid ${formatEur(a.current_bid)})` : "Reserve not met";
     case "ended":
@@ -45,7 +47,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
   // RLS: own watchlist rows only; auctions the user can no longer see come back as null.
   const { data } = await supabase
     .from("watchlist")
-    .select("created_at, auction:auctions(id,title,status,current_bid,starting_bid,bid_count,ends_at,starts_at,gallery_urls,leading_bidder_id)")
+    .select("created_at, auction:auctions(id,title,status,current_bid,starting_bid,bid_count,ends_at,starts_at,gallery_urls,leading_bidder_id,sold_via,final_price)")
     .order("created_at", { ascending: false })
     .returns<Row[]>();
   const all = (data ?? []).flatMap((r) => (r.auction ? [r.auction] : []));

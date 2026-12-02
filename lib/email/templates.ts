@@ -10,6 +10,22 @@ import type { BuyerPaymentRow } from "@/lib/settlement";
 import { siteUrl } from "@/lib/site";
 import { formatDateTime, formatDate } from "@/lib/zoned-time";
 import { renderEmail, type EmailContent } from "./layout";
+import { notificationCopy } from "@/lib/notifications";
+import { POST_AUCTION_RULE } from "@/lib/post-auction-shared";
+import type { NotificationRow } from "@/lib/types";
+
+/** Post-auction sale emails (DECISIONS.md point 12a): subject and heading; the text is the bell's. */
+const POST_AUCTION_EMAILS: Record<string, { subject: (car: string) => string; heading: string; rule?: boolean }> = {
+  post_auction_opened: { subject: (car) => `Reserve not met: you can still agree a sale for ${car}`, heading: "You can still agree a sale", rule: true },
+  post_auction_turn: { subject: (car) => `The seller is offering ${car} to you`, heading: "The seller is offering the car to you", rule: true },
+  post_auction_offer: { subject: (car) => `New offer for ${car}`, heading: "You have a new offer" },
+  post_auction_accepted: { subject: (car) => `Sold after the auction: ${car}`, heading: "Sale agreed" },
+  post_auction_declined: { subject: (car) => `Offer declined: ${car}`, heading: "Offer declined" },
+  post_auction_expiring: { subject: (car) => `An offer for ${car} expires in 6 hours`, heading: "An offer expires soon" },
+  post_auction_turn_ended: { subject: (car) => `The bidder's turn has ended: ${car}`, heading: "The bidder's turn has ended" },
+  post_auction_closed: { subject: (car) => `No sale after the auction: ${car}`, heading: "The sale after the auction has ended" },
+};
+const POST_AUCTION_EMAIL_TYPES = Object.keys(POST_AUCTION_EMAILS);
 
 /** Time zones for dates in emails: the recipient's country (DECISIONS.md point 7: the reader's own zone). */
 const COUNTRY_TZ: Record<string, string> = {
@@ -37,13 +53,26 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
       return data.receipt_type === "refund";
     case "auction_ended":
       return data.status === "sold";
+    case "post_auction_opened":
+    case "post_auction_turn":
+    case "post_auction_offer":
+    case "post_auction_accepted":
+    case "post_auction_declined":
+    case "post_auction_expiring":
+    case "post_auction_turn_ended":
+    case "post_auction_closed":
+      return true;
     case "buyer_did_not_pay":
       return data.role === "seller";
     default:
       return false;
   }
 }
-export const EMAIL_TYPES = ["auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay", "second_chance_offer", "receipt_ready"];
+export const EMAIL_TYPES = [
+  "auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay",
+  "second_chance_offer", "receipt_ready",
+  ...POST_AUCTION_EMAIL_TYPES,
+];
 
 export interface EmailNotification {
   id: string;
@@ -128,6 +157,19 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
       const due = str(n.data.due_at);
       const declined = n.data.reason === "failed";
       const reminder = n.type === "premium_reminder";
+      if (n.data.add_card && !reminder) {
+        content = {
+          subject: `Add a card to complete your purchase of ${car}`,
+          preview: due ? `Please pay by ${when(due)}.` : "Please complete the payment.",
+          heading: "Add a card to complete your purchase",
+          paragraphs: [
+            `You agreed to buy ${car} after the auction. To make the sale final, add a card and pay the buyer's premium on My purchases${due ? ` by ${when(due)}` : ""}.`,
+            "If it isn't paid by then, the sale lapses and the seller may offer the car to the next bidder.",
+          ],
+          button: { label: "Complete payment", href: `${base}/account/purchases` },
+        };
+        break;
+      }
       content = {
         subject: reminder ? `Reminder: pay the buyer's premium for ${car}` : declined ? `Your card was declined for ${car}` : `Please confirm the payment for ${car}`,
         preview: due ? `Please pay by ${when(due)}.` : "Please complete the payment.",
@@ -264,8 +306,19 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
       }
       break;
     }
-    default:
-      return null;
+    default: {
+      const post = POST_AUCTION_EMAILS[n.type];
+      if (!post) return null;
+      const row = { ...n, comment_id: null, actor_id: null, read_at: null, auction: { title: car } } as unknown as NotificationRow;
+      const text = notificationCopy(row, tz).text;
+      content = {
+        subject: post.subject(car),
+        preview: text,
+        heading: post.heading,
+        paragraphs: [`${car}: ${text}`, ...(post.rule ? [POST_AUCTION_RULE] : [])],
+        button: { label: "Open the auction", href: `${base}/auctions/${n.auction_id}#after-auction` },
+      };
+    }
   }
   return { ...renderEmail(content), attachments };
 }

@@ -105,6 +105,18 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     const res = await query.returns<AuctionCard[]>();
     ({ data, error, count } = res);
   }
+  // search_auctions (0012) doesn't return how a sold car was sold: add it (0039), so a sale
+  // agreed after the auction shows as such, at the agreed price.
+  const soldIds = (data ?? []).filter((a) => a.status === "sold" && a.sold_via === undefined).map((a) => a.id);
+  if (soldIds.length) {
+    const { data: sales } = await pastDb
+      .from("auctions")
+      .select("id, sold_via, final_price")
+      .in("id", soldIds)
+      .returns<Pick<AuctionCard, "id" | "sold_via" | "final_price">[]>();
+    const saleOf = new Map((sales ?? []).map((s) => [s.id, s]));
+    data = (data ?? []).map((a) => (saleOf.has(a.id) ? { ...a, ...saleOf.get(a.id)! } : a));
+  }
   // Signed out: no amounts for closed auctions, whichever way they were read.
   data = data?.map((a) => forViewer(a, Boolean(user))) ?? null;
 

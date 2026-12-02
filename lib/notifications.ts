@@ -25,6 +25,7 @@ const TYPES: readonly NotificationType[] = [
   "identity_required", "identity_verified", "listing_on_hold", "listing_needs_check",
   "receipt_ready", "listing_edited",
   "premium_seat_paid", "premium_seat_refunded", "premium_seat_available",
+  "post_auction_opened", "post_auction_turn", "post_auction_offer", "post_auction_accepted", "post_auction_declined", "post_auction_expiring", "post_auction_turn_passed", "post_auction_turn_ended", "post_auction_closed",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -109,6 +110,9 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
     case "premium_due": {
       const due = str(n.data.due_at);
       const by = due ? ` by ${formatDateTime(due, tz)}` : "";
+      if (n.data.add_card) {
+        return withTitle(`Add a card and pay the buyer's premium on My purchases${by} to complete your purchase after the auction.`);
+      }
       return withTitle(
         n.data.reason === "failed"
           ? `Your card was declined for the buyer's premium. Please pay it on My purchases${by}.`
@@ -227,6 +231,70 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
         `Your vehicle history report wasn't accepted${reason ? `: ${reason}` : ""}. Upload another report or correct the description.`,
       );
     }
+    // Post-auction sale (DECISIONS.md point 12a).
+    case "post_auction_opened": {
+      const until = str(n.data.until);
+      const by = until ? ` until ${formatDateTime(until, tz)}` : " for 7 days";
+      return withTitle(
+        n.data.role === "seller"
+          ? `Reserve not met: you can agree a sale with the highest bidder through Biddr${by}.`
+          : `The reserve wasn't met, but the seller can agree a sale with you${by}. Make or answer an offer on the auction page.`,
+      );
+    }
+    case "post_auction_turn": {
+      const until = str(n.data.until);
+      return withTitle(
+        `The seller is offering the car to you after the auction.${until ? ` You can agree a sale until ${formatDateTime(until, tz)}.` : ""}`,
+      );
+    }
+    case "post_auction_offer": {
+      const amount = num(n.data.amount);
+      const until = str(n.data.expires_at);
+      const what = n.data.counter ? "A counter-offer" : "A new offer";
+      const who = n.data.role === "seller" ? "from the bidder" : "from the seller";
+      return withTitle(
+        `${what} ${who}${amount !== null ? `: ${formatEur(amount)}` : ""}.${until ? ` Answer by ${formatDateTime(until, tz)}.` : ""}`,
+      );
+    }
+    case "post_auction_accepted": {
+      const amount = num(n.data.amount);
+      const price = amount !== null ? ` for ${formatEur(amount)}` : "";
+      return withTitle(
+        n.data.role === "buyer"
+          ? `Your offer was accepted: you bought the car after the auction${price}. The buyer's premium is charged to your card.`
+          : `Your offer was accepted: the car is sold after the auction${price}.`,
+      );
+    }
+    case "post_auction_declined":
+      return withTitle(
+        n.data.by === "bidder" ? "The bidder declined. You can offer the car to the next bidder, if there is one." : "The seller declined your offer. You can make another one.",
+      );
+    case "post_auction_expiring": {
+      const until = str(n.data.expires_at);
+      return withTitle(`An offer to you expires in 6 hours${until ? ` (${formatDateTime(until, tz)})` : ""}. Accept, decline or counter it.`);
+    }
+    case "post_auction_turn_passed":
+      return withTitle("You offered the car to the next bidder. Make them an offer.");
+    case "post_auction_turn_ended":
+      return withTitle(
+        n.data.reason === "unpaid"
+          ? n.data.window_open === false
+            ? "The buyer didn't pay the buyer's premium in time, so the sale lapsed. The 7 days have ended."
+            : "The buyer didn't pay the buyer's premium in time, so the sale lapsed. You can offer the car to the next bidder."
+          : n.data.reason === "max_offers"
+            ? "No deal after 6 offers with this bidder. You can offer the car to the next bidder, if there is one."
+            : "The bidder didn't answer your offer in time. You can offer the car to the next bidder, if there is one.",
+      );
+    case "post_auction_closed":
+      return withTitle(
+        n.data.reason === "withdrawn"
+          ? "The listing was withdrawn, so the sale after the auction has ended."
+          : n.data.reason === "relisted"
+            ? "The car was listed again, so the sale after the auction has ended."
+            : n.data.reason === "expired"
+              ? "The 7 days to agree a sale after the auction have ended without a deal."
+              : "The sale after the auction was closed by Biddr.",
+      );
   }
 }
 
@@ -301,6 +369,16 @@ export function notificationHref(n: NotificationRow): string {
       return n.data.role === "seller" ? "/account/listings" : "/account/purchases";
     case "premium_failed":
       return "/admin/payments";
+    case "post_auction_opened":
+    case "post_auction_turn":
+    case "post_auction_offer":
+    case "post_auction_accepted":
+    case "post_auction_declined":
+    case "post_auction_expiring":
+    case "post_auction_turn_passed":
+    case "post_auction_turn_ended":
+    case "post_auction_closed":
+      return a ? `/auctions/${a}#after-auction` : "/account/listings";
   }
 }
 

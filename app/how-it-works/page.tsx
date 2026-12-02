@@ -18,6 +18,7 @@ const SECTIONS = [
   ["card-hold", "The refundable card hold"],
   ["buyers-premium", "The buyer's premium"],
   ["reserve", "Reserve or no reserve"],
+  ["after-the-auction", "Reserve not met: a sale after the auction"],
   ["extensions", "Late bids add 2 minutes"],
   ["badges", "Dealer inspected and Accident repaired"],
   ["history-report", "Vehicle history reports"],
@@ -134,10 +135,49 @@ export default function HowItWorksPage() {
           <p>
             A <strong>reserve</strong> is the lowest price the seller will accept. Bidders never see the amount. The auction
             shows <strong>Reserve</strong> until bidding reaches it, then <strong>Reserve met</strong>. If bidding ends below
-            the reserve, the car doesn&apos;t sell and every hold is released.
+            the reserve, the car doesn&apos;t sell at the auction and every hold is released, but the seller can still agree a
+            sale after it (see below).
           </p>
           <p>
             A car marked <strong>No reserve</strong> sells to the highest bidder, whatever the price.
+          </p>
+        </section>
+
+        <section aria-labelledby="after-the-auction">
+          <H2 id="after-the-auction">Reserve not met: a sale after the auction</H2>
+          <p>
+            When an auction ends with at least one bid but below the reserve, the seller has <strong>7 days</strong> from the
+            end of the auction to agree a sale through Biddr with the <strong>top 3 bidders</strong> (each bidder counted once,
+            at their own highest bid).
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-mute">
+            <li>
+              The seller deals with <strong>one bidder at a time</strong>, starting with the highest. Both can make offers; the
+              other side can accept, decline or send a counter-offer.
+            </li>
+            <li>
+              An offer must be at least that bidder&apos;s own highest bid, in whole euros. It stays open for{" "}
+              <strong>48 hours</strong> or until the 7 days end. Only one offer is open at a time, and at most 6 offers are
+              made with each bidder.
+            </li>
+            <li>
+              The seller moves on to the next bidder only when the current one declines or lets an offer expire. A bidder
+              whose turn has passed doesn&apos;t get it back, and later bidders don&apos;t get extra time.
+            </li>
+            <li>
+              <strong>Accepting is binding</strong> for both sides, like winning an auction. The buyer pays the{" "}
+              {pct} buyer&apos;s premium on the agreed price (at least {formatEur(PREMIUM_MIN)}, at most {formatEur(PREMIUM_MAX)},
+              VAT included), charged to the card used for bidding. Without a saved card, the buyer adds one and pays within 48
+              hours, or the sale lapses.
+            </li>
+            <li>
+              During these 7 days, selling or buying this car outside Biddr between the seller and a bidder in turn isn&apos;t
+              allowed.
+            </li>
+          </ul>
+          <p>
+            Everyone else sees <strong>Reserve not met</strong>, and <strong>Sold after the auction</strong> if a sale is
+            agreed.
           </p>
         </section>
 

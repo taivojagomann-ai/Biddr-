@@ -12,7 +12,7 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { contactLabel } from "./contact-seller";
 import { PriceLocked } from "./price-locked";
-import { resultLabel } from "@/lib/price-visibility";
+import { isClosedStatus, resultLabel, soldPrice } from "@/lib/price-visibility";
 
 /** Below the lg breakpoint (no sidebar), this bar pinned to the bottom of the viewport on the auction page. */
 export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, preview = false, contact = null }: BidUiState) {
@@ -25,15 +25,27 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
         <div className={cn("min-w-0 flex-1 rounded-md", flash && "animate-bid-flash")}>
           {auction.price_hidden ? (
             <>
-              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count)}</p>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
               <PriceLocked blurClassName="text-lg font-black leading-tight" />
             </>
           ) : (
             <>
               <p className={cn("text-xs", wasOutbid && !isLeading && live ? "font-semibold text-signal" : "text-mute")}>
-                {isLeading ? "Your high bid" : wasOutbid && live ? "You've been outbid" : auction.current_bid ? "Current bid" : "Starting bid"}
+                {isLeading
+                  ? "Your high bid"
+                  : wasOutbid && live
+                    ? "You've been outbid"
+                    : auction.status === "sold"
+                      ? auction.sold_via === "post_auction"
+                        ? "Sold after the auction for"
+                        : "Sold for"
+                      : auction.current_bid
+                        ? "Current bid"
+                        : "Starting bid"}
               </p>
-              <p className="font-wide text-lg font-black leading-tight tabular">{formatEur(auction.current_bid ?? auction.starting_bid)}</p>
+              <p className="font-wide text-lg font-black leading-tight tabular">
+                {formatEur((auction.status === "sold" ? soldPrice(auction) : auction.current_bid) ?? auction.starting_bid)}
+              </p>
             </>
           )}
         </div>
@@ -42,7 +54,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
             {PREVIEW_TEXT.bidding}.
           </p>
         ) : (
-          <div className="text-right">
+          <div className="min-w-0 max-w-[50%] text-right">
             <p className="flex items-center justify-end gap-1 text-xs text-mute">
               {auction.status === "upcoming" ? "Opens in" : "Ends in"}
               {live || auction.status === "upcoming" ? (
@@ -50,7 +62,8 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
               ) : null}
             </p>
             <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
-              initialNow={initialNow} className="font-wide text-lg font-black leading-tight" />
+              initialNow={initialNow}
+              className={cn("font-wide font-black leading-tight", isClosedStatus(auction.status) ? "text-sm" : "text-lg")} />
           </div>
         )}
         {showContact && contact ? (
@@ -63,7 +76,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
         <Button size="lg" className="shrink-0" disabled={!live || isLeading}
           aria-describedby={preview ? "sticky-bid-preview-note" : undefined}
           onClick={() => { setAmount(minNextBid(auction)); onPlaceBid(); }}>
-          {auction.is_demo ? "Demo only" : isLeading ? "Leading" : "Place bid"}
+          {auction.is_demo ? "Demo only" : isClosedStatus(auction.status) ? "Closed" : isLeading ? "Leading" : "Place bid"}
         </Button>
       </div>
     </div>

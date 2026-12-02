@@ -18,12 +18,20 @@ export function pricesHidden(status: AuctionStatus | string, signedIn: boolean):
   return !signedIn && isClosedStatus(status);
 }
 
-type Priced = { status: AuctionStatus; current_bid: number | null; starting_bid: number; min_bid_increment?: number; price_hidden?: boolean };
+type Priced = {
+  status: AuctionStatus;
+  current_bid: number | null;
+  starting_bid: number;
+  min_bid_increment?: number;
+  final_price?: number | null;
+  price_hidden?: boolean;
+};
 
 /** The same auction with every amount replaced (null or 0) and `price_hidden` set. */
 export function withoutPrices<T extends Priced>(a: T): T {
   const copy: T = { ...a, current_bid: null, starting_bid: 0, price_hidden: true };
   if ("min_bid_increment" in copy) copy.min_bid_increment = 0;
+  if ("final_price" in copy) copy.final_price = null;
   return copy;
 }
 
@@ -37,11 +45,19 @@ export function bidsWithoutAmounts(bids: BidHistoryRow[]): BidHistoryRow[] {
   return bids.map((b) => ({ ...b, amount: null }));
 }
 
-/** "Sold", "Reserve not met", "Ended without bids", "Withdrawn": the result without an amount. */
-export function resultLabel(status: AuctionStatus | string, bidCount: number): string {
+/** The price a sold car was sold at: the agreed price after the auction, or the winning bid. */
+export function soldPrice(a: { current_bid: number | null; final_price?: number | null }): number | null {
+  return a.final_price ?? a.current_bid;
+}
+
+/**
+ * "Sold", "Sold after the auction", "Reserve not met", "Ended without bids", "Withdrawn": the
+ * result without an amount.
+ */
+export function resultLabel(status: AuctionStatus | string, bidCount: number, soldVia?: string | null): string {
   switch (status) {
     case "sold":
-      return "Sold";
+      return soldVia === "post_auction" ? "Sold after the auction" : "Sold";
     case "reserve_not_met":
       return "Reserve not met";
     case "withdrawn":
@@ -59,12 +75,12 @@ export function resultDate(iso: string | null): string | null {
 }
 
 /** Link-preview result for a closed auction, never with an amount: "Sold on Biddr, 21 Nov 2026." */
-export function shareResult(status: AuctionStatus | string, bidCount: number, endsAt: string | null): string {
+export function shareResult(status: AuctionStatus | string, bidCount: number, endsAt: string | null, soldVia?: string | null): string {
   const day = resultDate(endsAt);
   const when = day ? `, ${day}` : "";
   switch (status) {
     case "sold":
-      return `Sold on Biddr${when}.`;
+      return soldVia === "post_auction" ? "Sold after the auction on Biddr." : `Sold on Biddr${when}.`;
     case "reserve_not_met":
       return `Auction ended${when}: reserve not met.`;
     case "withdrawn":
