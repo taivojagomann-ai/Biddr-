@@ -8,7 +8,7 @@ import { test, expect, signIn } from "../support/fixtures";
 import { createUser, notificationsFor, service } from "../support/factory";
 import { anonDb, userDb } from "../support/supabase";
 
-type Event = { type: string; chatId?: string; text?: string; turnsLeft?: number; error?: { code: string; message: string } };
+type Event = { type: string; chatId?: string; text?: string; turnsLeft?: number; code?: string; message?: string; error?: { code: string; message: string } };
 
 /** One turn through POST /api/chat; returns the status and the parsed stream events. */
 async function chat(request: APIRequestContext, message: string, o: { chatId?: string; ip?: string } = {}) {
@@ -25,7 +25,9 @@ async function chat(request: APIRequestContext, message: string, o: { chatId?: s
   }
   const answer = events.filter((e) => e.type === "delta").map((e) => e.text).join("");
   const chatId = events.find((e) => e.type === "start")?.chatId;
-  const error = events.find((e) => e.type === "error")?.error ?? (events[0] as unknown as { error?: Event["error"] }).error;
+  // Errors before the stream starts are JSON ({ error: { code, message } }); during it, an "error" event.
+  const streamed = events.find((e) => e.type === "error");
+  const error = streamed ? { code: streamed.code!, message: streamed.message! } : events[0]?.error;
   return { status: res.status(), events, answer, chatId, error };
 }
 
