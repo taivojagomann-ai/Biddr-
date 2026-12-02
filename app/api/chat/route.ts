@@ -93,10 +93,14 @@ export async function POST(req: Request): Promise<Response> {
     await db.from("support_chats").insert({ id, user_id: user?.id ?? null, visitor_hash: user ? null : visitorHash });
   }
   const turns = (chat?.turns ?? 0) + 1;
-  await db.from("support_chat_messages").insert({ chat_id: id, role: "user", content: masked.text, rate_key: key });
+  const { data: asked } = await db
+    .from("support_chat_messages")
+    .insert({ chat_id: id, role: "user", content: masked.text, rate_key: key })
+    .select("id")
+    .single<{ id: string }>();
   await db.from("support_chats").update({ turns, last_message_at: new Date().toISOString() }).eq("id", id);
 
-  // The conversation so far (stored masked), oldest first; failed answers are left out.
+  // The conversation so far (stored masked), oldest first; failed answers and their questions are left out.
   const { data: history } = await db
     .from("support_chat_messages")
     .select("role, content, failed")
@@ -166,6 +170,9 @@ export async function POST(req: Request): Promise<Response> {
       } catch (e) {
         console.error("chatbot: answer failed", e instanceof Error ? e.message : e);
         await db.from("support_chat_messages").insert({ chat_id: id, role: "assistant", content: text, failed: true, model: settings.model });
+        // The unanswered question is left out of later requests too (it still counts for the hourly limit),
+        // so the model doesn't get two questions in a row and answer the old one again.
+        if (asked) await db.from("support_chat_messages").update({ failed: true }).eq("id", asked.id);
         send({ type: "error", code: "failed", message: CHAT_ERRORS.failed });
       } finally {
         controller.close();
