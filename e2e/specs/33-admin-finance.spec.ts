@@ -49,7 +49,7 @@ test.describe("admin finance", () => {
       await signIn(context, seed.admin);
       await page.goto(`/admin/finance?month=${OLD}`);
       await expect(page.getByRole("heading", { level: 2, name: "March 2021" })).toBeVisible();
-      await expect(page.getByLabel("Month")).toHaveValue(OLD);
+      await expect(page.getByLabel("Month", { exact: true })).toHaveValue(OLD);
       const anthropicEur = 2 * USD_TO_EUR; // $2.00
       const visionEur = 0.5 * USD_TO_EUR;
       const total = anthropicEur + visionEur + 0.5;
@@ -80,7 +80,7 @@ test.describe("admin finance", () => {
       // A future or malformed month falls back to the current one.
       await page.goto("/admin/finance?month=2999-01");
       const current = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Tallinn" }).format(new Date()).slice(0, 7);
-      await expect(page.getByLabel("Month")).toHaveValue(current);
+      await expect(page.getByLabel("Month", { exact: true })).toHaveValue(current);
     } finally {
       await db.from("listing_check_costs").delete().eq("purpose", "e2e-finance");
       await db.from("support_chats").delete().eq("id", chat);
@@ -93,7 +93,7 @@ test.describe("admin finance", () => {
     const tallinn = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Tallinn" }).format(now).slice(0, 7);
     await signIn(context, seed.admin);
     await page.goto("/admin/finance");
-    await expect(page.getByLabel("Month")).toHaveValue(tallinn);
+    await expect(page.getByLabel("Month", { exact: true })).toHaveValue(tallinn);
     // Compare with the invoices table at the time of the page (other tests may add invoices meanwhile, so read right after).
     const csvText = await (await page.request.get(`/api/admin/finance?month=${tallinn}`)).text();
     const { data: inv } = await db
