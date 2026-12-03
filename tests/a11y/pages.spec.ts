@@ -1456,6 +1456,7 @@ test.describe("support assistant", () => {
   test("signed out: after a failed answer, or on request, the support email; no handover", async ({ page }) => {
     await page.goto("/");
     const dialog = await open(page);
+    await expect(dialog.getByRole("link", { name: "Contact the Biddr team" })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Talk to the Biddr team" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Contact a person" }).click();
     await expect(dialog.getByRole("link", { name: "support@biddr.test" })).toHaveAttribute("href", "mailto:support@biddr.test");
@@ -1479,18 +1480,30 @@ test.describe("support assistant", () => {
 
   test.describe("signed in", () => {
     test.beforeEach(async ({ context }) => signIn(context));
-    test("a Talk to the Biddr team button; the assistant knows the visitor is signed in", async ({ page, request }) => {
+    test("no contact option before the third question; then a link to the Biddr team; the assistant knows the visitor is signed in", async ({ page, request }) => {
       await page.goto("/");
       const dialog = await open(page);
-      await expect(dialog.getByRole("button", { name: "Talk to the Biddr team" })).toBeVisible();
+      const contact = dialog.getByRole("link", { name: "Contact the Biddr team" });
+      const ask = async (q: string) => {
+        await dialog.getByLabel("Your question").fill(q);
+        await dialog.getByLabel("Your question").press("Enter");
+        return dialog.locator('[data-chat-line="assistant"]').last();
+      };
+      // No button in the panel, and nothing to contact the team with until the third question.
+      await expect(dialog.getByRole("button", { name: "Talk to the Biddr team" })).toHaveCount(0);
       await expect(dialog.getByRole("button", { name: "Contact a person" })).toHaveCount(0);
-      // What's typed but not sent goes to the team with the handover; the panel says so.
-      await expect(dialog.locator("[data-chat-handover-note]")).toHaveCount(0);
-      await dialog.getByLabel("Your question").fill("My hold wasn't released");
-      await expect(dialog.locator("[data-chat-handover-note]")).toHaveText("What you've typed above will be sent to the team.");
-      await dialog.getByLabel("Your question").fill("");
-      await dialog.getByRole("button", { name: "What does it cost to buy?" }).click();
-      await expect(dialog.locator('[data-chat-line="assistant"]').last()).toContainText("5% buyer's premium");
+      await expect(dialog.locator("[data-chat-contact]")).toHaveCount(0);
+      await expect(await ask("What does it cost to buy?")).toContainText("5% buyer's premium");
+      await expect(contact).toHaveCount(0);
+      await ask("How does bidding work?");
+      await expect(dialog.locator('[data-chat-line="assistant"]')).toHaveCount(2);
+      await expect(contact).toHaveCount(0);
+      // The third answer ends with the line; the link goes to the start route with this chat.
+      const third = await ask("How do I sell my car?");
+      await expect(third).toContainText("Didn't find what you were looking for?");
+      await expect(contact).toHaveCount(1);
+      await expect(contact).toHaveAttribute("href", /^\/account\/messages\/support\/start\?chat=[0-9a-f-]{36}$/);
+      await expect(third.getByRole("link", { name: "Contact the Biddr team" })).toBeVisible();
       const sent = await (await request.get(`${CHAT_MOCK}/__chat/last`)).json();
       expect(String(sent.messages.at(-1).content)).toContain("The user is signed in");
       await expectNoSeriousViolations(page, "Assistant, signed in");

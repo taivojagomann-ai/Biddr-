@@ -39,8 +39,8 @@ export function systemPrompt(): { text: string; version: string } {
 export function contextNote(o: { signedIn: boolean; removed: string[] }): string {
   const lines = [
     o.signedIn
-      ? 'The user is signed in. If they need a person, they can press "Talk to the Biddr team" below the chat.'
-      : "The user is not signed in. If they need a person, they can email Biddr support (the address is shown below the chat) or sign in and use \"Talk to the Biddr team\".",
+      ? "The user is signed in. If they need a person, the app adds a link to contact the Biddr team under your answers, so don't offer a button or ask them to press anything."
+      : "The user is not signed in. If they need a person, they can email Biddr support (the address is shown below the chat) or sign in to write to the Biddr team.",
   ];
   if (o.removed.length) {
     lines.push(

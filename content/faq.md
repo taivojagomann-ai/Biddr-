@@ -38,4 +38,4 @@ Choose "Sell a car", describe the car, add photos and the registration certifica
 Sold prices and final bids are shown only to signed-in members.
 
 ## How do I contact a person at Biddr?
-Signed in, use "Talk to the Biddr team" in this assistant: the team replies in [Messages](/account/messages). Signed out, email Biddr support.
+Signed in, ask the assistant. After your third question, its answers include a link to contact the Biddr team: the conversation opens in [Messages](/account/messages), and the team replies there. Signed out, email Biddr support.

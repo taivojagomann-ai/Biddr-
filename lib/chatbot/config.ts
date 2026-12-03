@@ -17,7 +17,6 @@ export const CHAT_KEEP_DAYS = 90;
 export const CHAT_TITLE = "Biddr assistant";
 export const CHAT_NOTICE = "AI assistant. It can make mistakes; check important details on the linked pages.";
 export const CHAT_UNAVAILABLE = "The assistant is unavailable right now";
-export const CHAT_HANDOVER_DONE = "We've passed this to the team. You'll find the reply in Messages.";
 export const CHAT_STARTERS = ["How does bidding work?", "What does it cost to buy?", "How do I sell my car?"] as const;
 
 /** What the browser receives, one JSON object per line. */

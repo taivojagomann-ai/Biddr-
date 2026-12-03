@@ -6,7 +6,7 @@ import { Fragment } from "react";
  * Markdown links. Only links to Biddr's own pages ("/...") become links; anything else
  * stays plain text, so an answer can never send someone to another site.
  */
-function inline(text: string, key: string) {
+function inline(text: string, key: string, onNavigate?: () => void) {
   const parts: React.ReactNode[] = [];
   const re = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
   let last = 0;
@@ -18,7 +18,7 @@ function inline(text: string, key: string) {
       const href = m[2]!;
       parts.push(
         href.startsWith("/") && !href.startsWith("//") ? (
-          <Link key={`${key}-${i++}`} href={href} className="font-semibold underline underline-offset-4 hover:text-signal">
+          <Link key={`${key}-${i++}`} href={href} onClick={onNavigate} className="font-semibold underline underline-offset-4 hover:text-signal">
             {m[1]}
           </Link>
         ) : (
@@ -34,7 +34,8 @@ function inline(text: string, key: string) {
   return parts;
 }
 
-export function ChatText({ text }: { text: string }) {
+/** onNavigate runs when a Biddr link is followed (the chat panel closes before the page changes). */
+export function ChatText({ text, onNavigate }: { text: string; onNavigate?: () => void }) {
   const blocks = text.trim().split(/\n{2,}/);
   return (
     <>
@@ -44,7 +45,7 @@ export function ChatText({ text }: { text: string }) {
           return (
             <ul key={b} className="list-disc space-y-1 pl-5">
               {lines.map((l, i) => (
-                <li key={i}>{inline(l.replace(/^\s*[-*] /, ""), `${b}-${i}`)}</li>
+                <li key={i}>{inline(l.replace(/^\s*[-*] /, ""), `${b}-${i}`, onNavigate)}</li>
               ))}
             </ul>
           );
@@ -54,7 +55,7 @@ export function ChatText({ text }: { text: string }) {
             {lines.map((l, i) => (
               <Fragment key={i}>
                 {i > 0 ? <br /> : null}
-                {inline(l, `${b}-${i}`)}
+                {inline(l, `${b}-${i}`, onNavigate)}
               </Fragment>
             ))}
           </p>

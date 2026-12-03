@@ -1,5 +1,5 @@
-// Area 32: the support assistant and "Talk to the Biddr team" (DECISIONS.md point 19,
-// migration 0040). The Anthropic API is the local mock (tests/mocks/anthropic-chat.mjs via
+// Area 32: the support assistant and contact with the Biddr team (DECISIONS.md point 19,
+// migrations 0040 and 0041). The Anthropic API is the local mock (tests/mocks/anthropic-chat.mjs via
 // e2e/mock-apis.mjs): it answers only from the content the app sends, so these tests check
 // what Biddr does around the model (storage, masking, limits, budget, handover), not how
 // well a real model answers. No real key, network or cost.
@@ -174,33 +174,60 @@ test.describe("support assistant", () => {
     expect((await db().from("support_threads").select("id").eq("id", thread!.id)).data).toHaveLength(1);
   });
 
-  test("Talk to the Biddr team: a support conversation with a summary; admins are told; an admin replies as Biddr team; the member sees it in Messages", async ({ page, context, browser, seed }) => {
+  test("signed in: the contact link comes from the third answer; it opens an empty, focused reply box; admins get the chat as an internal note the member never sees", async ({ page, context, browser, seed }) => {
     test.setTimeout(120_000);
     const member = await createUser();
     await signIn(context, member);
     await page.goto("/");
     await page.getByRole("button", { name: "Help", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Biddr assistant" });
-    await dialog.getByRole("button", { name: "What does it cost to buy?" }).click();
+    const contact = dialog.getByRole("link", { name: "Contact the Biddr team" });
+    const ask = async (q: string) => {
+      await dialog.getByLabel("Your question").fill(q);
+      await dialog.getByLabel("Your question").press("Enter");
+      await expect(dialog.locator('[data-chat-line="assistant"]').last()).not.toContainText("Thinking");
+    };
+    await ask("What does it cost to buy?");
     await expect(dialog.locator('[data-chat-line="assistant"]').last()).toContainText("buyer's premium");
-    await dialog.getByRole("button", { name: "Talk to the Biddr team" }).click();
-    await expect(dialog).toContainText("We've passed this to the team. You'll find the reply in Messages.");
+    await ask("How does bidding work?");
+    await expect(contact).toHaveCount(0);
+    await ask("My hold wasn't released after the auction.");
+    await expect(contact).toHaveCount(1);
+    await expect(contact).toHaveAttribute("href", /\/account\/messages\/support\/start\?chat=[0-9a-f-]{36}$/);
+
+    await contact.click();
+    await expect(page).toHaveURL(/\/account\/messages\/support\/[0-9a-f-]{36}\?focus=reply$/);
+    await expect(page.getByLabel("Your reply")).toBeFocused();
+    await expect(page.getByLabel("Your reply")).toHaveValue("");
 
     const { data: threads } = await db().from("support_threads").select("*").eq("user_id", member.id);
     expect(threads).toHaveLength(1);
-    const thread = threads![0] as { id: string; summary: string; chat_id: string; status: string };
-    expect(thread.summary).toContain("What does it cost to buy?");
-    expect(thread.summary).toContain("buyer's premium");
+    const thread = threads![0] as { id: string; summary: string; chat_id: string };
+    expect(thread.summary).toContain("My hold wasn't released after the auction.");
     expect(thread.chat_id).toBeTruthy();
     await expect.poll(async () => (await notificationsFor(seed.admin, "support_handover")).some((n) => (n.data as { thread_id?: string }).thread_id === thread.id)).toBe(true);
 
-    // An admin replies from Admin → Messages → Support.
+    // The member sees no messages yet, and not the internal note.
+    await expect(page.locator("[data-support-messages]")).toHaveCount(0);
+    await expect(page.locator("[data-support-messages]")).not.toContainText("Assistant chat, for context");
+
+    // The internal note: the chat transcript, stored for admins only.
+    const { data: notes } = await db().from("support_messages").select("body, internal").eq("thread_id", thread.id);
+    expect(notes).toHaveLength(1);
+    expect((notes![0] as { internal: boolean }).internal).toBe(true);
+    const body = (notes![0] as { body: string }).body;
+    expect(body).toContain("What does it cost to buy?");
+    expect(body).toContain("My hold wasn't released after the auction.");
+
+    // Admins see the note, labelled; then an admin replies as Biddr team.
     const adminContext = await browser.newContext();
     const adminPage = await adminContext.newPage();
     await signIn(adminContext, seed.admin);
     await adminPage.goto("/admin/messages?tab=support");
     await adminPage.locator("[data-admin-support]").getByRole("link").filter({ hasText: member.username ?? "" }).first().click();
-    await adminPage.getByLabel("Reply as Biddr team").fill("Hi, the premium is shown before you bid.");
+    await expect(adminPage.locator("[data-support-messages]")).toContainText("Internal note for the team");
+    await expect(adminPage.locator("[data-support-messages]")).toContainText("My hold wasn't released after the auction.");
+    await adminPage.getByLabel("Reply as Biddr team").fill("Hi, the hold is being checked.");
     await adminPage.getByRole("button", { name: "Send" }).click();
     await expect(adminPage.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
     await adminContext.close();
@@ -209,51 +236,66 @@ test.describe("support assistant", () => {
     await page.goto("/account/messages");
     await page.locator("[data-support-threads]").getByRole("link").first().click();
     const msgs = page.locator("[data-support-messages]");
-    await expect(msgs).toContainText("Biddr team");
-    await expect(msgs).toContainText("Hi, the premium is shown before you bid.");
-    // The admin's own name isn't shown to the member.
+    await expect(msgs).toContainText("Hi, the hold is being checked.");
+    await expect(msgs).not.toContainText("Assistant chat, for context");
     if (seed.admin.username) await expect(msgs).not.toContainText(seed.admin.username);
   });
 
-  test("Talk to the Biddr team takes what the member typed (not yet sent to the assistant) as their first message, masked", async ({ page, context }) => {
+  test("signed in: the link reuses the open conversation; a new chat adds its own internal note; the typed text is masked", async ({ page, context }) => {
     const member = await createUser();
     await signIn(context, member);
     await page.goto("/");
     await page.getByRole("button", { name: "Help", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Biddr assistant" });
-    await dialog.getByRole("button", { name: "How does bidding work?" }).click();
-    await expect(dialog.locator('[data-chat-line="assistant"]').last()).toContainText("€500");
-    const box = dialog.getByLabel("Your question");
-    await box.fill("My hold wasn't released after the auction. Card 4242 4242 4242 4242.");
-    await expect(dialog.locator("[data-chat-handover-note]")).toHaveText("What you've typed above will be sent to the team.");
-    await dialog.getByRole("button", { name: "Talk to the Biddr team" }).click();
-    await expect(dialog).toContainText("We've passed this to the team.");
-    await expect(box).toHaveValue("");
-
-    const { data: threads } = await db().from("support_threads").select("id, summary").eq("user_id", member.id);
+    const contact = dialog.getByRole("link", { name: "Contact the Biddr team" });
+    const ask = async (q: string) => {
+      await dialog.getByLabel("Your question").fill(q);
+      await dialog.getByLabel("Your question").press("Enter");
+      await expect(dialog.locator('[data-chat-line="assistant"]').last()).not.toContainText("Thinking");
+    };
+    await ask("How does bidding work?");
+    await ask("What does it cost to buy?");
+    await ask("My card is 4242 4242 4242 4242 and the hold wasn't released.");
+    await contact.click();
+    await expect(page).toHaveURL(/\?focus=reply$/);
+    const first = new URL(page.url()).pathname;
+    const { data: threads } = await db().from("support_threads").select("id").eq("user_id", member.id);
     expect(threads).toHaveLength(1);
-    const t = threads![0] as { id: string; summary: string };
-    expect(t.summary).toContain("My hold wasn't released after the auction.");
-    const { data: msgs } = await db().from("support_messages").select("body").eq("thread_id", t.id);
-    const first = (msgs as { body: string }[])[0]!.body;
-    expect(first.startsWith("My hold wasn't released after the auction.")).toBe(true);
-    expect(first).toContain("[card number removed]");
-    expect(first).not.toContain("4242 4242 4242 4242");
-    // The assistant chat follows as context.
-    expect(first).toContain("From the assistant chat:");
-    expect(first).toContain("Question: How does bidding work?");
+    const { data: notes } = await db().from("support_messages").select("body").eq("thread_id", threads![0]!.id).eq("internal", true);
+    expect(notes).toHaveLength(1);
+    expect(String((notes![0] as { body: string }).body)).toContain("[card number removed]");
+    expect(String((notes![0] as { body: string }).body)).not.toContain("4242 4242 4242 4242");
 
-    // The link goes straight to the conversation, where the member sees their message.
-    await dialog.getByRole("link", { name: "Open the conversation" }).click();
-    await expect(page).toHaveURL(new RegExp(`/account/messages/support/${t.id}$`));
-    await expect(page.locator("[data-support-messages]")).toContainText("My hold wasn't released after the auction.");
+    // Another chat, three questions, the same link: the open conversation is reused.
+    await page.goto("/");
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    const again = page.getByRole("dialog", { name: "Biddr assistant" });
+    for (const q of ["How does bidding work?", "What does it cost to buy?", "How do I sell my car?"]) {
+      await again.getByLabel("Your question").fill(q);
+      await again.getByLabel("Your question").press("Enter");
+      await expect(again.locator('[data-chat-line="assistant"]').last()).not.toContainText("Thinking");
+    }
+    await again.getByRole("link", { name: "Contact the Biddr team" }).click();
+    await expect(page).toHaveURL(/\?focus=reply$/);
+    expect(new URL(page.url()).pathname).toBe(first);
+    const { data: after } = await db().from("support_threads").select("id").eq("user_id", member.id);
+    expect(after).toHaveLength(1);
   });
 
-  test("signed out: no handover; the support email is offered", async ({ page, request }) => {
-    expect((await request.post("/api/chat/handover", { data: {} })).status()).toBe(401);
+  test("signed out: no contact link, even after three questions; the start route sends a visitor to sign in", async ({ page, request }) => {
+    const res = await request.get("/account/messages/support/start", { maxRedirects: 0 });
+    expect(res.status()).toBeGreaterThanOrEqual(300);
+    expect(res.status()).toBeLessThan(400);
+    expect(res.headers().location).toContain("login");
     await page.goto("/");
     await page.getByRole("button", { name: "Help", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Biddr assistant" });
+    for (const q of ["How does bidding work?", "What does it cost to buy?", "How do I sell my car?"]) {
+      await dialog.getByLabel("Your question").fill(q);
+      await dialog.getByLabel("Your question").press("Enter");
+      await expect(dialog.locator('[data-chat-line="assistant"]').last()).not.toContainText("Thinking");
+    }
+    await expect(dialog.getByRole("link", { name: "Contact the Biddr team" })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Talk to the Biddr team" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Contact a person" }).click();
     await expect(dialog.getByRole("link", { name: "support@biddr.test" })).toBeVisible();

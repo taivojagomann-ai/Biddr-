@@ -18,7 +18,7 @@ type Row = ConversationRow & { auction: { title: string; gallery_urls: GalleryUr
 type Latest = Pick<MessageRow, "conversation_id" | "sender_id" | "sender_role" | "body" | "created_at">;
 
 /** Every conversation this member has with a buyer or a seller, newest first. */
-export default async function MessagesPage() {
+export default async function MessagesPage({ searchParams }: { searchParams: { support?: string } }) {
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath("/account/messages"));
@@ -65,6 +65,11 @@ export default async function MessagesPage() {
       <p className="mt-2 text-sm text-mute">
         Your conversations with buyers and sellers: questions and viewings before an auction ends, and the handover after a sale.
       </p>
+      {searchParams.support ? (
+        <p role="alert" className="mt-8 text-sm text-status-danger">
+          {searchParams.support === "limit" ? "You've already contacted the team several times today. They'll reply in Messages." : "That didn't work. Please try again."}
+        </p>
+      ) : null}
       {support.length ? (
         <section aria-labelledby="support-heading" className="mt-8">
           <h2 id="support-heading" className="text-sm font-semibold text-mute">

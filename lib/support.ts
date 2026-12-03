@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Support conversations with the Biddr team (DECISIONS.md point 19, migration 0040): a
- * member's thread that every admin can answer, shown as "Biddr team". Started from the
- * assistant ("Talk to the Biddr team") with a short summary of the last exchange. Every
+ * member's thread that every admin can answer, shown as "Biddr team". Opened from the
+ * assistant's contact link, with the assistant chat attached as an internal note for admins only. Every
  * write goes through the service role after the caller was checked.
  */
 export interface SupportThread {
@@ -25,6 +25,8 @@ export interface SupportMessage {
   sender_id: string | null;
   sender_role: "member" | "team";
   body: string;
+  /** Admins only: a note for the team, never shown to the member. */
+  internal: boolean;
   created_at: string;
 }
 
@@ -39,17 +41,28 @@ async function adminIds(db: SupabaseClient): Promise<string[]> {
   return (data ?? []).map((a) => a.id);
 }
 
-/** Starts a support thread from an assistant chat. Returns the thread id, or an error message. */
-export async function handOver(
+/** The member's open conversation with the team, reused; otherwise a new one (limited per day). */
+export async function openSupportThread(
   db: SupabaseClient,
   userId: string,
   chatId: string | null,
-  /** What the member had typed in the assistant (already masked): sent to the team as their first message. */
-  note: string | null = null,
-): Promise<{ threadId: string } | { error: string }> {
+): Promise<{ threadId: string } | { error: string; limit?: boolean }> {
   if (chatId) {
     const { data: chat } = await db.from("support_chats").select("id, user_id").eq("id", chatId).maybeSingle<{ id: string; user_id: string | null }>();
     if (!chat || chat.user_id !== userId) return { error: "This conversation isn't yours. Reload the page." };
+  }
+
+  const { data: open } = await db
+    .from("support_threads")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "open")
+    .order("last_message_at", { ascending: false })
+    .limit(1)
+    .returns<{ id: string }[]>();
+  if (open?.[0]) {
+    if (chatId) await attachChatNote(db, userId, chatId, open[0].id);
+    return { threadId: open[0].id };
   }
 
   const { count } = await db
@@ -57,9 +70,9 @@ export async function handOver(
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
-  if ((count ?? 0) >= HANDOVERS_PER_DAY) return { error: "You've already contacted the team several times today. They'll reply in Messages." };
+  if ((count ?? 0) >= HANDOVERS_PER_DAY) return { error: "You've already contacted the team several times today. They'll reply in Messages.", limit: true };
 
-  // The last question and answer (stored masked) as a short summary for the team.
+  // The last question and answer (stored masked) as a short summary for the team's list.
   const { data: last } = chatId
     ? await db
         .from("support_chat_messages")
@@ -70,14 +83,7 @@ export async function handOver(
         .returns<{ role: "user" | "assistant"; content: string; failed: boolean }[]>()
     : { data: [] as { role: "user" | "assistant"; content: string; failed: boolean }[] };
   const question = last?.find((m) => m.role === "user")?.content ?? "";
-  const answer = last?.find((m) => m.role === "assistant" && !m.failed && m.content)?.content ?? "";
-  const fromChat = question
-    ? ["From the assistant chat:", `Question: ${clip(question, 600)}`, `Assistant: ${answer ? clip(answer, 600) : "(no answer)"}`].join("\n")
-    : null;
-  const text = note?.trim() || null;
-  // The member's own words first (if they typed any), then the assistant chat as context.
-  const firstMessage = [text, fromChat].filter(Boolean).join("\n\n") || "The member asked to talk to the Biddr team from the assistant, without a question yet.";
-  const summary = text ? clip(text, 600) : (fromChat ?? firstMessage);
+  const summary = question ? `Question from the assistant chat: ${clip(question, 500)}` : "Opened from the assistant's contact link.";
 
   const now = new Date().toISOString();
   const { data: thread, error } = await db
@@ -86,14 +92,35 @@ export async function handOver(
     .select("id")
     .single<{ id: string }>();
   if (error || !thread) return { error: "That didn't work. Please try again." };
-  await db.from("support_messages").insert({ thread_id: thread.id, sender_id: userId, sender_role: "member", body: clip(firstMessage, 4000) });
-  if (chatId) await db.from("support_chats").update({ handed_over_at: now }).eq("id", chatId);
+  if (chatId) await attachChatNote(db, userId, chatId, thread.id);
 
   const admins = (await adminIds(db)).filter((id) => id !== userId);
   if (admins.length) {
     await db.from("notifications").insert(admins.map((id) => ({ user_id: id, type: "support_handover", data: { thread_id: thread.id } })));
   }
   return { threadId: thread.id };
+}
+
+/**
+ * The assistant chat as an internal note in the thread, once per chat, so the team has the
+ * context. Visible to admins only (migration 0041: members' reads exclude internal notes).
+ */
+async function attachChatNote(db: SupabaseClient, userId: string, chatId: string, threadId: string): Promise<void> {
+  const { data: chat } = await db.from("support_chats").select("handed_over_at").eq("id", chatId).maybeSingle<{ handed_over_at: string | null }>();
+  if (!chat || chat.handed_over_at) return;
+  const { data: rows } = await db
+    .from("support_chat_messages")
+    .select("role, content")
+    .eq("chat_id", chatId)
+    .order("created_at", { ascending: true })
+    .limit(40)
+    .returns<{ role: "user" | "assistant"; content: string }[]>();
+  const transcript = (rows ?? []).map((m) => `${m.role === "user" ? "Member" : "Assistant"}: ${m.content}`).join("\n\n");
+  const body = transcript
+    ? clip(`Assistant chat, for context (internal note, the member can't see this):\n\n${transcript}`, 4000)
+    : "The member asked for the Biddr team from the assistant (internal note: no chat history).";
+  await db.from("support_messages").insert({ thread_id: threadId, sender_id: userId, sender_role: "member", body, internal: true });
+  await db.from("support_chats").update({ handed_over_at: new Date().toISOString() }).eq("id", chatId);
 }
 
 /** A member's reply in their thread: the admins are told (once until someone reads it). */
