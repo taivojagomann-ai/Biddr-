@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A member's conversation with the Biddr team (DECISIONS.md point 19). */
-export default async function SupportThreadPage({ params }: { params: { id: string } }) {
+export default async function SupportThreadPage({ params, searchParams }: { params: { id: string }; searchParams: { focus?: string } }) {
   const supabase = getServerSupabase();
   const {
     data: { user },
@@ -25,6 +25,7 @@ export default async function SupportThreadPage({ params }: { params: { id: stri
   // RLS: only the member's own thread and its messages.
   const { data: thread } = await supabase.from("support_threads").select("*").eq("id", params.id).maybeSingle<SupportThread>();
   if (!thread) notFound();
+  // RLS also hides the admins' internal notes from the member.
   const { data: messages } = await supabase
     .from("support_messages")
     .select("*")
@@ -47,7 +48,7 @@ export default async function SupportThreadPage({ params }: { params: { id: stri
       <h1 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Conversation with the {TEAM_NAME}</h1>
       <p className="mt-1 text-sm text-mute">The team usually replies within a working day. You&apos;ll get a notification when they do.</p>
       <div className="mt-6">
-        <SupportThreadView messages={messages ?? []} viewer="member" memberName="You" closed={thread.status === "closed"} onReply={reply} />
+        <SupportThreadView messages={messages ?? []} viewer="member" memberName="You" closed={thread.status === "closed"} onReply={reply} autoFocus={searchParams.focus === "reply"} />
       </div>
     </main>
   );

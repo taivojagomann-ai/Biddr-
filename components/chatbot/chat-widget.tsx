@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Loader2, MessageCircleQuestion, Send } from "lucide-react";
@@ -22,6 +21,20 @@ import {
 } from "@/lib/chatbot/config";
 import { cn } from "@/lib/utils";
 import { ChatText } from "./chat-text";
+
+/** Signed-in members get the "Contact the Biddr team" line from the answer to this question on. */
+const CONTACT_AFTER_QUESTIONS = 3;
+
+/** How many questions the member asked before line i. */
+function countBefore(lines: Line[], i: number): number {
+  return lines.slice(0, i).filter((l) => l.role === "user").length;
+}
+
+/** The line at the end of an answer; the link opens the member's support conversation (a route that reuses or creates it). */
+function contactLine(chatId: string | null): string {
+  const chat = chatId ? `?chat=${chatId}` : "";
+  return `Didn't find what you were looking for? [Contact the Biddr team](/account/messages/support/start${chat}).`;
+}
 
 type Line = { role: "user" | "assistant"; text: string; error?: boolean };
 
@@ -61,8 +74,8 @@ function useStickyOffset(): number {
 /**
  * The support assistant (DECISIONS.md point 19): a round "Help" button bottom right that
  * opens "Biddr assistant" (a bottom sheet on phones). Answers stream in; when one is
- * complete it's announced politely. Signed-in members can pass the conversation to the
- * Biddr team; signed-out visitors get the support email after a failed answer or on request.
+ * complete it's announced politely. Signed-in members get a link to the Biddr team after
+ * their third question; signed-out visitors get the support email after a failed answer or on request.
  */
 export function ChatWidget({
   signedIn,
@@ -80,12 +93,6 @@ export function ChatWidget({
   const [chatId, setChatId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [showEmail, setShowEmail] = useState(false);
-  const [handover, setHandover] = useState<{
-    message: string;
-    href?: string;
-    error?: boolean;
-  } | null>(null);
-  const [handingOver, setHandingOver] = useState(false);
   const [blocked, setBlocked] = useState<ChatErrorCode | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -182,29 +189,6 @@ export function ChatWidget({
     }
   }
 
-  async function talkToTeam() {
-    setHandingOver(true);
-    const res = await fetch("/api/chat/handover", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // What's typed in the box (not yet sent to the assistant) goes to the team too.
-      body: JSON.stringify({ chatId, message: draft.trim() || undefined }),
-    }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as {
-      message?: string;
-      href?: string;
-      error?: string;
-    } | null;
-    setHandingOver(false);
-    if (res?.ok) setDraft("");
-    const result =
-      res?.ok && body?.message
-        ? { message: body.message, href: body.href }
-        : { message: body?.error ?? CHAT_ERRORS.failed, error: true };
-    setHandover(result);
-    setAnnounce(result.message);
-  }
-
   if (pathname?.startsWith("/admin")) return null;
   const left = CHAT_MAX_CHARS - draft.length;
 
@@ -287,7 +271,14 @@ export function ChatWidget({
                     Thinking…
                   </p>
                 ) : l.role === "assistant" ? (
-                  <ChatText text={l.text} />
+                  <ChatText
+                    text={
+                      signedIn && !l.error && countBefore(lines, i) >= CONTACT_AFTER_QUESTIONS
+                        ? `${l.text}\n\n${contactLine(chatId)}`
+                        : l.text
+                    }
+                    onNavigate={() => setOpen(false)}
+                  />
                 ) : (
                   <p className="whitespace-pre-wrap break-words">{l.text}</p>
                 )}
@@ -356,46 +347,9 @@ export function ChatWidget({
           </form>
         )}
 
+        {signedIn ? null : (
         <div className="border-t border-line pt-3 text-sm" data-chat-contact>
-          {signedIn ? (
-            handover ? (
-              <p
-                role={handover.error ? "alert" : "status"}
-                className={handover.error ? "text-status-danger" : undefined}
-              >
-                {handover.message}{" "}
-                {handover.href ? (
-                  <Link
-                    href={handover.href}
-                    className="font-semibold underline underline-offset-4 hover:text-signal"
-                    onClick={() => setOpen(false)}
-                  >
-                    Open the conversation
-                  </Link>
-                ) : null}
-              </p>
-            ) : (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 w-full"
-                  onClick={() => void talkToTeam()}
-                  disabled={handingOver}
-                >
-                  {handingOver ? (
-                    <Loader2 aria-hidden className="animate-spin" />
-                  ) : null}
-                  Talk to the Biddr team
-                </Button>
-                {draft.trim() ? (
-                  <p className="mt-2 text-xs text-mute" data-chat-handover-note>
-                    What you&apos;ve typed above will be sent to the team.
-                  </p>
-                ) : null}
-              </>
-            )
-          ) : showEmail ? (
+          {showEmail ? (
             <p>
               Contact us at{" "}
               <a
@@ -417,6 +371,7 @@ export function ChatWidget({
             </Button>
           )}
         </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { LocalDateTime } from "@/components/local-date-time";
 import { Button } from "@/components/ui/button";
@@ -17,15 +17,22 @@ export function SupportThreadView({
   memberName,
   closed,
   onReply,
+  autoFocus = false,
 }: {
   messages: SupportMessage[];
   viewer: "member" | "team";
   memberName: string;
   closed: boolean;
   onReply: (body: string) => Promise<{ ok: true } | { error: string }>;
+  /** Puts the cursor in the empty reply box (the link from the assistant). */
+  autoFocus?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (autoFocus && !closed) replyRef.current?.focus();
+  }, [autoFocus, closed]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +46,16 @@ export function SupportThreadView({
           <li
             key={m.id}
             data-sender={m.sender_role}
-            className={cn("rounded-lg border px-3 py-2 text-sm", m.sender_role === "team" ? "border-signal/40 bg-signal/5" : "border-line bg-panel")}
+            className={cn(
+              "rounded-lg border px-3 py-2 text-sm",
+              m.internal ? "border-dashed border-line bg-asphalt/40" : m.sender_role === "team" ? "border-signal/40 bg-signal/5" : "border-line bg-panel",
+            )}
           >
             <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-mute">
-              <span className="font-semibold text-chalk">{who(m)}</span>
+              <span className="font-semibold text-chalk">
+                {m.internal ? "Internal note for the team, not shown to the member: " : null}
+                {who(m)}
+              </span>
               <LocalDateTime iso={m.created_at} />
             </p>
             <p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p>
@@ -51,7 +64,7 @@ export function SupportThreadView({
       </ol>
 
       {closed && viewer === "member" ? (
-        <p className="text-sm text-mute">This conversation is closed. For something new, ask the assistant and choose &quot;Talk to the Biddr team&quot;.</p>
+        <p className="text-sm text-mute">This conversation is closed. For something new, ask the assistant and follow its link to contact the team.</p>
       ) : (
         <form
           className="space-y-2"
@@ -74,6 +87,7 @@ export function SupportThreadView({
           </label>
           <textarea
             id={`${id}-reply`}
+            ref={replyRef}
             rows={4}
             maxLength={4000}
             value={body}
