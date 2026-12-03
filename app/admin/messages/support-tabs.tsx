@@ -42,6 +42,23 @@ export async function SupportList({ ctx }: { ctx: NonNullable<Awaited<ReturnType
     ? await ctx.db.from("profiles").select("id, username").in("id", ids).returns<{ id: string; username: string | null }[]>()
     : { data: [] };
   const name = new Map((people ?? []).map((p) => [p.id, p.username ?? "Member"]));
+  // The preview is the member's latest message (not the internal note).
+  const latest = new Map(
+    await Promise.all(
+      (threads ?? []).map(async (t) => {
+        const { data } = await ctx.db
+          .from("support_messages")
+          .select("body")
+          .eq("thread_id", t.id)
+          .eq("sender_role", "member")
+          .eq("internal", false)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .returns<{ body: string }[]>();
+        return [t.id, data?.[0]?.body ?? "No message from the member yet."] as const;
+      }),
+    ),
+  );
   return (
     <section aria-labelledby="support-list" className="mt-6">
       <h2 id="support-list" className="sr-only">
@@ -62,7 +79,7 @@ export async function SupportList({ ctx }: { ctx: NonNullable<Awaited<ReturnType
                       {t.status === "closed" ? "Closed" : waiting ? "Waiting for the team" : "Answered"} · <LocalDateTime iso={t.last_message_at} />
                     </span>
                   </span>
-                  <span className="line-clamp-2 text-sm text-mute">{t.summary}</span>
+                  <span className="line-clamp-2 text-sm text-mute">{latest.get(t.id)}</span>
                 </Link>
               </li>
             );

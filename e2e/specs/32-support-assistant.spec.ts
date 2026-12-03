@@ -211,13 +211,15 @@ test.describe("support assistant", () => {
     await expect(page.locator("[data-support-messages] li")).toHaveCount(0);
     await expect(page.locator("[data-support-messages]")).not.toContainText("Assistant chat, for context");
 
-    // The internal note: the chat transcript, stored for admins only.
-    const { data: notes } = await db().from("support_messages").select("body, internal").eq("thread_id", thread.id);
+    // The internal note: a marker that points at the assistant chat; the chat itself is not copied.
+    const { data: notes } = await db().from("support_messages").select("body, internal, chat_id").eq("thread_id", thread.id);
     expect(notes).toHaveLength(1);
-    expect((notes![0] as { internal: boolean }).internal).toBe(true);
-    const body = (notes![0] as { body: string }).body;
-    expect(body).toContain("What does it cost to buy?");
-    expect(body).toContain("My hold wasn't released after the auction.");
+    expect(notes![0]).toMatchObject({ body: "Started from the Biddr assistant", internal: true, chat_id: thread.chat_id });
+
+    // The member writes in the empty box; it shows as their latest message in the admin list.
+    await page.getByLabel("Your reply").fill("Still no hold on my side");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator("[data-support-messages]")).toContainText("Still no hold on my side");
 
     // Admins see the note, labelled; then an admin replies as Biddr team.
     const adminContext = await browser.newContext();
@@ -225,11 +227,18 @@ test.describe("support assistant", () => {
     await signIn(adminContext, seed.admin);
     await adminPage.goto("/admin/messages?tab=support");
     await adminPage.locator("[data-admin-support]").getByRole("link").filter({ hasText: member.username ?? "" }).first().click();
-    await expect(adminPage.locator("[data-support-messages]")).toContainText("Internal note for the team");
-    await expect(adminPage.locator("[data-support-messages]")).toContainText("My hold wasn't released after the auction.");
+    await expect(adminPage.locator("[data-support-messages]")).toContainText("Started from the Biddr assistant");
+    await expect(adminPage.locator("[data-support-messages]")).toContainText("Only admins see this");
+    await adminPage.getByText("Assistant conversation").click();
+    await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("What does it cost to buy?");
+    await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("My hold wasn't released after the auction.");
     await adminPage.getByLabel("Reply as Biddr team").fill("Hi, the hold is being checked.");
     await adminPage.getByRole("button", { name: "Send" }).click();
     await expect(adminPage.getByRole("status").filter({ hasText: "Sent." })).toBeVisible();
+    // The list shows the member's latest message as the preview, not the note.
+    await adminPage.goto("/admin/messages?tab=support");
+    await expect(adminPage.locator("[data-admin-support]")).toContainText("Still no hold on my side");
+    await expect(adminPage.locator("[data-admin-support]")).not.toContainText("Started from the Biddr assistant");
     await adminContext.close();
 
     await expect.poll(async () => (await notificationsFor(member, "support_reply")).length).toBe(1);
@@ -263,8 +272,13 @@ test.describe("support assistant", () => {
     expect(threads).toHaveLength(1);
     const { data: notes } = await db().from("support_messages").select("body").eq("thread_id", threads![0]!.id).eq("internal", true);
     expect(notes).toHaveLength(1);
-    expect(String((notes![0] as { body: string }).body)).toContain("[card number removed]");
-    expect(String((notes![0] as { body: string }).body)).not.toContain("4242 4242 4242 4242");
+    expect((notes![0] as { body: string }).body).toBe("Started from the Biddr assistant");
+    // The chat the note points at keeps the masked text: the card number never reaches storage.
+    const { data: thread } = await db().from("support_threads").select("chat_id").eq("id", threads![0]!.id).single<{ chat_id: string }>();
+    const { data: lines } = await db().from("support_chat_messages").select("content").eq("chat_id", thread!.chat_id);
+    const stored = (lines ?? []).map((l) => String((l as { content: string }).content)).join(" ");
+    expect(stored).toContain("[card number removed]");
+    expect(stored).not.toContain("4242 4242 4242 4242");
 
     // Another chat, three questions, the same link: the open conversation is reused.
     await page.goto("/");

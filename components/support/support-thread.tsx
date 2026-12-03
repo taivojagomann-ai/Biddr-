@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { LocalDateTime } from "@/components/local-date-time";
 import { Button } from "@/components/ui/button";
 import type { SupportMessage } from "@/lib/support";
+import { ASSISTANT_NOTE } from "@/lib/support-note";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,7 @@ export function SupportThreadView({
   closed,
   onReply,
   autoFocus = false,
+  transcripts = {},
 }: {
   messages: SupportMessage[];
   viewer: "member" | "team";
@@ -26,6 +28,8 @@ export function SupportThreadView({
   onReply: (body: string) => Promise<{ ok: true } | { error: string }>;
   /** Puts the cursor in the empty reply box (the link from the assistant). */
   autoFocus?: boolean;
+  /** Admins only: for each internal note from the assistant, the chat's lines (absent when it's no longer kept). */
+  transcripts?: Record<string, { role: "user" | "assistant"; content: string }[]>;
 }) {
   const router = useRouter();
   const id = useId();
@@ -51,14 +55,42 @@ export function SupportThreadView({
               m.internal ? "border-dashed border-line bg-asphalt/40" : m.sender_role === "team" ? "border-signal/40 bg-signal/5" : "border-line bg-panel",
             )}
           >
-            <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-mute">
-              <span className="font-semibold text-chalk">
-                {m.internal ? "Internal note for the team, not shown to the member: " : null}
-                {who(m)}
-              </span>
-              <LocalDateTime iso={m.created_at} />
-            </p>
-            <p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p>
+            {m.internal ? (
+              <>
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-mute">
+                  <span className="font-semibold text-chalk">{ASSISTANT_NOTE}</span>
+                  <LocalDateTime iso={m.created_at} />
+                </p>
+                <p className="mt-1 text-xs text-mute">Internal note: only admins see this.</p>
+                {transcripts[m.id] ? (
+                  <details className="mt-2">
+                    <summary className="min-h-11 cursor-pointer py-2 font-semibold underline underline-offset-4 hover:text-signal">Assistant conversation</summary>
+                    {transcripts[m.id]!.length ? (
+                      <ol className="mt-2 space-y-2" data-assistant-transcript>
+                        {transcripts[m.id]!.map((line, i) => (
+                          <li key={i}>
+                            <p className="text-xs font-semibold text-mute">{line.role === "user" ? "Member" : "Assistant"}</p>
+                            <p className="whitespace-pre-wrap break-words">{line.content}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="mt-2 text-mute">No messages in this conversation.</p>
+                    )}
+                  </details>
+                ) : (
+                  <p className="mt-2 text-mute">The assistant conversation is no longer available.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-mute">
+                  <span className="font-semibold text-chalk">{who(m)}</span>
+                  <LocalDateTime iso={m.created_at} />
+                </p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{m.body}</p>
+              </>
+            )}
           </li>
         ))}
       </ol>

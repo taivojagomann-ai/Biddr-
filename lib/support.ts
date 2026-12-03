@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ASSISTANT_NOTE } from "./support-note";
 
 /**
  * Support conversations with the Biddr team (DECISIONS.md point 19, migration 0040): a
@@ -27,6 +28,8 @@ export interface SupportMessage {
   body: string;
   /** Admins only: a note for the team, never shown to the member. */
   internal: boolean;
+  /** For an internal note from the assistant: the chat it came from (null once the chat is purged). */
+  chat_id: string | null;
   created_at: string;
 }
 
@@ -102,24 +105,14 @@ export async function openSupportThread(
 }
 
 /**
- * The assistant chat as an internal note in the thread, once per chat, so the team has the
- * context. Visible to admins only (migration 0041: members' reads exclude internal notes).
+ * The assistant chat as an internal note in the thread, once per chat. The note holds no copy
+ * of the chat: admins read it from the chat (chat_id) while it is kept (90 days). Visible to
+ * admins only (migration 0041: members' reads exclude internal notes).
  */
 async function attachChatNote(db: SupabaseClient, userId: string, chatId: string, threadId: string): Promise<void> {
   const { data: chat } = await db.from("support_chats").select("handed_over_at").eq("id", chatId).maybeSingle<{ handed_over_at: string | null }>();
   if (!chat || chat.handed_over_at) return;
-  const { data: rows } = await db
-    .from("support_chat_messages")
-    .select("role, content")
-    .eq("chat_id", chatId)
-    .order("created_at", { ascending: true })
-    .limit(40)
-    .returns<{ role: "user" | "assistant"; content: string }[]>();
-  const transcript = (rows ?? []).map((m) => `${m.role === "user" ? "Member" : "Assistant"}: ${m.content}`).join("\n\n");
-  const body = transcript
-    ? clip(`Assistant chat, for context (internal note, the member can't see this):\n\n${transcript}`, 4000)
-    : "The member asked for the Biddr team from the assistant (internal note: no chat history).";
-  await db.from("support_messages").insert({ thread_id: threadId, sender_id: userId, sender_role: "member", body, internal: true });
+  await db.from("support_messages").insert({ thread_id: threadId, sender_id: userId, sender_role: "member", body: ASSISTANT_NOTE, internal: true, chat_id: chatId });
   await db.from("support_chats").update({ handed_over_at: new Date().toISOString() }).eq("id", chatId);
 }
 
