@@ -26,6 +26,22 @@ export default async function AdminSupportThreadPage({ params }: { params: { id:
   await ctx.db.from("support_threads").update({ team_last_read_at: new Date().toISOString() }).eq("id", thread.id);
   const memberName = member?.username ?? "Member";
 
+  // The assistant conversation behind each internal note, while it is kept (90 days).
+  const chatOf = new Map((messages ?? []).filter((m) => m.internal).map((m) => [m.id, m.chat_id ?? thread.chat_id] as const));
+  const chatIds = [...new Set([...chatOf.values()].filter((c): c is string => Boolean(c)))];
+  const { data: chatLines } = chatIds.length
+    ? await ctx.db
+        .from("support_chat_messages")
+        .select("chat_id, role, content")
+        .in("chat_id", chatIds)
+        .order("created_at", { ascending: true })
+        .returns<{ chat_id: string; role: "user" | "assistant"; content: string }[]>()
+    : { data: [] as { chat_id: string; role: "user" | "assistant"; content: string }[] };
+  const transcripts: Record<string, { role: "user" | "assistant"; content: string }[]> = {};
+  for (const [noteId, chatId] of chatOf) {
+    if (chatId) transcripts[noteId] = (chatLines ?? []).filter((l) => l.chat_id === chatId);
+  }
+
   async function reply(body: string) {
     "use server";
     return replyAsTeam({ threadId: params.id, body });
@@ -48,7 +64,7 @@ export default async function AdminSupportThreadPage({ params }: { params: { id:
         <SupportStatusButton closed={thread.status === "closed"} onToggle={toggle} />
       </div>
       <div className="mt-6">
-        <SupportThreadView messages={messages ?? []} viewer="team" memberName={memberName} closed={thread.status === "closed"} onReply={reply} />
+        <SupportThreadView messages={messages ?? []} viewer="team" memberName={memberName} closed={thread.status === "closed"} onReply={reply} transcripts={transcripts} />
       </div>
     </main>
   );
