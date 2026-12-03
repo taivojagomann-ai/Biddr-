@@ -215,6 +215,40 @@ test.describe("support assistant", () => {
     if (seed.admin.username) await expect(msgs).not.toContainText(seed.admin.username);
   });
 
+  test("Talk to the Biddr team takes what the member typed (not yet sent to the assistant) as their first message, masked", async ({ page, context }) => {
+    const member = await createUser();
+    await signIn(context, member);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Biddr assistant" });
+    await dialog.getByRole("button", { name: "How does bidding work?" }).click();
+    await expect(dialog.locator('[data-chat-line="assistant"]').last()).toContainText("€500");
+    const box = dialog.getByLabel("Your question");
+    await box.fill("My hold wasn't released after the auction. Card 4242 4242 4242 4242.");
+    await expect(dialog.locator("[data-chat-handover-note]")).toHaveText("What you've typed above will be sent to the team.");
+    await dialog.getByRole("button", { name: "Talk to the Biddr team" }).click();
+    await expect(dialog).toContainText("We've passed this to the team.");
+    await expect(box).toHaveValue("");
+
+    const { data: threads } = await db().from("support_threads").select("id, summary").eq("user_id", member.id);
+    expect(threads).toHaveLength(1);
+    const t = threads![0] as { id: string; summary: string };
+    expect(t.summary).toContain("My hold wasn't released after the auction.");
+    const { data: msgs } = await db().from("support_messages").select("body").eq("thread_id", t.id);
+    const first = (msgs as { body: string }[])[0]!.body;
+    expect(first.startsWith("My hold wasn't released after the auction.")).toBe(true);
+    expect(first).toContain("[card number removed]");
+    expect(first).not.toContain("4242 4242 4242 4242");
+    // The assistant chat follows as context.
+    expect(first).toContain("From the assistant chat:");
+    expect(first).toContain("Question: How does bidding work?");
+
+    // The link goes straight to the conversation, where the member sees their message.
+    await dialog.getByRole("link", { name: "Open the conversation" }).click();
+    await expect(page).toHaveURL(new RegExp(`/account/messages/support/${t.id}$`));
+    await expect(page.locator("[data-support-messages]")).toContainText("My hold wasn't released after the auction.");
+  });
+
   test("signed out: no handover; the support email is offered", async ({ page, request }) => {
     expect((await request.post("/api/chat/handover", { data: {} })).status()).toBe(401);
     await page.goto("/");

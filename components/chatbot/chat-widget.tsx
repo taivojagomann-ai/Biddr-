@@ -187,7 +187,8 @@ export function ChatWidget({
     const res = await fetch("/api/chat/handover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chatId }),
+      // What's typed in the box (not yet sent to the assistant) goes to the team too.
+      body: JSON.stringify({ chatId, message: draft.trim() || undefined }),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as {
       message?: string;
@@ -195,6 +196,7 @@ export function ChatWidget({
       error?: string;
     } | null;
     setHandingOver(false);
+    if (res?.ok) setDraft("");
     const result =
       res?.ok && body?.message
         ? { message: body.message, href: body.href }
@@ -368,23 +370,30 @@ export function ChatWidget({
                     className="font-semibold underline underline-offset-4 hover:text-signal"
                     onClick={() => setOpen(false)}
                   >
-                    Open Messages
+                    Open the conversation
                   </Link>
                 ) : null}
               </p>
             ) : (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-full"
-                onClick={() => void talkToTeam()}
-                disabled={handingOver}
-              >
-                {handingOver ? (
-                  <Loader2 aria-hidden className="animate-spin" />
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full"
+                  onClick={() => void talkToTeam()}
+                  disabled={handingOver}
+                >
+                  {handingOver ? (
+                    <Loader2 aria-hidden className="animate-spin" />
+                  ) : null}
+                  Talk to the Biddr team
+                </Button>
+                {draft.trim() ? (
+                  <p className="mt-2 text-xs text-mute" data-chat-handover-note>
+                    What you&apos;ve typed above will be sent to the team.
+                  </p>
                 ) : null}
-                Talk to the Biddr team
-              </Button>
+              </>
             )
           ) : showEmail ? (
             <p>
