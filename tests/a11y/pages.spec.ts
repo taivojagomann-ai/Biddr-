@@ -1527,3 +1527,44 @@ test.describe("support assistant", () => {
     });
   }
 });
+
+test.describe("app icons", () => {
+  const pngInfo = (b: Buffer) => ({ width: b.readUInt32BE(16), height: b.readUInt32BE(20), colorType: b[25] });
+
+  test("the favicon, apple icon and manifest are linked from the head and served; the icons are the Biddr mark", async ({ page, request }) => {
+    await page.goto("/login");
+    const links = await page.locator("head link").evaluateAll((els) => els.map((e) => ({ rel: e.getAttribute("rel") ?? "", href: e.getAttribute("href") ?? "" })));
+    const href = (rel: RegExp, path: RegExp) => links.find((l) => rel.test(l.rel) && path.test(l.href))?.href;
+    expect(href(/\bicon\b/, /^\/favicon\.ico/)).toBeTruthy();
+    expect(href(/\bicon\b/, /^\/icon\.png/)).toBeTruthy();
+    expect(href(/apple-touch-icon/, /^\/apple-icon\.png/)).toBeTruthy();
+    expect(href(/manifest/, /^\/manifest\.webmanifest$/)).toBeTruthy();
+
+    const ico = await request.get("/favicon.ico");
+    expect(ico.status()).toBe(200);
+    const bytes = await ico.body();
+    // An ICO with 16, 32 and 48 px images.
+    expect(bytes.readUInt16LE(2)).toBe(1);
+    expect(bytes.readUInt16LE(4)).toBe(3);
+    expect([0, 1, 2].map((i) => bytes[6 + i * 16])).toEqual(expect.arrayContaining([16, 32, 48]));
+
+    // The apple icon is 180x180 without transparency (RGB, colour type 2).
+    const apple = await request.get(href(/apple-touch-icon/, /^\/apple-icon\.png/)!);
+    expect(apple.status()).toBe(200);
+    expect(pngInfo(await apple.body())).toEqual({ width: 180, height: 180, colorType: 2 });
+
+    const manifest = await (await request.get("/manifest.webmanifest")).json();
+    expect(manifest).toMatchObject({ name: "Biddr", short_name: "Biddr", theme_color: "#0A0A0B", background_color: "#0A0A0B" });
+    const sizes: Record<string, number> = { "/icon-192.png": 192, "/icon-512.png": 512, "/icon-512-maskable.png": 512 };
+    for (const [src, size] of Object.entries(sizes)) {
+      const entry = manifest.icons.find((i: { src: string }) => i.src === src);
+      expect(entry, src).toBeTruthy();
+      const res = await request.get(src);
+      expect(res.status()).toBe(200);
+      expect(pngInfo(await res.body())).toMatchObject({ width: size, height: size });
+    }
+    expect(manifest.icons.find((i: { src: string }) => i.src === "/icon-512-maskable.png").purpose).toBe("maskable");
+    // The master logo is kept unchanged.
+    expect((await request.get("/brand/biddr-logo.png")).status()).toBe(200);
+  });
+});
