@@ -228,7 +228,7 @@ test.describe("support assistant", () => {
     await adminPage.goto("/admin/messages?tab=support");
     await adminPage.locator("[data-admin-support]").getByRole("link").filter({ hasText: member.username ?? "" }).first().click();
     await expect(adminPage.locator("[data-support-messages]")).toContainText("Started from the Biddr assistant");
-    await expect(adminPage.locator("[data-support-messages]")).toContainText("Only admins see this");
+    await expect(adminPage.locator("[data-support-messages]")).toContainText("only admins see this");
     await adminPage.getByText("Assistant conversation").click();
     await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("What does it cost to buy?");
     await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("My hold wasn't released after the auction.");
