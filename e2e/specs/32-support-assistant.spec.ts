@@ -208,7 +208,7 @@ test.describe("support assistant", () => {
     await expect.poll(async () => (await notificationsFor(seed.admin, "support_handover")).some((n) => (n.data as { thread_id?: string }).thread_id === thread.id)).toBe(true);
 
     // The member sees no messages yet, and not the internal note.
-    await expect(page.locator("[data-support-messages]")).toHaveCount(0);
+    await expect(page.locator("[data-support-messages] li")).toHaveCount(0);
     await expect(page.locator("[data-support-messages]")).not.toContainText("Assistant chat, for context");
 
     // The internal note: the chat transcript, stored for admins only.
