@@ -81,6 +81,8 @@ export default defineConfig({
         ANTHROPIC_API_KEY: "sk-ant-e2e-only",
         GOOGLE_VISION_BASE_URL: "http://127.0.0.1:54330",
         GOOGLE_VISION_API_KEY: "e2e-vision-key",
+        // EU VIES VAT check: the same mock (numbers ending in 0 are invalid, in 9 unavailable).
+        VIES_API_URL: "http://127.0.0.1:54330",
         // The support assistant uses the same mock (ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY as its fallback).
         SUPPORT_EMAIL: "support@biddr.test",
       },

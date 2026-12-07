@@ -101,6 +101,14 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { ok: true });
     if (req.method === "GET" && url.pathname === "/__chat/last") return send(res, 200, lastChatRequest());
     if (req.method === "GET" && url.pathname === "/__calls") return send(res, 200, calls.get(url.searchParams.get("listing")) ?? []);
+    // EU VIES stand-in: /ms/<CC>/vat/<number>. Numbers ending in 0 are invalid, ending in 9 make VIES fail, the rest are valid.
+    const vies = url.pathname.match(/^\/ms\/([A-Z]{2})\/vat\/([A-Za-z0-9]+)$/);
+    if (req.method === "GET" && vies) {
+      const n = vies[2];
+      if (n.endsWith("9")) return send(res, 503, { errorWrappers: [{ error: "MS_UNAVAILABLE" }] });
+      const valid = !n.endsWith("0");
+      return send(res, 200, { isValid: valid, requestDate: new Date().toISOString(), userError: valid ? "VALID" : "INVALID", name: valid ? `Mock Company ${vies[1]} OÜ` : "---", address: "---", vatNumber: n });
+    }
     if (req.method === "POST" && url.pathname === "/v1/messages") {
       // The SDK sends the key as x-api-key or as a bearer token: accept only the test key.
       const key = String(req.headers["x-api-key"] ?? String(req.headers.authorization ?? "").replace(/^Bearer /, ""));

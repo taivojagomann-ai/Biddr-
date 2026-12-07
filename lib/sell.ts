@@ -1,6 +1,7 @@
 // Shared by /sell (client form), its server action and /account/listings.
 // Keep this file free of "use client" so server code can import it.
 import { z } from "zod";
+import { VAT_TREATMENTS, type VatTreatment } from "@/lib/business";
 import { findMake, isCarMake } from "@/lib/data/car-makes";
 import {
   HIGHLIGHTS_MIN,
@@ -107,6 +108,8 @@ export type SellPhotos = Record<PhotoSection, string[]>;
 
 export interface SellInput extends OwnershipInput, DetailsInput, HistoryReportValues {
   draftId: string;
+  /** Business sellers only (DECISIONS.md point 20): how the car price treats VAT. */
+  vatTreatment: VatTreatment | "";
   /** A make from lib/data/car-makes.ts, or the seller's own when makeOther is true. */
   make: string;
   /** The seller chose "Other: <make>": a make that isn't in the list. */
@@ -147,7 +150,7 @@ export type SellErrors = Partial<Record<SellField, string>>;
 export const FIELD_STEP: Record<SellField, StepId> = {
   make: 1, makeOther: 1, model: 1, variant: 1, year: 1, vin: 1, mileageKm: 1, engine: 1, transmission: 1,
   drivetrain: 1, exteriorColor: 1, bodyStyle: 1, interiorColor: 1, ownerCount: 1, sellerType: 1, dealerName: 1,
-  dealerRegistryCode: 1, registrationCountry: 1, isRegistered: 1, city: 1, country: 1,
+  dealerRegistryCode: 1, vatTreatment: 1, registrationCountry: 1, isRegistered: 1, city: 1, country: 1,
   hadDamage: 2, damageSummary: 2,
   highlights: 3, equipment: 3, modifications: 3, noModifications: 3, knownFlaws: 3, noKnownFlaws: 3,
   serviceHistory: 3, itemsIncluded: 3, sellerNotes: 3,
@@ -163,7 +166,7 @@ export function emptySellInput(draftId: string, country: Country | ""): SellInpu
     draftId,
     make: "", makeOther: false, model: "", variant: "", year: "", vin: "", mileageKm: "", engine: "",
     transmission: "", drivetrain: "", exteriorColor: "", city: "", country,
-    bodyStyle: "", interiorColor: "", ownerCount: "", sellerType: "private", dealerName: "", dealerRegistryCode: "",
+    bodyStyle: "", interiorColor: "", ownerCount: "", sellerType: "private", dealerName: "", dealerRegistryCode: "", vatTreatment: "",
     registrationCountry: country, isRegistered: "",
     hadDamage: "", damageSummary: "",
     highlights: ["", "", ""], equipment: [""], modifications: [""], noModifications: false, knownFlaws: [""],
@@ -470,6 +473,16 @@ export const confirmSchema = z.object({
   confirmed: z.literal(true, { errorMap: () => ({ message: "Tick the box to confirm before you submit." }) }),
 });
 
+/** A business seller must say how the price treats VAT; a private seller has no VAT line. */
+export const vatSchema = z
+  .object({ sellerType: z.string(), vatTreatment: z.string().optional() })
+  .superRefine((v, ctx) => {
+    if (v.sellerType === "dealer" && !(VAT_TREATMENTS as readonly string[]).includes(v.vatTreatment ?? "")) {
+      ctx.addIssue({ code: "custom", path: ["vatTreatment"], message: "Choose how the price treats VAT." });
+    }
+  })
+  .transform((v) => (v.sellerType === "dealer" ? (v.vatTreatment as VatTreatment) : null));
+
 function collect(error: z.ZodError, into: SellErrors) {
   for (const issue of error.issues) {
     const key = issue.path.slice(0, 2).join(".") as SellField;
@@ -483,7 +496,7 @@ export function validateStep(step: StepId, input: SellInput): SellErrors {
   const restored = input.hadDamage === "yes";
   const results =
     step === STEP.car
-      ? [carSchema.safeParse(input), ownershipSchema.safeParse(input)]
+      ? [carSchema.safeParse(input), ownershipSchema.safeParse(input), vatSchema.safeParse(input)]
       : step === STEP.history
         ? [historySchema.safeParse(input)]
         : step === STEP.details
@@ -527,6 +540,7 @@ export function parseSubmission(input: unknown) {
   const restored = raw.hadDamage === "yes";
   const car = carSchema.safeParse(raw);
   const ownership = ownershipSchema.safeParse(raw);
+  const vat = vatSchema.safeParse(raw);
   const details = sellerDetailsSchema.safeParse(raw);
   const history = historySchema.safeParse(raw);
   const photos = photosSchema(restored).safeParse(raw);
@@ -535,9 +549,9 @@ export function parseSubmission(input: unknown) {
   const confirm = confirmSchema.safeParse(raw);
 
   const errors: SellErrors = {};
-  for (const r of [car, ownership, history, details, photos, price, historyReport, confirm]) if (!r.success) collect(r.error, errors);
+  for (const r of [car, ownership, vat, history, details, photos, price, historyReport, confirm]) if (!r.success) collect(r.error, errors);
   if (
-    !car.success || !ownership.success || !history.success || !details.success || !photos.success || !price.success ||
+    !car.success || !ownership.success || !vat.success || !history.success || !details.success || !photos.success || !price.success ||
     !historyReport.success || !confirm.success
   ) {
     return { success: false as const, errors };
@@ -546,6 +560,7 @@ export function parseSubmission(input: unknown) {
     success: true as const,
     data: { draftId: base.data.draftId, ...car.data, ...history.data, ...photos.data, ...price.data, ...historyReport.data },
     ownership: ownership.data,
+    vatTreatment: vat.data,
     details: details.data,
   };
 }
@@ -583,6 +598,7 @@ export function listingColumns(parsed: Extract<ReturnType<typeof parseSubmission
     video_url: v.videoUrl,
     starting_bid: v.startingBid,
     ...ownershipColumns(parsed.ownership),
+    vat_treatment: parsed.vatTreatment,
     ...detailsColumns(parsed.details),
   };
 }

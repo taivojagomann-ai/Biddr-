@@ -27,6 +27,7 @@ const TYPES: readonly NotificationType[] = [
   "premium_seat_paid", "premium_seat_refunded", "premium_seat_available",
   "post_auction_opened", "post_auction_turn", "post_auction_offer", "post_auction_accepted", "post_auction_declined", "post_auction_expiring", "post_auction_turn_passed", "post_auction_turn_ended", "post_auction_closed",
   "support_handover", "support_message", "support_reply", "chatbot_budget",
+  "business_submitted", "business_checked", "business_needs_changes",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -239,6 +240,14 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       return titled("New message in a support conversation");
     case "support_reply":
       return titled("The Biddr team replied to you");
+    case "business_submitted":
+      return titled("A business profile was submitted for a check");
+    case "business_checked":
+      return titled("Your business profile is checked. Your business listings can be scheduled.");
+    case "business_needs_changes": {
+      const reason = str(n.data.reason);
+      return titled(`Your business profile needs changes${reason ? `: ${reason}` : ""}`);
+    }
     case "chatbot_budget": {
       const spent = num(n.data.spent);
       const budget = num(n.data.budget);
@@ -394,6 +403,11 @@ export function notificationHref(n: NotificationRow): string {
       return str(n.data.thread_id) ? `/account/messages/support/${str(n.data.thread_id)}` : "/account/messages";
     case "chatbot_budget":
       return "/admin#assistant";
+    case "business_submitted":
+      return str(n.data.user_id) ? `/admin/users#business-${str(n.data.user_id)}` : "/admin/users";
+    case "business_checked":
+    case "business_needs_changes":
+      return "/account/setup#business";
     case "post_auction_opened":
     case "post_auction_turn":
     case "post_auction_offer":

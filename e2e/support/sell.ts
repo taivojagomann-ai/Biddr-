@@ -53,7 +53,7 @@ export async function fillCarStep(page: Page, o: SellOptions = {}) {
   await page.getByLabel("City where the car is").fill("Munich");
   await page.getByLabel("Country", { exact: true }).selectOption("DE");
   if (o.dealer) {
-    await page.getByRole("radio", { name: "Dealer" }).check();
+    await page.getByRole("radio", { name: "Business" }).check();
     await page.getByLabel("Company name").fill(o.dealer.name);
     await page.getByLabel("Registry code").fill(o.dealer.registryCode);
   } else {

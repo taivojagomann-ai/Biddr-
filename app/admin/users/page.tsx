@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
 import { requireAdmin } from "@/lib/admin";
+import { BUSINESS_COLUMNS, BUSINESS_STATUS_LABEL, registerLink, type BusinessProfile } from "@/lib/business";
+import { COUNTRY_NAMES } from "@/lib/countries";
+import { BusinessDecision } from "./business-panel";
 import { LiftBlock } from "./lift-block";
 
 export const metadata: Metadata = { title: "Users" };
@@ -51,6 +54,24 @@ export default async function AdminUsersPage() {
     .returns<{ id: string; username: string | null; full_name: string | null; messaging_blocked_at: string; messaging_block_reason: string | null }[]>();
   const messagers = messagingData ?? [];
 
+  // Business profiles (0043): waiting for a check first, then the rest. Private fields are read with the service role, admins only.
+  const { data: businessData } = await ctx.db
+    .from("business_profiles")
+    .select(BUSINESS_COLUMNS)
+    .order("submitted_at", { ascending: false })
+    .limit(200)
+    .returns<BusinessProfile[]>();
+  const businesses = [...(businessData ?? [])].sort((a, b) => Number(b.status === "not_checked") - Number(a.status === "not_checked"));
+  const businessUsers = new Map<string, { username: string | null; full_name: string | null; identity_status: string | null; identity_verified_name: string | null }>();
+  if (businesses.length) {
+    const { data: people } = await ctx.db
+      .from("profiles")
+      .select("id, username, full_name, identity_status, identity_verified_name")
+      .in("id", businesses.map((b) => b.user_id))
+      .returns<{ id: string; username: string | null; full_name: string | null; identity_status: string | null; identity_verified_name: string | null }[]>();
+    for (const p of people ?? []) businessUsers.set(p.id, p);
+  }
+
   return (
     <main className="container max-w-4xl py-8 sm:py-12">
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
@@ -61,7 +82,96 @@ export default async function AdminUsersPage() {
         Members blocked from bidding (a buyer&apos;s premium not paid in time, or after a report), from selling or from
         messaging (after a report). Only an admin can lift a block.
       </p>
-      <h2 className="mt-8 text-lg font-bold">Blocked from bidding ({rows.length})</h2>
+      <h2 id="business" className="mt-8 text-lg font-bold">Business profiles ({businesses.length})</h2>
+      {businesses.length === 0 ? (
+        <p className="mt-3 text-sm text-mute">No business has set up a profile yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {businesses.map((b) => {
+            const person = businessUsers.get(b.user_id);
+            const link = registerLink(b.country, b.registry_code);
+            return (
+              <li key={b.user_id} id={`business-${b.user_id}`} className="rounded-lg border border-line bg-panel p-4">
+                <article aria-labelledby={`business-h-${b.user_id}`}>
+                  <h3 id={`business-h-${b.user_id}`} className="font-bold">
+                    {b.company_name}
+                    <span className="ml-2 font-normal text-mute">({person?.username ?? "Member"})</span>
+                  </h3>
+                  <p data-business-status={b.status} className="mt-1 text-sm font-semibold">
+                    {BUSINESS_STATUS_LABEL[b.status]}
+                    {b.status === "needs_changes" && b.status_reason ? <span className="font-normal"> — {b.status_reason}</span> : null}
+                  </p>
+                  <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-mute">Registry code</dt>
+                      <dd className="font-semibold">
+                        {b.registry_code} ({COUNTRY_NAMES[b.country as keyof typeof COUNTRY_NAMES] ?? b.country})
+                      </dd>
+                      <dd>
+                        <a href={link.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-signal">
+                          Search in the {link.label}
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-mute">Stripe-verified name</dt>
+                      <dd className="font-semibold">
+                        {person?.identity_status === "verified" ? (person.identity_verified_name ?? "Verified, no name returned") : "Not verified yet"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-mute">Address</dt>
+                      <dd className="whitespace-pre-line">{b.address}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-mute">Contact</dt>
+                      <dd>
+                        {b.email}
+                        <br />
+                        {b.phone}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-mute">VAT number</dt>
+                      <dd data-vat-status={b.vat_status ?? ""}>
+                        {b.vat_number ? (
+                          <>
+                            {b.vat_number}: {b.vat_status === "valid" ? "valid in VIES" : b.vat_status === "invalid" ? "not found in VIES" : "VIES unavailable when saved"}
+                            {b.vat_name ? <span className="block text-mute">VIES name: {b.vat_name}</span> : null}
+                            {b.vat_checked_at ? (
+                              <span className="block text-xs text-mute">
+                                Checked <LocalDateTime iso={b.vat_checked_at} />
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          "None"
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-mute">Authorisation</dt>
+                      <dd>
+                        {b.authorisation_path ? (
+                          <a href={`/api/admin/business-file?user=${b.user_id}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-signal">
+                            Open the file
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>
+                        ) : (
+                          "None uploaded"
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <BusinessDecision userId={b.user_id} company={b.company_name} initial={b.checklist ?? {}} />
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <h2 className="mt-10 text-lg font-bold">Blocked from bidding ({rows.length})</h2>
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-mute">Nobody is blocked.</p>
       ) : (

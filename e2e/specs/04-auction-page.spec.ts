@@ -34,7 +34,7 @@ test.describe("auction page", () => {
     await page.goto(`/auctions/${a.id}`);
     await expect(page.getByRole("region", { name: "Dealer inspected" })).toContainText("Inspected by the selling dealer, Demo Motors GmbH, Munich");
     const sellerCard = page.getByRole("region", { name: "Seller", exact: true });
-    await expect(sellerCard).toContainText("Dealer: Demo Motors GmbH");
+    await expect(sellerCard).toContainText("Business: Demo Motors GmbH");
     await expect(sellerCard).toContainText("Registry code HRB 12345");
   });
 

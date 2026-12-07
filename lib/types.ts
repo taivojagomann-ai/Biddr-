@@ -88,6 +88,8 @@ export interface Auction {
   seller_type: SellerType;
   dealer_name: string | null;
   dealer_registry_code: string | null;
+  /** Business listings only (0043): how the price treats VAT. */
+  vat_treatment: "includes_vat" | "margin_scheme" | null;
   registration_country: RegistrationCountry | null;
   is_registered: boolean | null;
   owner_count: number | null;
@@ -276,7 +278,8 @@ export type NotificationType =
   | "receipt_ready"
   | "post_auction_opened" | "post_auction_turn" | "post_auction_offer" | "post_auction_accepted" | "post_auction_declined"
   | "post_auction_expiring" | "post_auction_turn_passed" | "post_auction_turn_ended" | "post_auction_closed"
-  | "support_handover" | "support_message" | "support_reply" | "chatbot_budget";
+  | "support_handover" | "support_message" | "support_reply" | "chatbot_budget"
+  | "business_submitted" | "business_checked" | "business_needs_changes";
 
 /** A row of public.notifications (0009) with the car title joined in. */
 export interface NotificationRow {

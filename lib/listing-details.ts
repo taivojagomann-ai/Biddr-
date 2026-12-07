@@ -36,7 +36,7 @@ export const REGISTRATION_LABELS: readonly { value: RegistrationCountry; label: 
 
 export const SELLER_TYPES: readonly { value: SellerType; label: string }[] = [
   { value: "private", label: "Private person" },
-  { value: "dealer", label: "Dealer" },
+  { value: "dealer", label: "Business" },
 ];
 
 export const labelOf = <T extends string>(list: readonly { value: T; label: string }[], v: T | null | undefined) =>

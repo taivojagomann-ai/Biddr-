@@ -52,7 +52,7 @@ export function SpecSheet({ auction }: { auction: Auction }) {
     ["Location", <Location key="location" city={auction.location_city} country={country} />],
     ["History", auction.condition_type === "clean" ? "Clean, no recorded accidents" : "Accident damage, repaired"],
     ["Owners", auction.owner_count ? String(auction.owner_count) : null],
-    ["Seller", auction.seller_type === "dealer" ? (auction.dealer_name ? `Dealer: ${auction.dealer_name}` : "Dealer") : "Private seller"],
+    ["Seller", auction.seller_type === "dealer" ? (auction.dealer_name ? `Business: ${auction.dealer_name}` : "Business") : "Private seller"],
     ["Registration", registration(auction)],
     ["Inspection", isDealerInspected(auction) ? DEALER_INSPECTED : NOT_INSPECTED],
   ];

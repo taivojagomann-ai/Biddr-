@@ -39,7 +39,7 @@ import type { SellerInfo } from "@/components/auction/seller-card";
 import type { Country } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { submitListing } from "./actions";
-import { CarStep } from "./car-step";
+import { CarStep, type BusinessSummary } from "./car-step";
 import { STEP_HEADING_ID, fieldId } from "./field";
 import { DetailsStep } from "./details-step";
 import { HistoryStep } from "./history-step";
@@ -173,11 +173,14 @@ export function SellForm({
   defaultCountry,
   intro,
   sellerStats,
+  business,
 }: {
   userId: string;
   defaultCountry: Country | "";
   /** Username, country, member since and stats for the preview's seller card. */
   sellerStats: SellerInfo;
+  /** The member's business profile (null if none): a business listing uses its company name and registry code. */
+  business: BusinessSummary | null;
   /** Page heading and intro, hidden while the preview is open. */
   intro: React.ReactNode;
 }) {
@@ -227,6 +230,13 @@ export function SellForm({
   // ---------------------------------------------------------------------------
   // Restore and save the draft (localStorage, one key per user)
   // ---------------------------------------------------------------------------
+  // A business listing always uses the business profile's company name and registry code (read-only here).
+  useEffect(() => {
+    if (!loaded || !business || values.sellerType !== "dealer") return;
+    if (values.dealerName === business.companyName && values.dealerRegistryCode === business.registryCode) return;
+    setValues((prev) => ({ ...prev, dealerName: business.companyName, dealerRegistryCode: business.registryCode }));
+  }, [loaded, business, values.sellerType, values.dealerName, values.dealerRegistryCode]);
+
   useEffect(() => {
     let saved: Persisted | null = null;
     try {
@@ -659,6 +669,7 @@ export function SellForm({
         inspectionPending={values.dealerInspection === "yes"}
         seller={{
           ...sellerStats,
+          businessChecked: business?.status === "checked",
           sellerType: values.sellerType === "dealer" ? "dealer" : "private",
           dealerName: values.sellerType === "dealer" ? values.dealerName.trim() || null : null,
           dealerRegistryCode: values.sellerType === "dealer" ? values.dealerRegistryCode.trim() || null : null,
@@ -704,7 +715,7 @@ export function SellForm({
             else onContinue();
           }}
         >
-          {step === STEP.car ? <CarStep values={values} errors={errors} set={set} /> : null}
+          {step === STEP.car ? <CarStep values={values} errors={errors} set={set} business={business} /> : null}
           {step === STEP.history ? <HistoryStep values={values} errors={errors} set={set} /> : null}
           {step === STEP.details ? <DetailsStep values={values} errors={errors} set={set} /> : null}
           {step === STEP.photos ? (
