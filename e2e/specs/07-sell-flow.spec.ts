@@ -2,7 +2,7 @@
 // step, the draft kept on the device, preview, private and dealer sellers,
 // accident-repaired cars and the dealer inspection report.
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
-import { createAuction, createUser, randomVin, service } from "../support/factory";
+import { createAuction, createBusinessProfile, createUser, randomVin, service } from "../support/factory";
 import { continueButton, fillCarStep, fillHistoryStep, fillDetailsStep, fillPhotosStep, fillPriceStep, fillSellForm } from "../support/sell";
 
 const recentDate = () => new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
@@ -103,6 +103,7 @@ test.describe("sell flow", () => {
 
   test("a dealer sells an accident-repaired car with a dealer inspection report", async ({ page, context }) => {
     const seller = await createUser({ role: "seller", country: "DE" });
+    await createBusinessProfile(seller, { companyName: "Demo Motors GmbH", registryCode: "HRB 12345", country: "DE", status: "not_checked" });
     await signIn(context, seller);
     await page.goto("/sell");
     const vin = randomVin();
@@ -132,7 +133,7 @@ test.describe("sell flow", () => {
     await submit(page);
 
     const { auction, priv } = await submittedListing(seller.id, vin);
-    expect(auction).toMatchObject({ status: "draft", seller_type: "dealer", dealer_name: "Demo Motors GmbH", condition_type: "restored_accident", has_reserve: false });
+    expect(auction).toMatchObject({ status: "draft", seller_type: "dealer", dealer_name: "Demo Motors GmbH", dealer_registry_code: "HRB 12345", vat_treatment: "includes_vat", condition_type: "restored_accident", has_reserve: false });
     expect(priv).toMatchObject({
       dealer_inspection_provided: true,
       dealer_name: "BMW Niederlassung München",

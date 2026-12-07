@@ -243,6 +243,13 @@ const TABLES = {
       withdraw_requested_at: iso(-2 * H), auction: { seller_id: SELLER, status: "live" } },
     { auction_id: "10000000-0000-4000-8000-000000000006", rejection_reason: "The photos don't show the underside. Add them and submit again.", auction: { seller_id: ME } }],
   admin_actions: [],
+  // A business profile waiting for a check (0043), for the profile page and Admin → Users.
+  business_profiles: [{
+    user_id: ME, company_name: "Example Motors OÜ", registry_code: "12345678", country: "EE", address: "Mere pst 1\n10111 Tallinn",
+    email: "sales@example-motors.test", phone: "+3725123456", vat_number: "DE123456781", vat_status: "valid", vat_name: "Example Motors GmbH",
+    vat_checked_at: iso(-2 * H), eu_law_confirmed_at: iso(-3 * H), consumer_notice_confirmed_at: iso(-3 * H), status: "not_checked",
+    status_reason: null, checked_at: null, checklist: {}, authorisation_path: `${ME}/authorisation-aaaaaaaa-0000-4000-8000-000000000001.pdf`, submitted_at: iso(-3 * H),
+  }],
   post_auction_turns: POST_AUCTION_TURNS,
   support_chats: [],
   support_chat_messages: [],

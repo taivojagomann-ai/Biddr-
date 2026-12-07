@@ -134,6 +134,7 @@ const SIGNED_IN_PAGES = [
   ["Admin auction, draft", `/admin/auctions/${MY_DRAFT}`],
   ["Admin auction, live", `/admin/auctions/${LIVE}`],
   ["Admin, reported conversations", "/admin/messages"],
+  ["Admin, users and business profiles", "/admin/users"],
   ["Admin, finance", "/admin/finance"],
   ["Admin, finance, a year", "/admin/finance?from=2025-01&to=2025-12"],
 ] as const;
@@ -201,6 +202,26 @@ test.describe("signed-in pages", () => {
       await expectNoSeriousViolations(page, `Sell step ${step}`);
     });
   }
+
+  test("profile business section has no serious axe violations, with errors announced", async ({ page }) => {
+    await page.goto("/account/setup");
+    await expect(page.getByRole("heading", { name: "I sell as a business" })).toBeVisible();
+    await expect(page.locator("[data-business-status]")).toHaveAttribute("data-business-status", "not_checked");
+    await expectNoSeriousViolations(page, "Profile business section");
+    await page.getByLabel("Company name").fill("");
+    await page.getByRole("button", { name: "Save business profile" }).click();
+    await expect(page.getByText("Enter the company name.")).toBeVisible();
+    await expectNoSeriousViolations(page, "Profile business section errors");
+  });
+
+  test("sell step 1 as a business has no serious axe violations", async ({ page }) => {
+    await page.goto("/sell");
+    await page.getByRole("radio", { name: "Business" }).check();
+    await expect(page.getByLabel("Company name")).toHaveAttribute("readonly", "");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Choose how the price treats VAT.")).toBeVisible();
+    await expectNoSeriousViolations(page, "Sell step 1 as a business");
+  });
 
   test("demo data dialog has no serious axe violations", async ({ page }) => {
     await page.goto("/admin");

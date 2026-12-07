@@ -290,3 +290,38 @@ export async function runJob(
 export function service(): SupabaseClient {
   return db;
 }
+
+export interface BusinessOptions {
+  companyName?: string;
+  registryCode?: string;
+  country?: string;
+  vatNumber?: string | null;
+  vatStatus?: "valid" | "invalid" | "unavailable" | null;
+  status?: "not_checked" | "checked" | "needs_changes";
+}
+
+/** A business profile (0043) for a test seller: checked by default. */
+export async function createBusinessProfile(user: TestUser, o: BusinessOptions = {}) {
+  const now = new Date().toISOString();
+  const status = o.status ?? "checked";
+  const row = {
+    user_id: user.id,
+    company_name: o.companyName ?? "Demo Motors OÜ",
+    registry_code: o.registryCode ?? "12345678",
+    country: o.country ?? "EE",
+    address: "Mere pst 1, 10111 Tallinn",
+    email: user.email,
+    phone: "+3725123456",
+    vat_number: o.vatNumber ?? null,
+    vat_status: o.vatNumber ? (o.vatStatus ?? "valid") : null,
+    vat_name: o.vatNumber && (o.vatStatus ?? "valid") === "valid" ? "Mock Company OÜ" : null,
+    vat_checked_at: o.vatNumber ? now : null,
+    eu_law_confirmed_at: now,
+    consumer_notice_confirmed_at: now,
+    status,
+    checked_at: status === "checked" ? now : null,
+  };
+  const { error } = await db.from("business_profiles").upsert(row, { onConflict: "user_id" });
+  if (error) throw error;
+  return row;
+}
