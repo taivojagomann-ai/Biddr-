@@ -22,6 +22,10 @@ export async function saveBusinessProfile(_prev: BusinessFormState, formData: Fo
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Your session has expired. Sign in again to save your business profile." };
 
+  const db = getAdminSupabase();
+  const existing = await getBusinessProfile(user.id, db);
+  const needsNotice = !existing?.consumer_notice_confirmed_at;
+
   const parsed = businessSchema.safeParse({
     company_name: text(formData, "company_name"),
     registry_code: text(formData, "registry_code"),
@@ -41,16 +45,11 @@ export async function saveBusinessProfile(_prev: BusinessFormState, formData: Fo
       const key = k === "country" ? "country" : k === "authorisation_path" ? "authorisation" : (k as BusinessField);
       fieldErrors[key] ??= issue.message;
     }
+    if (needsNotice && text(formData, "consumer_notice") !== "on") fieldErrors.consumer_notice = "Confirm that you understand.";
     return { fieldErrors };
   }
   const d = parsed.data;
-
-  const db = getAdminSupabase();
-  const existing = await getBusinessProfile(user.id, db);
-  if (!existing && d.consumer_notice !== "on") return { fieldErrors: { consumer_notice: "Confirm that you understand." } };
-  if (existing && !existing.consumer_notice_confirmed_at && d.consumer_notice !== "on") {
-    return { fieldErrors: { consumer_notice: "Confirm that you understand." } };
-  }
+  if (needsNotice && d.consumer_notice !== "on") return { fieldErrors: { consumer_notice: "Confirm that you understand." } };
 
   // The authorisation file must sit in the member's own folder of the private bucket.
   const authPath = d.authorisation_path;

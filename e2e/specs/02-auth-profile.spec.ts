@@ -29,7 +29,7 @@ test.describe("sign in and profile", () => {
     const username = `new_${Date.now().toString(36)}`.slice(0, 24);
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Full name").fill("Test Person");
-    await page.getByLabel("Country").selectOption("DE");
+    await page.getByLabel("Country", { exact: true }).selectOption("DE");
     await page.getByLabel("Phone").fill("+49 151 2345 6789");
     await page.getByRole("button", { name: "Save and continue" }).click();
     await expect(page).toHaveURL(/\/sell$/);
@@ -37,7 +37,7 @@ test.describe("sign in and profile", () => {
     // Saved values reload.
     await page.goto("/account/setup");
     await expect(page.getByLabel("Username")).toHaveValue(username);
-    await expect(page.getByLabel("Country")).toHaveValue("DE");
+    await expect(page.getByLabel("Country", { exact: true })).toHaveValue("DE");
     await expect(page.getByLabel("Phone")).toHaveValue(/\+49/);
   });
 
@@ -102,12 +102,12 @@ test.describe("sign in and profile", () => {
     await expect(page.getByLabel("Username")).toHaveAttribute("aria-invalid", "true");
 
     await page.getByLabel("Username").fill(taken.username!);
-    await page.getByLabel("Country").selectOption("FI");
+    await page.getByLabel("Country", { exact: true }).selectOption("FI");
     await page.getByLabel("Phone").fill("+358 40 1234567");
     await save.click();
     await expect(page.getByText("That username is taken. Try another.")).toBeVisible();
 
-    const options = await page.getByLabel("Country").locator("option:not([disabled])").count();
+    const options = await page.getByLabel("Country", { exact: true }).locator("option:not([disabled])").count();
     expect(options).toBe(27);
   });
 
