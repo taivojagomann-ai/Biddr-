@@ -81,7 +81,7 @@ function sellDraft(step: number) {
       make: "BMW", makeOther: "", model: "M3", variant: "Touring", year: "2023", vin: "WBS8M9C50G5K12345",
       mileageKm: "12000", engine: "3.0 inline-6 twin-turbo, 510 hp", transmission: "8-speed automatic", drivetrain: "AWD",
       exteriorColor: "Frozen Deep Grey", city: "Tallinn", country: "EE", hadDamage: "yes",
-      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer",
+      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer", vatTreatment: "includes_vat",
       dealerName: "Example Motors OÜ", dealerRegistryCode: "12345678", registrationCountry: "EE", isRegistered: "yes",
       highlights: ["One owner from new", "Carbon bucket seats", "Full BMW service history"],
       equipment: ["Harman Kardon sound", "Head-up display"], modifications: [""], noModifications: true,
@@ -1217,7 +1217,7 @@ test.describe("consistency with DECISIONS.md", () => {
 
   test("the country filter lists only countries with listings", async ({ page }) => {
     await page.goto("/");
-    const options = await page.getByLabel("Country").locator("option").allTextContents();
+    const options = await page.getByLabel("Country", { exact: true }).locator("option").allTextContents();
     expect(options[0]).toBe("All countries");
     expect(options.slice(1).sort()).toEqual(["Estonia", "Latvia", "Lithuania"]);
   });
@@ -1239,9 +1239,9 @@ test.describe("consistency with DECISIONS.md", () => {
 
     test("profile offers all 27 EU countries", async ({ page }) => {
       await page.goto("/account/setup");
-      const options = page.getByLabel("Country").locator("option:not([disabled])");
+      const options = page.getByLabel("Country", { exact: true }).locator("option:not([disabled])");
       await expect(options).toHaveCount(27);
-      await expect(page.getByLabel("Country").locator("option", { hasText: "Germany" })).toHaveCount(1);
+      await expect(page.getByLabel("Country", { exact: true }).locator("option", { hasText: "Germany" })).toHaveCount(1);
     });
 
     test("admin schedule inputs say which time zone they use", async ({ page }) => {
