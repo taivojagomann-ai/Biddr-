@@ -62,6 +62,7 @@ export async function saveBusinessProfile(_prev: BusinessFormState, formData: Fo
   const rawVat = d.vat_number.replace(/[\s.\-_/]/g, "");
   let vat: { number: string | null; status: "valid" | "invalid" | "unavailable" | null; name: string | null; checkedAt: string | null } =
     { number: null, status: null, name: null, checkedAt: null };
+  if (rawVat.length > 18) return { fieldErrors: { vat_number: "That VAT number is too long." } };
   if (rawVat) {
     const prefixed = vatCountry(rawVat);
     const country = prefixed && isEuCountry(prefixed) ? prefixed : d.country;
