@@ -177,8 +177,7 @@ test.describe("the check before scheduling", () => {
     await expect.poll(async () => (await notificationsFor(seller, "business_needs_changes")).length).toBe(1);
 
     await page.reload();
-    await card.getByRole("button", { name: "Mark as checked" }).click();
-    await expect(card.getByText("Tick every item in the checklist")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Mark as checked" })).toBeDisabled();
     await card.getByLabel("Company exists and is active").check();
     await card.getByLabel("Verified person is a board member or has a valid authorisation").check();
     await card.getByRole("button", { name: "Mark as checked" }).click();
