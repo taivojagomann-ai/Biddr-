@@ -12,7 +12,9 @@ export type InvoiceKind = "invoice" | "credit_note";
 /** What the document shows, saved with the invoice when it is issued. */
 export interface InvoiceDetails {
   issuer: { name: string; registryCode: string; vatNumber: string; addressLines: string[]; email: string };
-  buyer: { name: string; email: string | null };
+  buyer: { name: string; email: string | null; /** Reverse charge only: the business and its VIES-valid VAT number. */ vatNumber?: string };
+  /** The recipient is a business in another EU country: 0% VAT, the recipient accounts for it. */
+  reverseCharge?: boolean;
   /** Buyer's premium: the winning bid and the basis. A premium seat: no winning bid. */
   line: { description: string; winningBid: number | null; basis: string; carCountry: string };
   /** What was paid for (absent: the buyer's premium). */

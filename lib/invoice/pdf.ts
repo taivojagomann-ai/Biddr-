@@ -21,6 +21,9 @@ export const formatCents = (cents: number) => money.format(cents / 100);
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Tallinn" }).format(new Date(iso));
 const countryName = (code: string) => (COUNTRY_NAMES as Record<string, string>)[code] ?? code;
+/** 0% only ever means reverse charge (every country's standard rate is above 0). */
+const vatLabel = (rate: number, country: string) =>
+  Number(rate) === 0 ? "VAT 0% (reverse charge)" : `VAT ${rateText(rate)} (${countryName(country)})`;
 const rateText = (rate: number) => `${Number(rate).toLocaleString("en-GB", { maximumFractionDigits: 2 })}%`;
 
 const INK = rgb(0.06, 0.06, 0.07);
@@ -92,6 +95,10 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   yr -= 15;
   text(inv.details.buyer.name, right - 190, yr, { font: bold });
   yr -= 14;
+  if (inv.details.buyer.vatNumber) {
+    text(`VAT number ${inv.details.buyer.vatNumber}`, right - 190, yr);
+    yr -= 14;
+  }
   if (inv.details.buyer.email) {
     text(inv.details.buyer.email, right - 190, yr);
     yr -= 14;
@@ -126,7 +133,7 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   // Totals.
   const totals: [string, string, boolean][] = [
     ["Amount excluding VAT", formatCents(inv.net_cents), false],
-    [`VAT ${rateText(inv.vat_rate)} (${countryName(inv.vat_country)})`, formatCents(inv.vat_cents), false],
+    [vatLabel(inv.vat_rate, inv.vat_country), formatCents(inv.vat_cents), false],
     [credit ? "Total credited (EUR)" : "Total (EUR)", formatCents(inv.total_cents), true],
   ];
   for (const [k, v, strong] of totals) {
@@ -151,6 +158,11 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   // Notes.
   const notes = credit
     ? [`This credit note cancels invoice ${inv.details.credits?.number ?? ""} in full.`]
+    : inv.details.reverseCharge
+      ? [
+          "Reverse charge: VAT is to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).",
+          "The amount charged is the net amount; no VAT is added.",
+        ]
     : [
         "The buyer's premium includes VAT. Biddr's service is the intermediation of the car's sale.",
         "The car itself is paid directly to the seller and is not part of this invoice.",
@@ -310,7 +322,7 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
   // VAT, as on the invoice.
   const totals: [string, string, boolean][] = [
     ["Amount excluding VAT", formatCents(r.net_cents), false],
-    [`VAT ${rateText(r.vat_rate)} (${countryName(r.vat_country)})`, formatCents(r.vat_cents), false],
+    [vatLabel(r.vat_rate, r.vat_country), formatCents(r.vat_cents), false],
     [refund ? "Total refunded (EUR)" : "Total paid (EUR)", formatCents(r.amount), true],
   ];
   for (const [k, v, strong] of totals) {
@@ -337,7 +349,9 @@ export async function renderReceiptPdf(r: ReceiptRow, { testMode }: { testMode: 
   const notes = refund
     ? [`This refund refers to receipt ${r.details.refunds?.receiptNumber ?? ""} and invoice ${r.details.reference.invoiceNumber ?? ""}.`]
     : [
-        "The buyer's premium includes VAT. The car itself is paid directly to the seller and is not part of this receipt.",
+        Number(r.vat_rate) === 0
+          ? "Reverse charge: no VAT is added; VAT is to be accounted for by the recipient (Article 196 of Directive 2006/112/EC)."
+          : "The buyer's premium includes VAT. The car itself is paid directly to the seller and is not part of this receipt.",
         "Questions about this payment? Write to us with the receipt number above.",
       ];
   for (const n of notes) for (const l of wrap(n, regular, 9, right - left)) {

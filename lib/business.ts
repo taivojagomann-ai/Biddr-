@@ -13,6 +13,9 @@ export const BUSINESS_STATUS_LABEL: Record<BusinessStatus, string> = {
   needs_changes: "Needs changes",
 };
 
+/** Buyers on Biddr are always private persons (DECISIONS.md point 20). */
+export const PRIVATE_BUYER_NOTE = "You bid and buy as a private person.";
+
 export const BUSINESS_BUCKET = "business-uploads";
 
 export const EU_LAW_LABEL = "I confirm that the business only offers products and services that comply with EU law.";
