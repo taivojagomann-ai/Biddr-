@@ -156,7 +156,7 @@ test.describe("the check before scheduling", () => {
     await page.goto(`/admin/auctions/${a.id}`);
     await page.getByRole("button", { name: "Approve and schedule", exact: true }).click();
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).last().getByRole("button", { name: "Approve and schedule" }).click();
-    await expect(page.getByText("check the seller's business profile")).toBeVisible();
+    await expect(page.getByText("check the seller's business profile").first()).toBeVisible();
     expect((await getAuction<{ status: string }>(a.id)).status).toBe("draft");
 
     // Users → Business profiles: the register link, the Stripe name, the VAT result and the checklist.
