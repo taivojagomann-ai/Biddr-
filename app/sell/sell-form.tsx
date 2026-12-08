@@ -669,7 +669,6 @@ export function SellForm({
         inspectionPending={values.dealerInspection === "yes"}
         seller={{
           ...sellerStats,
-          businessChecked: business?.status === "checked",
           sellerType: values.sellerType === "dealer" ? "dealer" : "private",
           dealerName: values.sellerType === "dealer" ? values.dealerName.trim() || null : null,
           dealerRegistryCode: values.sellerType === "dealer" ? values.dealerRegistryCode.trim() || null : null,

@@ -200,12 +200,12 @@ test.describe("the check before scheduling", () => {
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).last().getByRole("button", { name: "Approve and schedule" }).click();
     await expect.poll(async () => (await getAuction<{ status: string }>(a.id)).status).toBe("upcoming");
 
-    // Buyers see the "Business seller" badge with the company name and registry code.
+    // Buyers see "Business: <company>" and the registry code as plain text, with no "Business seller" badge.
     await page.context().clearCookies();
     await page.goto(`/auctions/${a.id}`);
     const card2 = page.getByRole("region", { name: "Seller" });
-    await expect(card2).toContainText("Business seller");
-    await expect(card2).toContainText("Demo Motors OÜ");
+    await expect(card2).not.toContainText("Business seller");
+    await expect(card2).toContainText("Business: Demo Motors OÜ");
     await expect(card2).toContainText("Registry code 12345678");
 
     // The seller's profile: Checked by Biddr, with the same icon and colour as Identity "Verified".
@@ -217,13 +217,13 @@ test.describe("the check before scheduling", () => {
     await expect(done).toContainText("Checked by Biddr");
     await expect(done).toHaveClass(/text-status-success/);
     await expect(done.locator('[data-status-icon="passed"]')).toBeVisible();
-    await expect(page.locator("#business")).toContainText(/Demo Motors OÜ was checked on .+\. Buyers see "Business seller" on your listings\./);
+    await expect(page.locator("#business")).toContainText(/Demo Motors OÜ was checked on .+\. Buyers see your company name on your listings\./);
     await expect(page.locator("#business .border.border-line.bg-asphalt\\/40")).toHaveCount(0);
   });
 });
 
 test.describe("on the auction page", () => {
-  test("a business listing shows its VAT choice as a plain line; a private one shows none; the badge waits for the check", async ({ page }) => {
+  test("a business listing shows its VAT choice as a plain line; a private one shows none; the seller card has no Business seller badge", async ({ page }) => {
     const incl = await createUser({ role: "seller" });
     await createBusinessProfile(incl, { status: "checked" });
     const withVat = await createAuction({ seller: incl, sellerType: "dealer", dealerName: "Demo Motors OÜ", dealerRegistryCode: "12345678", extra: { vat_treatment: "includes_vat" } });
@@ -234,7 +234,8 @@ test.describe("on the auction page", () => {
 
     await page.goto(`/auctions/${withVat.id}`);
     await expect(page.locator("[data-vat-treatment]")).toHaveText("Price includes VAT");
-    await expect(page.getByRole("region", { name: "Seller" })).toContainText("Business seller");
+    await expect(page.getByRole("region", { name: "Seller" })).toContainText("Business: Demo Motors OÜ");
+    await expect(page.getByRole("region", { name: "Seller" })).toContainText("Registry code 12345678");
 
     await page.goto(`/auctions/${withMargin.id}`);
     await expect(page.locator("[data-vat-treatment]")).toHaveText("Margin scheme (VAT not shown separately)");

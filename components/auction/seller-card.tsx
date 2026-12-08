@@ -20,8 +20,6 @@ export interface SellerInfo {
   sold: number;
   /** Identity verified with Stripe Identity (DECISIONS.md point 16). */
   verified?: boolean;
-  /** The seller's business profile is checked by Biddr (DECISIONS.md point 20). */
-  businessChecked?: boolean;
 }
 
 export function SellerCard({ seller, contact = null }: { seller: SellerInfo; contact?: ContactLink | null }) {
@@ -64,12 +62,6 @@ export function SellerCard({ seller, contact = null }: { seller: SellerInfo; con
             <dd className="font-semibold">
               {dealer ? (
                 <>
-                  {seller.businessChecked ? (
-                    <span className="mr-2 inline-flex items-center gap-1 rounded-sm border border-verified/70 px-1.5 py-0.5 align-middle text-xs font-semibold text-verified">
-                      <Building2 aria-hidden className="size-3.5" />
-                      Business seller
-                    </span>
-                  ) : null}
                   Business{seller.dealerName ? `: ${seller.dealerName}` : ""}
                   {seller.dealerRegistryCode ? (
                     <span className="block font-normal text-mute">Registry code {seller.dealerRegistryCode}</span>
