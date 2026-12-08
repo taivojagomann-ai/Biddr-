@@ -10,6 +10,7 @@ import {
   FileX,
   Gavel,
   Handshake,
+  Building2,
   LifeBuoy,
   MessageCircleQuestion,
   MessageSquareReply,
@@ -87,6 +88,9 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   support_message: LifeBuoy,
   support_reply: LifeBuoy,
   chatbot_budget: AlarmClock,
+  business_submitted: Building2,
+  business_checked: Building2,
+  business_needs_changes: Building2,
   receipt_ready: Receipt,
 };
 

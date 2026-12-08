@@ -1,4 +1,5 @@
 "use client";
+import { PRIVATE_BUYER_NOTE } from "@/lib/business";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stripeAppearance, stripePromise } from "@/lib/stripe-client";
@@ -380,7 +381,7 @@ function ConfirmBid({
         {busy ? <><Loader2 className="animate-spin" aria-hidden /> Placing bid…</> : `Place bid of ${formatEur(amount)}`}
       </Button>
       <p className="text-xs text-mute">
-        Bids are binding. A bid in the final two minutes adds two minutes to the clock.{" "}
+        Bids are binding. A bid in the final two minutes adds two minutes to the clock. {PRIVATE_BUYER_NOTE}{" "}
         <Link href="/how-it-works#bidding" className="inline-block py-1 text-chalk underline underline-offset-4 hover:text-signal">
           How bidding works
         </Link>

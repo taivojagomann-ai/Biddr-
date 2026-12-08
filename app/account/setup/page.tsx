@@ -9,6 +9,8 @@ import type { Country } from "@/lib/types";
 import { IdentityPanel } from "@/components/identity-panel";
 import { IDENTITY_COLUMNS, syncIdentityOnReturn, type IdentityRow } from "@/lib/identity";
 import { SetupForm } from "./setup-form";
+import { BusinessForm } from "./business-form";
+import { getBusinessProfile } from "@/lib/business-profile";
 
 export const metadata: Metadata = { title: "Your profile" };
 export const dynamic = "force-dynamic";
@@ -43,6 +45,8 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
   // Identity (Stripe Identity): back from Stripe's page, read its state first.
   if (searchParams.identity === "return") await syncIdentityOnReturn(getAdminSupabase(), user.id);
   const { data: identity } = await getAdminSupabase().from("profiles").select(IDENTITY_COLUMNS).eq("id", user.id).maybeSingle<IdentityRow>();
+
+  const business = isNew ? null : await getBusinessProfile(user.id);
 
   // Read separately, so the profile form still works if 0008 hasn't been run yet.
   const [{ data: terms }, { data: currentVersion }] = await Promise.all([
@@ -115,6 +119,43 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
                 intro="Sellers verify their identity once, with Stripe. You can do it now, or when Biddr approves your first listing."
               />
             </div>
+          </section>
+        )}
+
+        {isNew ? null : (
+          <section id="business" aria-labelledby="business-heading" className="mt-10 border-t border-line pt-6">
+            <h2 id="business-heading" className="text-sm font-semibold">
+              I sell as a business
+            </h2>
+            <p className="mt-1 text-sm text-mute">
+              Car restorers and dealers sell on Biddr with a business profile, filled in once. Buyers on Biddr are always private persons.
+            </p>
+            <details open={Boolean(business)} className="mt-3">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline underline-offset-4">
+                {business ? "Business profile" : "Set up a business profile"}
+              </summary>
+              <BusinessForm
+                userId={user.id}
+                exists={Boolean(business)}
+                status={business?.status ?? "not_checked"}
+                reason={business?.status_reason ?? null}
+                defaults={{
+                  company_name: business?.company_name ?? "",
+                  registry_code: business?.registry_code ?? "",
+                  country: business?.country ?? profile?.country ?? "",
+                  address: business?.address ?? "",
+                  email: business?.email ?? user.email ?? "",
+                  phone: business?.phone ?? "",
+                  vat_number: business?.vat_number ?? "",
+                  vat_status: business?.vat_status ?? null,
+                  vat_name: business?.vat_name ?? null,
+                  vat_checked_at: business?.vat_checked_at ?? null,
+                  euLawConfirmed: Boolean(business?.eu_law_confirmed_at),
+                  consumerConfirmedAt: business?.consumer_notice_confirmed_at ?? null,
+                  authorisationName: business?.authorisation_path ? "Authorisation uploaded" : null,
+                }}
+              />
+            </details>
           </section>
         )}
 

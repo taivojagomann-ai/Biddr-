@@ -53,9 +53,11 @@ export async function fillCarStep(page: Page, o: SellOptions = {}) {
   await page.getByLabel("City where the car is").fill("Munich");
   await page.getByLabel("Country", { exact: true }).selectOption("DE");
   if (o.dealer) {
-    await page.getByRole("radio", { name: "Dealer" }).check();
-    await page.getByLabel("Company name").fill(o.dealer.name);
-    await page.getByLabel("Registry code").fill(o.dealer.registryCode);
+    // The company name and registry code come from the seller's business profile (read-only here).
+    await page.getByRole("radio", { name: "Business" }).check();
+    await expect(page.getByLabel("Company name")).toHaveValue(o.dealer.name);
+    await expect(page.getByLabel("Registry code")).toHaveValue(o.dealer.registryCode);
+    await page.getByRole("radio", { name: "Price includes VAT" }).check();
   } else {
     await page.getByRole("radio", { name: "Private person" }).check();
   }

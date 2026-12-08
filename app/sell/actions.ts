@@ -10,6 +10,7 @@ import {
   type SellErrors,
   type SubmitResult,
 } from "@/lib/sell";
+import { getBusinessProfile } from "@/lib/business-profile";
 import { checkReportPaths } from "@/lib/report-files";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
@@ -47,6 +48,13 @@ export async function submitListing(input: unknown): Promise<SubmitResult> {
   }
   const v = parsed.data;
 
+  // A business sells with its business profile (set up once): the company name and registry code
+  // always come from the profile, whatever the form sent.
+  const business = parsed.ownership.sellerType === "dealer" ? await getBusinessProfile(user.id) : null;
+  if (parsed.ownership.sellerType === "dealer" && !business) {
+    return { ok: false, errors: { sellerType: "Set up your business profile first (Profile → I sell as a business)." } };
+  }
+
   const photoErrors = checkPhotoUrls(v.photos, user.id, v.draftId);
   if (Object.keys(photoErrors).length) return { ok: false, errors: photoErrors };
   if (v.dealer && !(await checkReportPaths(v.dealer.reportPaths, `${user.id}/${v.draftId}`))) {
@@ -61,7 +69,11 @@ export async function submitListing(input: unknown): Promise<SubmitResult> {
   // status is not in the insert grant; it defaults to 'draft', which the policy requires.
   const { data: auction, error } = await supabase
     .from("auctions")
-    .insert({ seller_id: user.id, ...listingColumns(parsed) })
+    .insert({
+      seller_id: user.id,
+      ...listingColumns(parsed),
+      ...(business ? { dealer_name: business.company_name, dealer_registry_code: business.registry_code } : {}),
+    })
     .select("id, seller_id, status")
     .single<{ id: string; seller_id: string; status: string }>();
 

@@ -6,6 +6,8 @@ import { BODY_STYLES, REGISTRATION_OPTIONS, SELLER_TYPES } from "@/lib/listing-d
 import { COUNTRIES, DRIVETRAINS, type Drivetrain } from "@/lib/sell";
 import type { BodyStyle, Country, RegistrationCountry } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { BUSINESS_STATUS_LABEL, VAT_TREATMENTS, VAT_TREATMENT_LABEL, type BusinessStatus } from "@/lib/business";
 import { Field, FieldError, StepHeading, fieldId, fieldProps } from "./field";
 import { useModelSuggestions } from "@/hooks/use-model-suggestions";
 import type { StepProps } from "./types";
@@ -16,7 +18,13 @@ const DRIVETRAIN_LABELS: Record<Drivetrain, string> = {
   FWD: "Front-wheel drive (FWD)",
 };
 
-export function CarStep({ values, errors, set }: StepProps) {
+export interface BusinessSummary {
+  companyName: string;
+  registryCode: string;
+  status: BusinessStatus;
+}
+
+export function CarStep({ values, errors, set, business }: StepProps & { business: BusinessSummary | null }) {
   const maxYear = new Date().getFullYear() + 1;
   const models = useModelSuggestions(values.makeOther ? "" : values.make);
   const makeProps = fieldProps("make", errors.make, true);
@@ -253,27 +261,63 @@ export function CarStep({ values, errors, set }: StepProps) {
             </label>
           ))}
         </div>
+        <FieldError id={`${fieldId("sellerType")}-error`} error={errors.sellerType} />
       </fieldset>
 
       {values.sellerType === "dealer" ? (
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <Field field="dealerName" label="Company name" error={errors.dealerName}>
-            <Input
-              {...fieldProps("dealerName", errors.dealerName)}
-              value={values.dealerName}
-              onChange={(e) => set("dealerName", e.target.value)}
-              autoComplete="organization"
-              maxLength={120}
-            />
-          </Field>
-          <Field field="dealerRegistryCode" label="Registry code" error={errors.dealerRegistryCode} hint="From the business register.">
-            <Input
-              {...fieldProps("dealerRegistryCode", errors.dealerRegistryCode, true)}
-              value={values.dealerRegistryCode}
-              onChange={(e) => set("dealerRegistryCode", e.target.value)}
-              maxLength={40}
-            />
-          </Field>
+        <div className="mt-5 space-y-5">
+          {business ? (
+            <>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field field="dealerName" label="Company name" error={errors.dealerName} hint="From your business profile.">
+                  <Input {...fieldProps("dealerName", errors.dealerName, true)} value={business.companyName} readOnly />
+                </Field>
+                <Field field="dealerRegistryCode" label="Registry code" error={errors.dealerRegistryCode} hint="From your business profile.">
+                  <Input {...fieldProps("dealerRegistryCode", errors.dealerRegistryCode, true)} value={business.registryCode} readOnly />
+                </Field>
+              </div>
+              <p className="text-sm text-mute">
+                Business profile: {BUSINESS_STATUS_LABEL[business.status]}.{" "}
+                <Link href="/account/setup#business" className="text-chalk underline underline-offset-4 hover:text-signal">
+                  Edit it in your profile
+                </Link>
+                .{business.status !== "checked" ? " Your business listings can be scheduled after Biddr has checked it." : ""}
+              </p>
+            </>
+          ) : (
+            <p id={fieldId("sellerType") + "-business"} className="rounded-md border border-signal/40 bg-signal/10 px-3 py-2 text-sm">
+              Set up your business profile once, then sell as a business.{" "}
+              <Link href="/account/setup?next=/sell#business" className="font-semibold underline underline-offset-4">
+                Open your profile
+              </Link>
+            </p>
+          )}
+          <fieldset className="min-w-0" aria-describedby={errors.vatTreatment ? `${fieldId("vatTreatment")}-error` : undefined}>
+            <legend className="text-sm font-semibold">VAT on the car price</legend>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {VAT_TREATMENTS.map((t, i) => (
+                <label
+                  key={t}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-panel px-4 py-3",
+                    values.vatTreatment === t ? "border-signal" : "border-field hover:border-chalk",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="vatTreatment"
+                    id={i === 0 ? fieldId("vatTreatment") : undefined}
+                    value={t}
+                    checked={values.vatTreatment === t}
+                    onChange={() => set("vatTreatment", t)}
+                    className="size-4 accent-[#FF5500]"
+                  />
+                  <span className="font-semibold">{VAT_TREATMENT_LABEL[t]}</span>
+                </label>
+              ))}
+            </div>
+            <FieldError id={`${fieldId("vatTreatment")}-error`} error={errors.vatTreatment} />
+          </fieldset>
         </div>
       ) : null}
 

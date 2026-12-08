@@ -14,7 +14,7 @@ export async function loadSellerInfo(
 ): Promise<SellerInfo> {
   const supabase = getServerSupabase();
   const counts = getAdminSupabase();
-  const [{ data: profile }, listedRes, soldRes] = await Promise.all([
+  const [{ data: profile }, listedRes, soldRes, businessRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("username, country, created_at, is_verified_seller")
@@ -26,6 +26,10 @@ export async function loadSellerInfo(
       .eq("seller_id", a.seller_id)
       .in("status", ["upcoming", "live", "ended", "sold", "reserve_not_met"]),
     counts.from("auctions").select("id", { count: "exact", head: true }).eq("seller_id", a.seller_id).eq("status", "sold"),
+    // Only whether the business is checked, never the profile (its address and phone are private).
+    a.seller_type === "dealer"
+      ? counts.from("business_profiles").select("status").eq("user_id", a.seller_id).maybeSingle<{ status: string }>()
+      : Promise.resolve({ data: null }),
   ]);
   return {
     username: profile?.username ?? null,
@@ -37,5 +41,6 @@ export async function loadSellerInfo(
     listed: listedRes.count ?? 0,
     sold: soldRes.count ?? 0,
     verified: profile?.is_verified_seller === true,
+    businessChecked: businessRes.data?.status === "checked",
   };
 }

@@ -1,3 +1,4 @@
+import { VAT_TREATMENT_LABEL } from "@/lib/business";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { COUNTRY_NAMES, formatEur, formatKm } from "@/lib/format";
@@ -145,10 +146,13 @@ export function ReviewStep({
             label="Seller"
             value={
               values.sellerType === "dealer"
-                ? [`Dealer: ${values.dealerName}`, values.dealerRegistryCode ? `registry code ${values.dealerRegistryCode}` : ""].filter(Boolean).join(", ")
+                ? [`Business: ${values.dealerName}`, values.dealerRegistryCode ? `registry code ${values.dealerRegistryCode}` : ""].filter(Boolean).join(", ")
                 : "Private person"
             }
           />
+          {values.sellerType === "dealer" ? (
+            <Row label="VAT on the price" value={values.vatTreatment ? VAT_TREATMENT_LABEL[values.vatTreatment] : null} />
+          ) : null}
           <Row
             label="Registration"
             value={[

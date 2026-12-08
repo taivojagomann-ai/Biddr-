@@ -23,6 +23,7 @@ import { loadPostAuction, type PostAuctionView } from "@/lib/post-auction";
 import type { ReportStatus } from "@/lib/reports";
 import { DecisionPanel } from "./decision-panel";
 import { WithdrawActions } from "./withdraw-actions";
+import { getBusinessProfile } from "@/lib/business-profile";
 import { IdentityPanel } from "@/components/identity-panel";
 import { IDENTITY_COLUMNS, syncIdentityOnReturn, type IdentityRow } from "@/lib/identity";
 import { ListingTiming } from "./listing-timing";
@@ -39,7 +40,7 @@ export const dynamic = "force-dynamic";
 
 type ListingRow = Pick<
   Auction,
-  "id" | "title" | "make" | "status" | "current_bid" | "bid_count" | "gallery_urls" | "created_at" | "starts_at" | "ends_at" | "damage_history_summary" | "premium_seat_until"
+  "id" | "title" | "make" | "seller_type" | "status" | "current_bid" | "bid_count" | "gallery_urls" | "created_at" | "starts_at" | "ends_at" | "damage_history_summary" | "premium_seat_until"
   | "sold_via" | "final_price" | "post_auction_until" | "post_auction_closed_at"
 > & { relisted_from: string | null };
 
@@ -70,12 +71,16 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
 
   const { data } = await supabase
     .from("auctions")
-    .select("id, title, make, status, current_bid, bid_count, gallery_urls, created_at, starts_at, ends_at, premium_seat_until, damage_history_summary, relisted_from, sold_via, final_price, post_auction_until, post_auction_closed_at")
+    .select("id, title, make, seller_type, status, current_bid, bid_count, gallery_urls, created_at, starts_at, ends_at, premium_seat_until, damage_history_summary, relisted_from, sold_via, final_price, post_auction_until, post_auction_closed_at")
     .eq("seller_id", user.id)
     .order("created_at", { ascending: false })
     .returns<ListingRow[]>();
   const listings = data ?? [];
   const unanswered = await unansweredQuestions(supabase, user.id);
+
+  // Business listings wait for the business profile to be checked before they can be scheduled.
+  const business = listings.some((l) => l.seller_type === "dealer" && l.status === "draft") ? await getBusinessProfile(user.id) : null;
+  const businessWaiting = listings.some((l) => l.seller_type === "dealer" && l.status === "draft") && business?.status !== "checked";
 
   // Rejection reasons and withdrawal requests live in auction_private, which only admins
   // can read. Read them with the service role, strictly for this seller's own listings.
@@ -238,6 +243,27 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
       <Suspense>
         <SeatPaymentReturn />
       </Suspense>
+      {businessWaiting ? (
+        <section aria-labelledby="business-waiting" data-business-waiting="" className="mt-6 rounded-lg border border-line bg-panel p-4">
+          <h2 id="business-waiting" className="font-bold">
+            {!business
+              ? "Set up your business profile"
+              : business.status === "needs_changes"
+                ? "Your business profile needs changes"
+                : "Biddr is checking your business profile"}
+          </h2>
+          <p className="mt-1 text-sm text-mute">
+            {!business
+              ? "Your business listings can be scheduled once your business profile is set up and checked."
+              : business.status === "needs_changes"
+                ? `Your business listings wait until the profile is checked.${business.status_reason ? ` Biddr asks: ${business.status_reason}` : ""}`
+                : "Your business listings can be scheduled once Biddr has checked it."}{" "}
+            <Link href="/account/setup#business" className="text-chalk underline underline-offset-4 hover:text-signal">
+              Open your business profile
+            </Link>
+          </p>
+        </section>
+      ) : null}
       {identityRequested ? (
         <section aria-labelledby="identity-request" className="mt-6 rounded-lg border border-signal/50 bg-panel p-4">
           <h2 id="identity-request" className="font-bold">

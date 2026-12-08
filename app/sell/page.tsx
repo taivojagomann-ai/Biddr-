@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { loginPath } from "@/lib/login";
 import { isProfileComplete } from "@/lib/profile";
+import { getBusinessProfile } from "@/lib/business-profile";
 import { loadSellerInfo } from "@/lib/seller-info";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import type { Country } from "@/lib/types";
@@ -49,6 +50,8 @@ export default async function SellPage() {
   // For the preview's seller card: the same public facts buyers will see.
   const sellerStats = await loadSellerInfo({ seller_id: user.id, seller_type: "private", dealer_name: null, dealer_registry_code: null });
 
+  const business = await getBusinessProfile(user.id);
+
   // The form also shows the full-width listing preview (?preview=1), so the page
   // width is set inside it.
   return (
@@ -58,6 +61,7 @@ export default async function SellPage() {
           userId={user.id}
           defaultCountry={profile?.country ?? ""}
           sellerStats={sellerStats}
+          business={business ? { companyName: business.company_name, registryCode: business.registry_code, status: business.status } : null}
           intro={
             <>
               <h1 className="font-wide text-3xl font-extrabold tracking-tight">Sell your car</h1>

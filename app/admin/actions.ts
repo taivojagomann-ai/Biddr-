@@ -75,7 +75,7 @@ function dbMessage(error: { message?: string; code?: string } | null): string {
 
 type AuctionRow = Pick<
   Auction,
-  | "id" | "status" | "seller_id" | "title" | "condition_type" | "starts_at" | "ends_at" | "starting_bid"
+  | "id" | "status" | "seller_id" | "seller_type" | "title" | "condition_type" | "starts_at" | "ends_at" | "starting_bid"
   | "min_bid_increment" | "gallery_urls" | "before_photos_urls" | "inspection_partner_name"
   | "inspection_report_url" | "bid_count"
 >;
@@ -84,7 +84,7 @@ async function loadAuction(ctx: AdminContext, auctionId: string): Promise<Auctio
   const { data } = await ctx.db
     .from("auctions")
     .select(
-      "id,status,seller_id,title,condition_type,starts_at,ends_at,starting_bid,min_bid_increment,gallery_urls,before_photos_urls,inspection_partner_name,inspection_report_url,bid_count",
+      "id,status,seller_id,seller_type,title,condition_type,starts_at,ends_at,starting_bid,min_bid_increment,gallery_urls,before_photos_urls,inspection_partner_name,inspection_report_url,bid_count",
     )
     .eq("id", auctionId)
     .maybeSingle<AuctionRow>();
@@ -673,6 +673,11 @@ export async function approveAuction(input: unknown): Promise<AdminResult> {
     ctx.db.from("profiles").select("identity_status").eq("id", a.seller_id).maybeSingle<{ identity_status: string }>(),
   ]);
   missing.push(...schedulingBlockers(verification, identity?.identity_status === "verified"));
+  // Business listings (DECISIONS.md point 20): the seller's business profile must be checked first.
+  if (a.seller_type === "dealer") {
+    const { data: business } = await ctx.db.from("business_profiles").select("status").eq("user_id", a.seller_id).maybeSingle<{ status: string }>();
+    if (business?.status !== "checked") missing.push("check the seller's business profile (Users → Business profiles)");
+  }
   if (missing.length) return { ok: false, error: `Before approving, ${missing.join(", and ")}.` };
 
   const changed = await changeStatus(ctx, v.auctionId, ["draft"], "upcoming");

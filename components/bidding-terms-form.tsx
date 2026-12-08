@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PRIVATE_BUYER_NOTE } from "@/lib/business";
 import { bidErrorMessage } from "@/lib/errors";
 import { formatEur } from "@/lib/format";
 import { PREMIUM_MAX, PREMIUM_MIN, PREMIUM_RATE } from "@/lib/pricing";
@@ -72,6 +73,7 @@ export function BiddingTermsForm({
       </div>
       <ul className="list-disc space-y-1.5 pl-5 text-sm">
         <li>Bids are binding. If yours is the highest when the auction ends and the reserve is met, you buy the car.</li>
+        <li>{PRIVATE_BUYER_NOTE}</li>
         <li>Before your first bid on each auction, we place a refundable {formatEur(holdEur)} hold on your card.</li>
         <li>
           The winner pays a {Math.round(PREMIUM_RATE * 100)}% buyer&apos;s premium on top of the winning bid: at least{" "}

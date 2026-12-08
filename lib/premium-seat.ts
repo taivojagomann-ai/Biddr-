@@ -5,6 +5,8 @@ import { COMPANY } from "@/lib/company";
 import { partyContact } from "@/lib/contacts";
 import { issueInvoiceRow, type InvoiceRow } from "@/lib/invoice/issue";
 import { splitVat, vatRateFor } from "@/lib/invoice/vat";
+import { getBusinessProfile } from "@/lib/business-profile";
+import { vatCountry } from "@/lib/vies";
 import { cardOf, storeAndNotify, type ReceiptCharge, type ReceiptDetails, type ReceiptRow } from "@/lib/receipts/issue";
 import { stripe } from "@/lib/stripe";
 
@@ -265,7 +267,12 @@ async function seatContext(admin: Admin, purchase: SeatPurchase) {
     admin.from("auctions").select(AUCTION_COLUMNS).eq("id", purchase.auction_id).maybeSingle<SeatAuction>(),
     partyContact(admin, purchase.seller_id),
   ]);
-  return { a, seller, vat: vatRateFor(a?.location_country) };
+  // A seller with a VIES-valid VAT number in another EU country than Estonia is invoiced with
+  // 0% VAT, reverse charge (DECISIONS.md point 20); the amount charged stays the same.
+  const business = await getBusinessProfile(purchase.seller_id, admin);
+  const vatCountryOfBusiness = business?.vat_status === "valid" ? vatCountry(business.vat_number) : null;
+  const reverse = vatCountryOfBusiness !== null && vatCountryOfBusiness !== "EE" && business?.vat_number ? { vatNumber: business.vat_number, company: business.company_name } : null;
+  return { a, seller, vat: reverse ? { country: vatCountryOfBusiness!, rate: 0 } : vatRateFor(a?.location_country), reverse };
 }
 
 const asPayment = (p: SeatPurchase) => ({ id: p.id, auction_id: p.auction_id, winner_id: p.seller_id });
@@ -275,7 +282,7 @@ export async function ensureSeatInvoice(admin: Admin, purchaseId: string): Promi
   if (found) return found;
   const { data: purchase } = await admin.from("premium_seat_purchases").select("*").eq("id", purchaseId).maybeSingle<SeatPurchase>();
   if (!purchase || (purchase.status !== "paid" && purchase.status !== "refunded")) return null;
-  const { a, seller, vat } = await seatContext(admin, purchase);
+  const { a, seller, vat, reverse } = await seatContext(admin, purchase);
   return issueInvoiceRow(admin, {
     kind: "invoice",
     payment: asPayment(purchase),
@@ -284,8 +291,11 @@ export async function ensureSeatInvoice(admin: Admin, purchaseId: string): Promi
     vat,
     details: {
       issuer: { ...COMPANY, addressLines: [...COMPANY.addressLines] },
-      buyer: { name: seller.fullName ?? "Biddr member", email: seller.email },
-      line: { description: `Premium seat: ${a?.title ?? "car"}`, winningBid: null, basis: SEAT_DESCRIPTION, carCountry: vat.country },
+      buyer: reverse
+        ? { name: reverse.company, email: seller.email, vatNumber: reverse.vatNumber }
+        : { name: seller.fullName ?? "Biddr member", email: seller.email },
+      ...(reverse ? { reverseCharge: true } : {}),
+      line: { description: `Premium seat: ${a?.title ?? "car"}`, winningBid: null, basis: SEAT_DESCRIPTION, carCountry: a?.location_country ?? vat.country },
       payments: [{ label: "Paid by card", amountCents: purchase.amount_cents, reference: purchase.payment_intent_id }],
       paidAt: purchase.paid_at,
       product: "premium_seat",
