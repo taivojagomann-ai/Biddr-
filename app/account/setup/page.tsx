@@ -6,6 +6,7 @@ import { isProfileComplete } from "@/lib/profile";
 import { safeNext } from "@/lib/redirect";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import type { Country } from "@/lib/types";
+import { BusinessStatusBlock } from "@/components/business-status";
 import { IdentityPanel } from "@/components/identity-panel";
 import { IDENTITY_COLUMNS, syncIdentityOnReturn, type IdentityRow } from "@/lib/identity";
 import { SetupForm } from "./setup-form";
@@ -130,6 +131,11 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
             <p className="mt-1 text-sm text-mute">
               Car restorers and dealers sell on Biddr with a business profile, filled in once. Buyers on Biddr are always private persons.
             </p>
+            {business ? (
+              <div className="mt-3">
+                <BusinessStatusBlock status={business.status} company={business.company_name} checkedAt={business.checked_at} reason={business.status_reason} />
+              </div>
+            ) : null}
             <details open={Boolean(business)} className="mt-3">
               <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold underline underline-offset-4">
                 {business ? "Business profile" : "Set up a business profile"}
@@ -137,8 +143,6 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
               <BusinessForm
                 userId={user.id}
                 exists={Boolean(business)}
-                status={business?.status ?? "not_checked"}
-                reason={business?.status_reason ?? null}
                 defaults={{
                   company_name: business?.company_name ?? "",
                   registry_code: business?.registry_code ?? "",

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
 import { requireAdmin } from "@/lib/admin";
-import { BUSINESS_COLUMNS, BUSINESS_STATUS_LABEL, registerLink, type BusinessProfile } from "@/lib/business";
+import { BusinessStatusLine } from "@/components/business-status";
+import { BUSINESS_COLUMNS, registerLink, type BusinessProfile } from "@/lib/business";
 import { COUNTRY_NAMES } from "@/lib/countries";
 import { BusinessDecision } from "./business-panel";
 import { LiftBlock } from "./lift-block";
@@ -97,9 +98,9 @@ export default async function AdminUsersPage() {
                     {b.company_name}
                     <span className="ml-2 font-normal text-mute">({person?.username ?? "Member"})</span>
                   </h3>
-                  <p data-business-status={b.status} className="mt-1 text-sm font-semibold">
-                    {BUSINESS_STATUS_LABEL[b.status]}
-                    {b.status === "needs_changes" && b.status_reason ? <span className="font-normal"> — {b.status_reason}</span> : null}
+                  <p className="mt-1 text-sm">
+                    <BusinessStatusLine status={b.status} />
+                    {b.status === "needs_changes" && b.status_reason ? <span className="ml-2">{b.status_reason}</span> : null}
                   </p>
                   <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <div>

@@ -24,6 +24,7 @@ import type { ReportStatus } from "@/lib/reports";
 import { DecisionPanel } from "./decision-panel";
 import { WithdrawActions } from "./withdraw-actions";
 import { getBusinessProfile } from "@/lib/business-profile";
+import { BusinessStatusLine } from "@/components/business-status";
 import { IdentityPanel } from "@/components/identity-panel";
 import { IDENTITY_COLUMNS, syncIdentityOnReturn, type IdentityRow } from "@/lib/identity";
 import { ListingTiming } from "./listing-timing";
@@ -252,6 +253,11 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
                 ? "Your business profile needs changes"
                 : "Biddr is checking your business profile"}
           </h2>
+          {business ? (
+            <p className="mt-2 text-sm">
+              <BusinessStatusLine status={business.status} />
+            </p>
+          ) : null}
           <p className="mt-1 text-sm text-mute">
             {!business
               ? "Your business listings can be scheduled once your business profile is set up and checked."
