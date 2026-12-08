@@ -8,7 +8,7 @@ import { EU_CODES } from "./countries";
 export type BusinessStatus = "not_checked" | "checked" | "needs_changes";
 
 export const BUSINESS_STATUS_LABEL: Record<BusinessStatus, string> = {
-  not_checked: "Not checked",
+  not_checked: "Waiting for Biddr's check",
   checked: "Checked by Biddr",
   needs_changes: "Needs changes",
 };

@@ -60,7 +60,12 @@ test.describe("business profile", () => {
     // The status shows in the profile and the notice stays (no box the second time).
     await page.reload();
     await expect(page.locator("[data-business-status]")).toHaveAttribute("data-business-status", "not_checked");
-    await expect(page.getByText("Not checked").first()).toBeVisible();
+    await expect(page.getByText("Waiting for Biddr's check").first()).toBeVisible();
+    // Same layout as Identity: icon + coloured status text, a plain sentence, no box.
+    const line = page.locator("#business [data-business-status]");
+    await expect(line.locator('[data-status-icon="waiting"]')).toBeVisible();
+    await expect(line).toHaveClass(/text-status-neutral/);
+    await expect(page.locator("#business")).toContainText("We usually check business details within one working day.");
     await expect(page.getByText("You confirmed this on")).toBeVisible();
     await expect(page.getByLabel("I understand")).toHaveCount(0);
   });
@@ -124,7 +129,7 @@ test.describe("sell as a business", () => {
     await expect(page.getByLabel("Company name")).toHaveValue("Demo Motors OÜ");
     await expect(page.getByLabel("Company name")).toHaveAttribute("readonly", "");
     await expect(page.getByLabel("Registry code")).toHaveValue("12345678");
-    await expect(page.getByText("Business profile: Not checked.")).toBeVisible();
+    await expect(page.getByText("Business profile: Waiting for Biddr's check.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Edit it in your profile" })).toHaveAttribute("href", "/account/setup#business");
     await expect(page.getByRole("radio", { name: "Price includes VAT" })).not.toBeChecked();
     await expect(page.getByRole("radio", { name: "Margin scheme (VAT not shown separately)" })).not.toBeChecked();
@@ -168,12 +173,15 @@ test.describe("the check before scheduling", () => {
     await expect(card).toContainText("DE123456781: valid in VIES");
     await expectAccessible(page, "Admin: business profiles");
 
+    await expect(card.locator('[data-business-status="not_checked"] [data-status-icon="waiting"]')).toBeVisible();
+
     // Needs changes (with a reason) first, then checked.
     await card.getByRole("button", { name: "Needs changes: Demo Motors OÜ" }).click();
     await page.getByRole("dialog").getByLabel("Reason (shown to the seller)").fill("Please upload the authorisation.");
     await page.getByRole("dialog").getByRole("button", { name: "Send" }).click();
     await expect.poll(async () => (await profileOf(seller.id))?.status).toBe("needs_changes");
     expect((await profileOf(seller.id))?.status_reason).toBe("Please upload the authorisation.");
+    await expect(card.locator('[data-business-status="needs_changes"] [data-status-icon="attention"]')).toBeVisible();
     await expect.poll(async () => (await notificationsFor(seller, "business_needs_changes")).length).toBe(1);
 
     await page.reload();
@@ -199,6 +207,18 @@ test.describe("the check before scheduling", () => {
     await expect(card2).toContainText("Business seller");
     await expect(card2).toContainText("Demo Motors OÜ");
     await expect(card2).toContainText("Registry code 12345678");
+
+    // The seller's profile: Checked by Biddr, with the same icon and colour as Identity "Verified".
+    await page.context().clearCookies();
+    await signIn(context, seller);
+    await page.goto("/account/setup");
+    const done = page.locator("#business [data-business-status]");
+    await expect(done).toHaveAttribute("data-business-status", "checked");
+    await expect(done).toContainText("Checked by Biddr");
+    await expect(done).toHaveClass(/text-status-success/);
+    await expect(done.locator('[data-status-icon="passed"]')).toBeVisible();
+    await expect(page.locator("#business")).toContainText(/Demo Motors OÜ was checked on .+\. Buyers see "Business seller" on your listings\./);
+    await expect(page.locator("#business .border.border-line.bg-asphalt\\/40")).toHaveCount(0);
   });
 });
 

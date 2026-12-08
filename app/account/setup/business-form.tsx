@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
-import { CircleCheck, CircleDot, FileText, Loader2, TriangleAlert, Upload } from "lucide-react";
+import { FileText, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LocalDateTime } from "@/components/local-date-time";
 import {
   BUSINESS_STATUS_LABEL, CONSUMER_NOTICE, CONSUMER_NOTICE_LABEL, EU_LAW_LABEL,
-  type BusinessField, type BusinessFormState, type BusinessStatus,
+  type BusinessField, type BusinessFormState,
 } from "@/lib/business";
 import { ACCEPT_PHOTOS_AND_PDF, FORMATS_TEXT, isPdfFile, isPhotoFile } from "@/lib/file-types";
 import { PhotoError, resizePhoto } from "@/lib/photo-upload";
@@ -41,24 +41,6 @@ function Submit({ exists }: { exists: boolean }) {
     <Button type="submit" size="lg" className="w-full" disabled={pending}>
       {pending ? "Saving…" : exists ? "Save business profile" : "Save and submit for a check"}
     </Button>
-  );
-}
-
-function StatusLine({ status, reason }: { status: BusinessStatus; reason: string | null }) {
-  const Icon = status === "checked" ? CircleCheck : status === "needs_changes" ? TriangleAlert : CircleDot;
-  return (
-    <div data-business-status={status} className="rounded-md border border-line bg-asphalt/40 p-3 text-sm">
-      <p className="flex items-center gap-2 font-semibold">
-        <Icon aria-hidden className="size-4 shrink-0" />
-        <span>
-          <span className="sr-only">Business profile status: </span>
-          {BUSINESS_STATUS_LABEL[status]}
-        </span>
-      </p>
-      {status === "needs_changes" && reason ? <p className="mt-1">Reason: {reason}</p> : null}
-      {status === "not_checked" ? <p className="mt-1 text-mute">Biddr checks your business before your business listings can be scheduled.</p> : null}
-      {status === "checked" ? <p className="mt-1 text-mute">Buyers see &quot;Business seller&quot; on your listings.</p> : null}
-    </div>
   );
 }
 
@@ -173,8 +155,8 @@ const ORDER: [BusinessField, string][] = [
 ];
 
 export function BusinessForm({
-  userId, exists, status, reason, defaults,
-}: { userId: string; exists: boolean; status: BusinessStatus; reason: string | null; defaults: BusinessDefaults }) {
+  userId, exists, defaults,
+}: { userId: string; exists: boolean; defaults: BusinessDefaults }) {
   const [state, formAction] = useFormState(saveBusinessProfile, initial);
   const fe = state.fieldErrors ?? {};
 
@@ -187,9 +169,7 @@ export function BusinessForm({
 
   return (
     <form action={formAction} className="mt-4 space-y-5" noValidate>
-      {exists ? <StatusLine status={status} reason={reason} /> : null}
-
-      <Field id="company_name" label="Company name" error={fe.company_name} hint="Shown on your listings once Biddr has checked the business.">
+            <Field id="company_name" label="Company name" error={fe.company_name} hint="Shown on your listings once Biddr has checked the business.">
         <Input id="company_name" name="company_name" defaultValue={defaults.company_name} maxLength={120} autoComplete="organization" required aria-invalid={Boolean(fe.company_name)} aria-describedby={d("company_name", "company_name")} />
       </Field>
       <Field id="registry_code" label="Registry code" error={fe.registry_code} hint="Your company's number in its business register.">

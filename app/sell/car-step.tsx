@@ -7,7 +7,8 @@ import { COUNTRIES, DRIVETRAINS, type Drivetrain } from "@/lib/sell";
 import type { BodyStyle, Country, RegistrationCountry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { BUSINESS_STATUS_LABEL, VAT_TREATMENTS, VAT_TREATMENT_LABEL, type BusinessStatus } from "@/lib/business";
+import { BusinessStatusLine } from "@/components/business-status";
+import { VAT_TREATMENTS, VAT_TREATMENT_LABEL, type BusinessStatus } from "@/lib/business";
 import { Field, FieldError, StepHeading, fieldId, fieldProps } from "./field";
 import { useModelSuggestions } from "@/hooks/use-model-suggestions";
 import type { StepProps } from "./types";
@@ -277,7 +278,7 @@ export function CarStep({ values, errors, set, business }: StepProps & { busines
                 </Field>
               </div>
               <p className="text-sm text-mute">
-                Business profile: {BUSINESS_STATUS_LABEL[business.status]}.{" "}
+                Business profile: <BusinessStatusLine status={business.status} plain />.{" "}
                 <Link href="/account/setup#business" className="text-chalk underline underline-offset-4 hover:text-signal">
                   Edit it in your profile
                 </Link>
