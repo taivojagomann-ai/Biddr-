@@ -45,7 +45,7 @@ export function BusinessStatusBlock({
               {" "}on <LocalDateTime iso={checkedAt} dateOnly />
             </>
           ) : null}
-          . Buyers see &quot;Business seller&quot; on your listings.
+          . Buyers see your company name on your listings.
         </p>
       ) : status === "not_checked" ? (
         <p>We usually check business details within one working day.</p>
