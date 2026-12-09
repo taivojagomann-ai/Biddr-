@@ -112,7 +112,7 @@ test.describe("business profile", () => {
 test.describe("sell as a business", () => {
   test.skip(({ isMobile }) => isMobile, "covered on desktop");
 
-  test("Business needs a profile first; with one, name and registry code are read-only and the VAT choice is required", async ({ page, context }) => {
+  test("Business needs a profile first; with one, name and registry code are read-only and there is no VAT choice", async ({ page, context }) => {
     const none = await createUser({ role: "seller" });
     await signIn(context, none);
     await page.goto("/sell");
@@ -136,7 +136,7 @@ test.describe("sell as a business", () => {
     await expect(page.getByText("VAT on the car price")).toHaveCount(0);
     await expectAccessible(page, "Sell: business seller");
     await continueButton(page).click();
-    await expect(page.getByText("Choose how the price treats VAT.")).toBeVisible();
+    await expect(page.getByText("Enter the VIN.")).toBeVisible();
   });
 });
 
