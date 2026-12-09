@@ -88,8 +88,6 @@ export interface Auction {
   seller_type: SellerType;
   dealer_name: string | null;
   dealer_registry_code: string | null;
-  /** Business listings only (0043): how the price treats VAT. */
-  vat_treatment: "includes_vat" | "margin_scheme" | null;
   registration_country: RegistrationCountry | null;
   is_registered: boolean | null;
   owner_count: number | null;

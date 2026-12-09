@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PRIVATE_BUYER_NOTE } from "@/lib/business";
+import { BUSINESS_PRICE_NOTE, PRIVATE_BUYER_NOTE } from "@/lib/business";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Bidding terms" };
@@ -21,6 +21,7 @@ export default async function BiddingTermsPage() {
       </p>
       <p className="mt-4 text-sm text-mute">Version: {version ?? "not available"}</p>
       <p className="mt-6 font-semibold">{PRIVATE_BUYER_NOTE}</p>
+      <p className="mt-2 font-semibold">{BUSINESS_PRICE_NOTE}</p>
       <p className="mt-6 text-mute">[Full bidding terms to be written with a lawyer]</p>
       <p className="mt-4 text-mute">
         [13.4 Sale after the auction when the reserve isn&apos;t met: to be written from the rules in{" "}

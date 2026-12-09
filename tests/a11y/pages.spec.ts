@@ -81,7 +81,7 @@ function sellDraft(step: number) {
       make: "BMW", makeOther: "", model: "M3", variant: "Touring", year: "2023", vin: "WBS8M9C50G5K12345",
       mileageKm: "12000", engine: "3.0 inline-6 twin-turbo, 510 hp", transmission: "8-speed automatic", drivetrain: "AWD",
       exteriorColor: "Frozen Deep Grey", city: "Tallinn", country: "EE", hadDamage: "yes",
-      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer", vatTreatment: "includes_vat",
+      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer",
       dealerName: "Example Motors OÜ", dealerRegistryCode: "12345678", registrationCountry: "EE", isRegistered: "yes",
       highlights: ["One owner from new", "Carbon bucket seats", "Full BMW service history"],
       equipment: ["Harman Kardon sound", "Head-up display"], modifications: [""], noModifications: true,
