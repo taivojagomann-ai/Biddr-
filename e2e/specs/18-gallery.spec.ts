@@ -44,7 +44,7 @@ test.describe("photo viewer: desktop", () => {
     const { a, photo } = await openAuction(page);
     const gallery = page.getByRole("tabpanel", { name: /^Exterior/ });
     await expect(gallery.getByRole("button", { name: "Click to enlarge photo 1 of 3" })).toBeVisible();
-    await expect(photo.locator(".cursor-zoom-in")).toHaveCSS("cursor", "zoom-in");
+    await expect(photo.locator("[data-gallery-slide][data-active]")).toHaveCSS("cursor", "zoom-in");
 
     // The gallery itself is unchanged: arrows and thumbnails.
     await gallery.getByRole("button", { name: "Next photo" }).click();
