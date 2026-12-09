@@ -50,7 +50,7 @@ Accident repaired: The car had accident damage and has been repaired. The seller
 
 ## Vehicle history reports
 Sellers can add their own carVertical vehicle history report. Our team checks that it matches the car: the VIN, mileage records that are no higher than the listing and consistent, and damage records that match the seller's description. Cars with an accepted report carry the History report badge and a short summary written by us. You can open the full report only when the seller has agreed to share it.
-Reports are optional. When a car has none, the auction page says so and links to carVertical, where you can check the car's history yourself using its VIN. For older cars, history databases often have little data, so restoration records and photos matter more.
+Reports are optional. When a car has none, the auction page says so and links to carVertical with the car's VIN already filled in, so you can check its history yourself. For older cars, history databases often have little data, so restoration records and photos matter more.
 
 ## After you win
 When the clock runs out with your bid on top and the reserve met, the auction shows Sold. Biddr then charges the buyer's premium: up to €500 comes from your card hold, and any rest is charged to the same card. If your bank asks you to confirm the payment, you have 72 hours to do it on My purchases.

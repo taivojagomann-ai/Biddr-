@@ -8,7 +8,7 @@ import { REPORT_PATH_RE, type ReportFile } from "@/lib/report-paths";
  * public auction page.
  */
 
-export const CARVERTICAL_HOME = "https://www.carvertical.com";
+export { CARVERTICAL_HOME } from "@/lib/carvertical-link";
 
 /** A carVertical share link: https on carvertical.com or one of its subdomains. */
 export function isCarVerticalLink(raw: string): boolean {
@@ -40,10 +40,10 @@ export const HISTORY_TEXT = {
   heading: "Vehicle history report",
   provided: "carVertical report provided by the seller and checked by Biddr.",
   viewFull: "View the full report",
-  none: "No vehicle history report was provided. You can check this car's history yourself on carVertical using its VIN.",
+  none: "No vehicle history report was provided. You can check this car's history on carVertical.",
   checkLink: "Check on carVertical",
-  copyVin: "Copy VIN",
-  copied: "VIN copied",
+  checkLinkName: "Check this car's history on carVertical",
+  commission: "Biddr may earn a commission if you buy a report.",
   oldCar: "History databases often have little data for older cars; restoration records and photos matter more.",
   tip: "The seller provided a carVertical vehicle history report. We checked that it matches this car and the seller's description.",
 } as const;

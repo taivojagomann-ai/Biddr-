@@ -1,9 +1,7 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Check, Copy, ExternalLink } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { CARVERTICAL_HOME, HISTORY_TEXT, OLD_CAR_YEAR } from "@/lib/history-report";
+import { ExternalLink } from "lucide-react";
+import { carVerticalCheckUrl, type CarVerticalAffiliate } from "@/lib/carvertical-link";
+import { HISTORY_TEXT, OLD_CAR_YEAR } from "@/lib/history-report";
 import type { Auction } from "@/lib/types";
 
 /**
@@ -35,14 +33,17 @@ const linkClass = "inline-flex min-h-11 items-center gap-1.5 font-semibold under
 /**
  * "Vehicle history report" (DECISIONS.md point 11). With an accepted carVertical
  * report: Biddr's summary and, only if the seller allowed sharing, a link to the
- * report. Without one: a plain notice, Copy VIN and a link to check the car on
- * carVertical (carVertical documents no URL that pre-fills a VIN, so the link
- * goes to its home page and the buyer pastes the VIN).
+ * report. Without one: a plain notice and a link that opens carVertical with the
+ * car's VIN filled in (carVertical's home page if the VIN isn't a valid 17-character
+ * one). With affiliate parameters (server environment) the link carries them and a
+ * short commission line is shown under it.
  */
 export function HistoryReportSection({
   auction,
+  affiliate = null,
 }: {
   auction: Pick<Auction, "vin" | "year" | "history_report_verified" | "history_summary" | "history_report_public_link">;
+  affiliate?: CarVerticalAffiliate | null;
 }) {
   const verified = auction.history_report_verified;
   return (
@@ -77,54 +78,19 @@ export function HistoryReportSection({
       ) : (
         <>
           <p className="mt-2 text-sm">{HISTORY_TEXT.none}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <CopyVin vin={auction.vin} />
+          <div className="mt-3 text-sm">
             <span className="inline-flex flex-wrap items-center">
-              <a href={CARVERTICAL_HOME} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              <a href={carVerticalCheckUrl(auction.vin, affiliate)} target="_blank" rel="noopener noreferrer" className={linkClass} aria-label={`${HISTORY_TEXT.checkLinkName} (opens in a new tab)`}>
                 {HISTORY_TEXT.checkLink}
                 <ExternalLink aria-hidden className="size-4" />
-                <span className="sr-only"> (opens in a new tab)</span>
               </a>
               <CarVerticalLogo />
             </span>
+            {affiliate ? <p className="text-xs text-mute">{HISTORY_TEXT.commission}</p> : null}
           </div>
         </>
       )}
       {auction.year < OLD_CAR_YEAR ? <p className="mt-3 text-sm text-mute">{HISTORY_TEXT.oldCar}</p> : null}
     </section>
-  );
-}
-
-function CopyVin({ vin }: { vin: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(vin);
-      setState("copied");
-    } catch {
-      setState("failed");
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), 4000);
-  }
-
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={() => void copy()} aria-describedby="vehicle-history-vin">
-        {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
-        {HISTORY_TEXT.copyVin}
-      </Button>
-      <span id="vehicle-history-vin" className="font-mono text-xs tracking-wide text-mute">
-        <span className="sr-only">VIN </span>
-        {vin}
-      </span>
-      {/* Polite, so it doesn't interrupt. */}
-      <span role="status" className={state === "idle" ? "sr-only" : "text-xs font-semibold"}>
-        {state === "copied" ? HISTORY_TEXT.copied : state === "failed" ? "Couldn't copy. Select the VIN and copy it yourself." : ""}
-      </span>
-    </span>
   );
 }
