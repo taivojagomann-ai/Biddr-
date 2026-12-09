@@ -8,7 +8,7 @@ import type { BodyStyle, Country, RegistrationCountry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { BusinessStatusLine } from "@/components/business-status";
-import { VAT_TREATMENTS, VAT_TREATMENT_LABEL, type BusinessStatus } from "@/lib/business";
+import type { BusinessStatus } from "@/lib/business";
 import { Field, FieldError, StepHeading, fieldId, fieldProps } from "./field";
 import { useModelSuggestions } from "@/hooks/use-model-suggestions";
 import type { StepProps } from "./types";
@@ -293,32 +293,6 @@ export function CarStep({ values, errors, set, business }: StepProps & { busines
               </Link>
             </p>
           )}
-          <fieldset className="min-w-0" aria-describedby={errors.vatTreatment ? `${fieldId("vatTreatment")}-error` : undefined}>
-            <legend className="text-sm font-semibold">VAT on the car price</legend>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              {VAT_TREATMENTS.map((t, i) => (
-                <label
-                  key={t}
-                  className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-panel px-4 py-3",
-                    values.vatTreatment === t ? "border-signal" : "border-field hover:border-chalk",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="vatTreatment"
-                    id={i === 0 ? fieldId("vatTreatment") : undefined}
-                    value={t}
-                    checked={values.vatTreatment === t}
-                    onChange={() => set("vatTreatment", t)}
-                    className="size-4 accent-[#FF5500]"
-                  />
-                  <span className="font-semibold">{VAT_TREATMENT_LABEL[t]}</span>
-                </label>
-              ))}
-            </div>
-            <FieldError id={`${fieldId("vatTreatment")}-error`} error={errors.vatTreatment} />
-          </fieldset>
         </div>
       ) : null}
 

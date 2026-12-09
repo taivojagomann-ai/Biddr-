@@ -15,6 +15,8 @@ export const BUSINESS_STATUS_LABEL: Record<BusinessStatus, string> = {
 
 /** Buyers on Biddr are always private persons (DECISIONS.md point 20). */
 export const PRIVATE_BUYER_NOTE = "You bid and buy as a private person.";
+/** About the car price in the bidding terms and the FAQ (no VAT choice on listings, DECISIONS.md point 20). */
+export const BUSINESS_PRICE_NOTE = "Prices from business sellers include VAT where it applies.";
 
 export const BUSINESS_BUCKET = "business-uploads";
 
@@ -22,13 +24,6 @@ export const EU_LAW_LABEL = "I confirm that the business only offers products an
 export const CONSUMER_NOTICE =
   "When you sell to a private buyer through Biddr, consumer law applies to you as the seller, which may include a 14-day right of withdrawal for distance sales. You're responsible for meeting these obligations.";
 export const CONSUMER_NOTICE_LABEL = "I understand";
-
-export const VAT_TREATMENTS = ["includes_vat", "margin_scheme"] as const;
-export type VatTreatment = (typeof VAT_TREATMENTS)[number];
-export const VAT_TREATMENT_LABEL: Record<VatTreatment, string> = {
-  includes_vat: "Price includes VAT",
-  margin_scheme: "Margin scheme (VAT not shown separately)",
-};
 
 /** Admin checklist items (stored in business_profiles.checklist). */
 export const BUSINESS_CHECKLIST = [

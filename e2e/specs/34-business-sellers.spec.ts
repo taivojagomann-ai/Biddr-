@@ -1,6 +1,6 @@
 // Area 34: business sellers (DECISIONS.md point 20). A business profile kept once (VIES checked with
-// a mock service), Biddr's check of it before business listings can be scheduled, the VAT choice
-// shown on the listing, buyers who are always private persons, and reverse charge on the premium
+// a mock service), Biddr's check of it before business listings can be scheduled, no VAT choice on
+// listings, buyers who are always private persons, and reverse charge on the premium
 // seat invoice for a VIES-valid VAT number in another EU country.
 import type { Page } from "@playwright/test";
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
@@ -112,7 +112,7 @@ test.describe("business profile", () => {
 test.describe("sell as a business", () => {
   test.skip(({ isMobile }) => isMobile, "covered on desktop");
 
-  test("Business needs a profile first; with one, name and registry code are read-only and the VAT choice is required", async ({ page, context }) => {
+  test("Business needs a profile first; with one, name and registry code are read-only and there is no VAT choice", async ({ page, context }) => {
     const none = await createUser({ role: "seller" });
     await signIn(context, none);
     await page.goto("/sell");
@@ -131,11 +131,12 @@ test.describe("sell as a business", () => {
     await expect(page.getByLabel("Registry code")).toHaveValue("12345678");
     await expect(page.getByText("Business profile: Waiting for Biddr's check.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Edit it in your profile" })).toHaveAttribute("href", "/account/setup#business");
-    await expect(page.getByRole("radio", { name: "Price includes VAT" })).not.toBeChecked();
-    await expect(page.getByRole("radio", { name: "Margin scheme (VAT not shown separately)" })).not.toBeChecked();
+    // No VAT choice for the car price (buyers are private persons).
+    await expect(page.getByRole("radio", { name: "Price includes VAT" })).toHaveCount(0);
+    await expect(page.getByText("VAT on the car price")).toHaveCount(0);
     await expectAccessible(page, "Sell: business seller");
     await continueButton(page).click();
-    await expect(page.getByText("Choose how the price treats VAT.")).toBeVisible();
+    await expect(page.getByText("Enter the VIN.")).toBeVisible();
   });
 });
 
@@ -147,7 +148,7 @@ test.describe("the check before scheduling", () => {
     await createBusinessProfile(seller, { companyName: "Demo Motors OÜ", registryCode: "12345678", status: "not_checked", vatNumber: "DE123456781" });
     const a = await createAuction({
       seller, status: "draft", sellerType: "dealer", dealerName: "Demo Motors OÜ", dealerRegistryCode: "12345678",
-      startsAt: iso(DAY), endsAt: iso(3 * DAY), extra: { vat_treatment: "includes_vat" },
+      startsAt: iso(DAY), endsAt: iso(3 * DAY),
     });
 
     // The seller sees why it waits.
@@ -223,23 +224,18 @@ test.describe("the check before scheduling", () => {
 });
 
 test.describe("on the auction page", () => {
-  test("a business listing shows its VAT choice as a plain line; a private one shows none; the seller card has no Business seller badge", async ({ page }) => {
+  test("a business listing shows no VAT line, even with a value stored earlier; the seller card has no Business seller badge", async ({ page }) => {
     const incl = await createUser({ role: "seller" });
     await createBusinessProfile(incl, { status: "checked" });
-    const withVat = await createAuction({ seller: incl, sellerType: "dealer", dealerName: "Demo Motors OÜ", dealerRegistryCode: "12345678", extra: { vat_treatment: "includes_vat" } });
-    const margin = await createUser({ role: "seller" });
-    await createBusinessProfile(margin, { status: "not_checked" });
-    const withMargin = await createAuction({ seller: margin, sellerType: "dealer", dealerName: "Margin Cars OÜ", dealerRegistryCode: "87654321", extra: { vat_treatment: "margin_scheme" } });
+    // A listing made before this change may still carry a stored VAT value: it is not shown.
+    const stored = await createAuction({ seller: incl, sellerType: "dealer", dealerName: "Demo Motors OÜ", dealerRegistryCode: "12345678", extra: { vat_treatment: "margin_scheme" } });
     const priv = await createAuction({ seller: await createUser({ role: "seller" }) });
 
-    await page.goto(`/auctions/${withVat.id}`);
-    await expect(page.locator("[data-vat-treatment]")).toHaveText("Price includes VAT");
+    await page.goto(`/auctions/${stored.id}`);
+    await expect(page.locator("[data-vat-treatment]")).toHaveCount(0);
+    await expect(page.getByText("Margin scheme")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Seller" })).toContainText("Business: Demo Motors OÜ");
     await expect(page.getByRole("region", { name: "Seller" })).toContainText("Registry code 12345678");
-
-    await page.goto(`/auctions/${withMargin.id}`);
-    await expect(page.locator("[data-vat-treatment]")).toHaveText("Margin scheme (VAT not shown separately)");
-    await expect(page.getByRole("region", { name: "Seller" })).toContainText("Business: Margin Cars OÜ");
     await expect(page.getByRole("region", { name: "Seller" })).not.toContainText("Business seller");
 
     await page.goto(`/auctions/${priv.id}`);
@@ -250,6 +246,7 @@ test.describe("on the auction page", () => {
   test("buyers are private persons: the bidding terms say so", async ({ page }) => {
     await page.goto("/terms/bidding");
     await expect(page.getByText("You bid and buy as a private person.")).toBeVisible();
+    await expect(page.getByText("Prices from business sellers include VAT where it applies.")).toBeVisible();
   });
 });
 

@@ -81,7 +81,7 @@ function sellDraft(step: number) {
       make: "BMW", makeOther: "", model: "M3", variant: "Touring", year: "2023", vin: "WBS8M9C50G5K12345",
       mileageKm: "12000", engine: "3.0 inline-6 twin-turbo, 510 hp", transmission: "8-speed automatic", drivetrain: "AWD",
       exteriorColor: "Frozen Deep Grey", city: "Tallinn", country: "EE", hadDamage: "yes",
-      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer", vatTreatment: "includes_vat",
+      bodyStyle: "estate", interiorColor: "Black Merino leather", ownerCount: "1", sellerType: "dealer",
       dealerName: "Example Motors OÜ", dealerRegistryCode: "12345678", registrationCountry: "EE", isRegistered: "yes",
       highlights: ["One owner from new", "Carbon bucket seats", "Full BMW service history"],
       equipment: ["Harman Kardon sound", "Head-up display"], modifications: [""], noModifications: true,
@@ -219,7 +219,9 @@ test.describe("signed-in pages", () => {
     await page.getByRole("radio", { name: "Business" }).check();
     await expect(page.getByLabel("Company name")).toHaveAttribute("readonly", "");
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Choose how the price treats VAT.")).toBeVisible();
+    await expect(page.getByText("Enter the VIN.")).toBeVisible();
+    // No VAT choice for business listings (buyers are private persons).
+    await expect(page.getByText("VAT on the car price")).toHaveCount(0);
     await expectNoSeriousViolations(page, "Sell step 1 as a business");
   });
 

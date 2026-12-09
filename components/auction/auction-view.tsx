@@ -15,7 +15,6 @@ import { SellerCard, type SellerInfo } from "@/components/auction/seller-card";
 import type { ContactLink } from "@/components/auction/contact-seller";
 import { SpecSheet } from "@/components/auction/spec-sheet";
 import { VideoPlayer } from "@/components/auction/video-player";
-import { VAT_TREATMENT_LABEL } from "@/lib/business";
 import { DemoBadge, HistoryBadge, InspectionBadge, ReserveBadge, RestoredBadge } from "@/components/auction/badges";
 import { HistoryReportSection } from "@/components/auction/history-report";
 import { WatchButton, WatchCount } from "@/components/auction/watch-button";
@@ -107,11 +106,6 @@ export function AuctionView({
             </span>
           ) : null}
         </div>
-        {auction.seller_type === "dealer" && auction.vat_treatment ? (
-          <p data-vat-treatment={auction.vat_treatment} className="text-sm text-mute">
-            {VAT_TREATMENT_LABEL[auction.vat_treatment]}
-          </p>
-        ) : null}
       </div>
 
       <Suspense>

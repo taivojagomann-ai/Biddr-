@@ -14,7 +14,7 @@ Answers here only restate Biddr's rules (How it works and the product rules). Li
 You can browse without one. To bid, ask a question, contact a seller or sell a car, sign in. Bidding also needs a username, a country and accepted [bidding terms](/terms/bidding).
 
 ## What does it cost to buy?
-The winner pays the car's price directly to the seller, outside Biddr, and pays Biddr a buyer's premium: 5% of the winning bid, at least €350, at most €3,500, VAT included. See [The buyer's premium](/how-it-works#buyers-premium).
+The winner pays the car's price directly to the seller, outside Biddr. Prices from business sellers include VAT where it applies. The winner also pays Biddr a buyer's premium: 5% of the winning bid, at least €350, at most €3,500, VAT included. See [The buyer's premium](/how-it-works#buyers-premium).
 
 ## What does it cost to sell?
 Listing and selling are free: Biddr doesn't charge sellers anything. The only paid product for sellers is the optional premium seat (shown as "Featured" on the home page), which nobody has to buy.

@@ -133,7 +133,7 @@ test.describe("sell flow", () => {
     await submit(page);
 
     const { auction, priv } = await submittedListing(seller.id, vin);
-    expect(auction).toMatchObject({ status: "draft", seller_type: "dealer", dealer_name: "Demo Motors GmbH", dealer_registry_code: "HRB 12345", vat_treatment: "includes_vat", condition_type: "restored_accident", has_reserve: false });
+    expect(auction).toMatchObject({ status: "draft", seller_type: "dealer", dealer_name: "Demo Motors GmbH", dealer_registry_code: "HRB 12345", condition_type: "restored_accident", has_reserve: false });
     expect(priv).toMatchObject({
       dealer_inspection_provided: true,
       dealer_name: "BMW Niederlassung München",

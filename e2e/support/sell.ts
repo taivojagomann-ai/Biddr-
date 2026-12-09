@@ -57,7 +57,6 @@ export async function fillCarStep(page: Page, o: SellOptions = {}) {
     await page.getByRole("radio", { name: "Business" }).check();
     await expect(page.getByLabel("Company name")).toHaveValue(o.dealer.name);
     await expect(page.getByLabel("Registry code")).toHaveValue(o.dealer.registryCode);
-    await page.getByRole("radio", { name: "Price includes VAT" }).check();
   } else {
     await page.getByRole("radio", { name: "Private person" }).check();
   }
