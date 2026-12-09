@@ -87,7 +87,7 @@ export function HistoryReportSection({
               </a>
               <CarVerticalLogo />
             </span>
-            {affiliate ? <p className="text-xs text-mute">{HISTORY_TEXT.commission}</p> : null}
+            {affiliate ? <p className="text-xs text-mute">{HISTORY_TEXT.affiliateNote}</p> : null}
           </div>
         </>
       )}

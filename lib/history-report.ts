@@ -43,7 +43,7 @@ export const HISTORY_TEXT = {
   none: "No vehicle history report was provided. You can check this car's history on carVertical.",
   // The visible text is the accessible name (plus the sr-only "(opens in a new tab)"), so the two always match.
   checkLink: "Check this car's history on carVertical",
-  commission: "Biddr may earn a commission if you buy a report.",
+  affiliateNote: "Biddr may earn a commission if you buy a report.",
   oldCar: "History databases often have little data for older cars; restoration records and photos matter more.",
   tip: "The seller provided a carVertical vehicle history report. We checked that it matches this car and the seller's description.",
 } as const;

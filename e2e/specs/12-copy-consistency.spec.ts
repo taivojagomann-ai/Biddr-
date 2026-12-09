@@ -27,6 +27,9 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\[to be confirmed\]/i, "11: no unconfirmed placeholders"],
 ];
 
+/** Required disclosure for carVertical affiliate links (DECISIONS.md point 11); not a seller fee. */
+const AFFILIATE_DISCLOSURE = "Biddr may earn a commission if you buy a report.";
+
 /** Lines that state the rule itself, so they may name the forbidden phrase. */
 const ALLOWED_FILES = [/DECISIONS\.md$/, /CONSISTENCY_REVIEW\.md$/, /12-copy-consistency\.spec\.ts$/];
 
@@ -65,7 +68,9 @@ test.describe("copy consistency", () => {
         .forEach((line, i) => {
           // Code comments explain the rules (for example "no partner workshops"); only shipped text counts.
           if (/^\s*(--|\/\/|\*|\/\*)/.test(line)) return;
-          for (const [re, why] of FORBIDDEN) if (re.test(line)) hits.push(`${file}:${i + 1} (${why}): ${line.trim().slice(0, 120)}`);
+          // The one place "commission" is right: the affiliate disclosure under the carVertical link (a commission Biddr may get from carVertical, never a fee for sellers or buyers).
+          const text = line.replaceAll(AFFILIATE_DISCLOSURE, "");
+          for (const [re, why] of FORBIDDEN) if (re.test(text)) hits.push(`${file}:${i + 1} (${why}): ${line.trim().slice(0, 120)}`);
         });
     }
     expect(hits, hits.join("\n")).toEqual([]);
