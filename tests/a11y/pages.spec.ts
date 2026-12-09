@@ -1551,6 +1551,108 @@ test.describe("support assistant", () => {
   }
 });
 
+test.describe("Help button and the footer", () => {
+  const PAGES = [
+    ["home", "/"],
+    ["an auction page", `/auctions/${LIVE}`],
+    ["Terms", "/terms"],
+    ["Privacy", "/privacy"],
+    ["Bidding terms", "/terms/bidding"],
+  ] as const;
+  const SIZES = [
+    ["desktop", 1280, 800],
+    ["768 px", 768, 1024],
+    ["390 px", 390, 700],
+    ["320 px", 320, 700],
+  ] as const;
+  const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  for (const [pageName, path] of PAGES) {
+    for (const [sizeName, width, height] of SIZES) {
+      test(`${pageName} at ${sizeName}: scrolled to the bottom, every footer link and the company line are visible, clickable and not covered by Help`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto(path);
+        const help = page.getByRole("button", { name: "Help", exact: true });
+        const footer = page.locator("footer");
+        // At the top the footer is out of view: Help sits in the corner (16 px from the right edge and the bottom).
+        await expect(help).toBeVisible();
+        const top = (await help.boundingBox())!;
+        // (Short pages, such as the legal ones, show the footer from the start: then Help already sits above it.)
+        const footerOutOfView = (await footer.boundingBox())!.y >= height;
+        if (footerOutOfView && (await page.locator('[data-sticky-bottom]').count()) === 0) expect(Math.abs(height - (top.y + top.height) - 16)).toBeLessThanOrEqual(1);
+        expect(Math.abs(width - (top.x + top.width) - 16)).toBeLessThanOrEqual(1);
+
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect(async () => {
+          const f = (await footer.boundingBox())!;
+          const h = (await help.boundingBox())!;
+          // Settled (the move is animated) and above the footer's top edge with a 16 px gap.
+          expect(h.y + h.height).toBeLessThanOrEqual(f.y - 16 + 1);
+          expect(h.x + h.width).toBeLessThanOrEqual(width);
+        }).toPass();
+        const h = (await help.boundingBox())!;
+        const targets = [...(await footer.getByRole("link").all()), footer.locator("p").first()];
+        for (const t of targets) {
+          const box = (await t.boundingBox())!;
+          expect(box, "a footer item is on the page").toBeTruthy();
+          // Fully inside the viewport, not under Help, and the element at its centre is the item itself (clickable).
+          expect(box.y).toBeGreaterThanOrEqual(0);
+          expect(box.y + box.height).toBeLessThanOrEqual(height + 0.5);
+          expect(box.x + box.width).toBeLessThanOrEqual(width + 0.5);
+          expect(overlap(h, box)).toBe(false);
+          const hit = await t.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !!at && (el === at || el.contains(at));
+          });
+          expect(hit).toBe(true);
+        }
+        // The bid bar's buttons are never covered either.
+        for (const b of await page.locator('[data-sticky-bottom] button, [data-sticky-bottom] a').all()) {
+          if (await b.isVisible()) expect(overlap(h, (await b.boundingBox())!)).toBe(false);
+        }
+        await noHorizontalScroll(page, `${pageName} at ${sizeName} with Help at the bottom`);
+      });
+    }
+  }
+
+  test("Help goes back to the corner when the footer scrolls out of view, and moves smoothly unless reduced motion is set", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/privacy");
+    const help = page.getByRole("button", { name: "Help", exact: true });
+    const bottomGap = async () => 700 - (await help.boundingBox())!.y - (await help.boundingBox())!.height;
+    expect(Math.abs((await bottomGap()) - 16)).toBeLessThanOrEqual(1);
+    expect(await help.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain("bottom");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(async () => (await bottomGap()) > 40).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(async () => Math.abs((await bottomGap()) - 16) <= 1).toBe(true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await help.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("none");
+  });
+
+  for (const [sizeName, width, height] of [["390 px", 390, 700], ["320 px", 320, 700]] as const) {
+    test(`auction page at ${sizeName}: Help stays above the sticky bid bar and, at the bottom, above the footer, whichever is higher`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/auctions/${LIVE}`);
+      const bar = page.locator('[data-sticky-bottom="bid"]');
+      const help = page.getByRole("button", { name: "Help", exact: true });
+      await expect(bar).toBeVisible();
+      for (const where of ["top", "bottom"] as const) {
+        await page.evaluate((w) => window.scrollTo(0, w === "top" ? 0 : document.documentElement.scrollHeight), where);
+        await expect(async () => {
+          const b = (await bar.boundingBox())!;
+          const h = (await help.boundingBox())!;
+          expect(h.y + h.height).toBeLessThanOrEqual(b.y);
+          if (where === "bottom") expect(h.y + h.height).toBeLessThanOrEqual((await page.locator("footer").boundingBox())!.y - 16 + 1);
+        }).toPass();
+      }
+      expect(height).toBeGreaterThan(0);
+    });
+  }
+});
+
 test.describe("app icons", () => {
   const pngInfo = (b: Buffer) => ({ width: b.readUInt32BE(16), height: b.readUInt32BE(20), colorType: b[25] });
 
