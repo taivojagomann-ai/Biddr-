@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Loader2, MessageCircleQuestion, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,69 +40,79 @@ type Line = { role: "user" | "assistant"; text: string; error?: boolean };
 
 /** The gap kept between the Help button and whatever it sits above (the footer, a sticky bar), in px. */
 const HELP_GAP = 16;
+/** The button's resting distance from the bottom edge: the gap plus the bottom safe-area inset (iPhone home indicator). */
+const HELP_BASE = `calc(${HELP_GAP}px + env(safe-area-inset-bottom))`;
+/** Only for changes that aren't caused by scrolling (a sticky bar appearing, a resize): a transition on the scroll-driven offset would lag behind the finger. */
+const HELP_EASE = "transform 200ms ease-out";
 
 /**
- * Keeps the Help button clear of what sits at the bottom of the screen, as a distance in px
- * from the bottom of the viewport (0 = nothing to clear, so the button sits in the corner).
- * - Sticky bars (the phone bid bar, the sell form's buttons): their measured height.
- * - The footer: while any part of it is in view (IntersectionObserver), its measured height
- *   plus whatever space the page leaves under it (a sticky bar's padding), i.e. exactly where
- *   its top edge is when the page is scrolled to the end. The button therefore always sits
- *   above the footer's top edge, however the footer wraps, and moves once, smoothly, when the
- *   footer comes into view, instead of trailing the scroll.
- * The larger of the two wins.
+ * Keeps the Help button clear of what sits at the bottom of the screen, continuously.
+ * The button is fixed in the corner; this sets one CSS variable on it, `--help-need`: how far
+ * from the bottom of the viewport its bottom edge must be (0 = nothing to clear). The button's
+ * `transform: translateY(...)` turns that into a lift above its resting position, so scrolling
+ * moves it on the GPU without layout. The need is the larger of
+ * - a sticky bar's measured height (the phone bid bar, the sell form's buttons) plus the gap, and
+ * - the part of the footer that is in view (its measured top edge against the viewport) plus the gap,
+ * so the footer gently pushes the button up as it scrolls into view and lets it back down as it
+ * scrolls away, whatever the footer's height at that width, never overlapping it.
+ * Updates run once per animation frame after a scroll, resize or page change, with passive
+ * listeners and no React state, so nothing re-renders. Scroll-driven updates have no transition;
+ * other changes ease over 200 ms, and not at all with prefers-reduced-motion.
  */
-function useBottomClearance(): number {
-  const [offset, setOffset] = useState(0);
+function useBottomClearance(button: RefObject<HTMLElement>) {
   const pathname = usePathname();
   useEffect(() => {
-    let frame = 0;
-    let footerInView = false;
+    const el = button.current;
+    if (!el) return;
     const footer = document.querySelector<HTMLElement>("[data-site-footer]");
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        let h = 0;
-        document.querySelectorAll<HTMLElement>("[data-sticky-bottom]").forEach((el) => {
-          const r = el.getBoundingClientRect();
-          if (r.height > 0 && getComputedStyle(el).display !== "none") h = Math.max(h, window.innerHeight - r.top);
-        });
-        if (footer && footerInView) {
-          const r = footer.getBoundingClientRect();
-          const under = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY));
-          h = Math.max(h, r.height + under);
-        }
-        setOffset(Math.max(0, Math.round(h)));
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let animate = true;
+    let last = -1;
+    const update = () => {
+      frame = 0;
+      let need = 0;
+      document.querySelectorAll<HTMLElement>("[data-sticky-bottom]").forEach((bar) => {
+        const r = bar.getBoundingClientRect();
+        if (r.height > 0 && getComputedStyle(bar).display !== "none") need = Math.max(need, window.innerHeight - r.top + HELP_GAP);
       });
+      if (footer) {
+        const visible = window.innerHeight - footer.getBoundingClientRect().top;
+        if (visible > 0) need = Math.max(need, visible + HELP_GAP);
+      }
+      need = Math.round(need * 10) / 10;
+      // Reduced motion always wins; otherwise the transition is only set when the lift changes, so an
+      // ease in progress isn't cut short by a scroll event that changes nothing.
+      if (reduced?.matches) el.style.transition = "none";
+      if (need !== last) {
+        if (!reduced?.matches) el.style.transition = animate ? HELP_EASE : "none";
+        el.style.setProperty("--help-need", `${need}px`);
+        last = need;
+      }
+      animate = true;
     };
-    measure();
-    const mo = new MutationObserver(measure);
+    const schedule = (fromScroll: boolean) => {
+      // One frame can carry both kinds of change; a scroll-driven one must not be eased.
+      animate = animate && !fromScroll;
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const onScroll = () => schedule(true);
+    const onOther = () => schedule(false);
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onOther, { passive: true });
+    const mo = new MutationObserver(onOther);
     mo.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener("resize", measure);
-    let io: IntersectionObserver | undefined;
-    let ro: ResizeObserver | undefined;
-    if (footer) {
-      if (typeof IntersectionObserver !== "undefined") {
-        io = new IntersectionObserver((entries) => {
-          footerInView = entries[entries.length - 1]?.isIntersecting ?? false;
-          measure();
-        });
-        io.observe(footer);
-      }
-      if (typeof ResizeObserver !== "undefined") {
-        ro = new ResizeObserver(measure);
-        ro.observe(footer);
-      }
-    }
+    const ro = typeof ResizeObserver !== "undefined" && footer ? new ResizeObserver(onOther) : null;
+    if (footer) ro?.observe(footer);
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onOther);
       mo.disconnect();
-      io?.disconnect();
       ro?.disconnect();
-      window.removeEventListener("resize", measure);
     };
-  }, [pathname]);
-  return offset;
+  }, [pathname, button]);
 }
 
 /**
@@ -119,7 +129,8 @@ export function ChatWidget({
   supportEmail: string;
 }) {
   const pathname = usePathname();
-  const offset = useBottomClearance();
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  useBottomClearance(launcherRef);
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState("");
@@ -234,8 +245,14 @@ export function ChatWidget({
           type="button"
           aria-label="Help"
           data-chat-launcher
-          style={{ bottom: offset > 0 ? `${offset + HELP_GAP}px` : `calc(${HELP_GAP}px + env(safe-area-inset-bottom))` }}
-          className="fixed right-4 z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg transition-[bottom] duration-200 ease-out motion-reduce:transition-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
+          ref={launcherRef}
+          style={{
+            bottom: HELP_BASE,
+            // Lifted by how much the footer or a sticky bar needs beyond the resting position (set by useBottomClearance).
+            transform: `translateY(calc(-1 * max(0px, var(--help-need, 0px) - ${HELP_BASE})))`,
+            willChange: "transform",
+          }}
+          className="fixed right-4 z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
         >
           <MessageCircleQuestion aria-hidden className="size-6" />
         </button>
