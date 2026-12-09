@@ -38,23 +38,40 @@ function contactLine(chatId: string | null): string {
 
 type Line = { role: "user" | "assistant"; text: string; error?: boolean };
 
-/** Keeps the Help button above any sticky bar at the bottom of the screen (the phone bid bar, the sell form's buttons). */
-function useStickyOffset(): number {
+/** The gap kept between the Help button and whatever it sits above (the footer, a sticky bar), in px. */
+const HELP_GAP = 16;
+
+/**
+ * Keeps the Help button clear of what sits at the bottom of the screen, as a distance in px
+ * from the bottom of the viewport (0 = nothing to clear, so the button sits in the corner).
+ * - Sticky bars (the phone bid bar, the sell form's buttons): their measured height.
+ * - The footer: while any part of it is in view (IntersectionObserver), its measured height
+ *   plus whatever space the page leaves under it (a sticky bar's padding), i.e. exactly where
+ *   its top edge is when the page is scrolled to the end. The button therefore always sits
+ *   above the footer's top edge, however the footer wraps, and moves once, smoothly, when the
+ *   footer comes into view, instead of trailing the scroll.
+ * The larger of the two wins.
+ */
+function useBottomClearance(): number {
   const [offset, setOffset] = useState(0);
   const pathname = usePathname();
   useEffect(() => {
     let frame = 0;
+    let footerInView = false;
+    const footer = document.querySelector<HTMLElement>("[data-site-footer]");
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         let h = 0;
-        document
-          .querySelectorAll<HTMLElement>("[data-sticky-bottom]")
-          .forEach((el) => {
-            const r = el.getBoundingClientRect();
-            if (r.height > 0 && getComputedStyle(el).display !== "none")
-              h = Math.max(h, window.innerHeight - r.top);
-          });
+        document.querySelectorAll<HTMLElement>("[data-sticky-bottom]").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.height > 0 && getComputedStyle(el).display !== "none") h = Math.max(h, window.innerHeight - r.top);
+        });
+        if (footer && footerInView) {
+          const r = footer.getBoundingClientRect();
+          const under = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY));
+          h = Math.max(h, r.height + under);
+        }
         setOffset(Math.max(0, Math.round(h)));
       });
     };
@@ -62,9 +79,26 @@ function useStickyOffset(): number {
     const mo = new MutationObserver(measure);
     mo.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", measure);
+    let io: IntersectionObserver | undefined;
+    let ro: ResizeObserver | undefined;
+    if (footer) {
+      if (typeof IntersectionObserver !== "undefined") {
+        io = new IntersectionObserver((entries) => {
+          footerInView = entries[entries.length - 1]?.isIntersecting ?? false;
+          measure();
+        });
+        io.observe(footer);
+      }
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(measure);
+        ro.observe(footer);
+      }
+    }
     return () => {
       cancelAnimationFrame(frame);
       mo.disconnect();
+      io?.disconnect();
+      ro?.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [pathname]);
@@ -85,7 +119,7 @@ export function ChatWidget({
   supportEmail: string;
 }) {
   const pathname = usePathname();
-  const offset = useStickyOffset();
+  const offset = useBottomClearance();
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState("");
@@ -200,8 +234,8 @@ export function ChatWidget({
           type="button"
           aria-label="Help"
           data-chat-launcher
-          style={{ bottom: `calc(${offset}px + 1rem)` }}
-          className="fixed right-4 z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg transition-[bottom] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
+          style={{ bottom: offset > 0 ? `${offset + HELP_GAP}px` : `calc(${HELP_GAP}px + env(safe-area-inset-bottom))` }}
+          className="fixed right-4 z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg transition-[bottom] duration-200 ease-out motion-reduce:transition-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
         >
           <MessageCircleQuestion aria-hidden className="size-6" />
         </button>

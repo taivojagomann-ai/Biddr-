@@ -185,7 +185,7 @@ See [TESTING.md](TESTING.md). `npm run test:e2e` runs the end-to-end tests again
 
 ## Support assistant ("Help")
 
-DECISIONS.md point 19. A Help button on every page (not Admin) opens the Biddr assistant, which answers from Biddr's own content only.
+DECISIONS.md point 19. A Help button on every page (not Admin), which stays above the footer and the phone bid bar, opens the Biddr assistant, which answers from Biddr's own content only.
 
 - **What it knows** (`lib/chatbot/content.ts`): `content/legal/*.md` (Terms, Bidding terms, Privacy), `content/faq.md`, `content/generated/how-it-works.md` and the public points of DECISIONS.md. The How it works file is generated from the page by `npm run chat-content` (it also runs before every build); a copy test fails if it's out of date. To change what the assistant says, change those pages or files: nothing else is needed. The content is sent as one cached system prompt (`lib/chatbot/prompt.ts`, cached for an hour), rebuilt when a file changes.
 - **Settings** (`.env.example`): `CHATBOT_ANTHROPIC_API_KEY` (falls back to `ANTHROPIC_API_KEY`), `CHATBOT_MODEL` (default `claude-haiku-5-5`), `CHATBOT_MONTHLY_BUDGET_EUR` (default 20), `SUPPORT_EMAIL`, optional `CHATBOT_IP_SALT`. Without a key the assistant says it's unavailable and offers the team or the email.
