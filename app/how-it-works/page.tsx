@@ -226,8 +226,8 @@ export default function HowItWorksPage() {
             it.
           </p>
           <p>
-            Reports are optional. When a car has none, the auction page says so and links to carVertical, where you can
-            check the car&apos;s history yourself using its VIN. For older cars, history databases often have little data,
+            Reports are optional. When a car has none, the auction page says so and links to carVertical with the car&apos;s
+            VIN already filled in, so you can check its history yourself. For older cars, history databases often have little data,
             so restoration records and photos matter more.
           </p>
         </section>

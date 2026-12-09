@@ -1,11 +1,12 @@
 // Area 15: vehicle history reports from carVertical (DECISIONS.md point 11).
 // The seller's upload, the admin checklist (accept and reject), the public badge
 // and summary, the share link only when allowed, the seller's response to a
-// rejection, and the no-report notice with Copy VIN.
+// rejection, and the no-report notice with the carVertical link (VIN filled in, affiliate parameters and commission line only when set).
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
 import { createAuction, createUser, getAuction, getPrivate, notificationsFor, randomVin, service, setPrivate, iso, DAY, type TestUser } from "../support/factory";
 import { continueButton, fillCarStep, fillDetailsStep, fillHistoryReport, fillHistoryStep, fillPhotosStep, fillPriceStep } from "../support/sell";
 import { userDb } from "../support/supabase";
+import { carVerticalCheckUrl, getCarVerticalAffiliate } from "../../lib/carvertical-link";
 
 const LINK = "https://www.carvertical.com/report/e2e-example";
 
@@ -213,28 +214,35 @@ test.describe("vehicle history reports", () => {
     await expect(page.getByText("Your vehicle history report is waiting for Biddr's team to check it again.")).toBeVisible();
   });
 
-  test("no report: the notice, Copy VIN with a polite status, and Check on carVertical in a new tab", async ({ page, context, browserName }) => {
-    test.skip(browserName !== "chromium", "Clipboard permissions are Chromium-only here");
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("no report: the notice and a carVertical check link with the VIN filled in, in a new tab", async ({ page }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), year: 2019 });
     await page.goto(`/auctions/${a.id}`);
     const history = page.getByRole("region", { name: "Vehicle history report" });
-    await expect(history).toContainText(
-      "No vehicle history report was provided. You can check this car's history yourself on carVertical using its VIN.",
-    );
+    await expect(history).toContainText("No vehicle history report was provided. You can check this car's history on carVertical.");
     await expect(page.getByText("History report", { exact: true })).toHaveCount(0);
     await expect(history).not.toContainText("History databases often have little data");
-    const check = history.getByRole("link", { name: /Check on carVertical/ });
-    await expect(check).toHaveAttribute("href", "https://www.carvertical.com");
+    const check = history.getByRole("link", { name: "Check this car's history on carVertical (opens in a new tab)" });
+    await expect(check).toHaveAttribute("href", `https://www.carvertical.com/precheck?vin=${encodeURIComponent(a.vin.toUpperCase())}`);
     await expect(check).toHaveAttribute("target", "_blank");
     await expect(check).toHaveAttribute("rel", "noopener noreferrer");
-
-    // Scanned before scrolling: scrolled down, the sticky header overlaps the gallery thumbnails, which axe reports.
+    // No Copy VIN button and no separate VIN text; no affiliate parameters, so no commission line.
+    await expect(history.getByRole("button", { name: "Copy VIN" })).toHaveCount(0);
+    await expect(history).not.toContainText(a.vin);
+    await expect(history).not.toContainText("commission");
+    expect(await check.getAttribute("href")).not.toMatch(/[?&][ab]=/);
     await expectAccessible(page, "Auction without a history report");
-    await history.getByRole("button", { name: "Copy VIN" }).click();
-    await expect(history.getByRole("status")).toHaveText("VIN copied");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(a.vin);
-    await expectAccessible(page, "The history section after copying", 'section[aria-labelledby="vehicle-history-heading"]');
+  });
+
+  test("carVertical link: the VIN is cleaned, affiliate parameters only when set, the home page without a valid VIN", () => {
+    const home = "https://www.carvertical.com";
+    expect(carVerticalCheckUrl("wp0zz z98zhs900001")).toBe(`${home}/precheck?vin=WP0ZZZ98ZHS900001`);
+    expect(carVerticalCheckUrl("WP0ZZZ98ZHS900001", { a: "my id", b: "x&y" })).toBe(`${home}/precheck?a=my%20id&b=x%26y&vin=WP0ZZZ98ZHS900001`);
+    expect(carVerticalCheckUrl("WP0ZZZ98ZHS900001", { a: "AA", b: null })).toBe(`${home}/precheck?a=AA&vin=WP0ZZZ98ZHS900001`);
+    for (const bad of ["", "WP0ZZZ98ZHS90000", "WP0ZZZ98ZHS9000011", "WP0ZZZ98ZHS90000I", null, undefined]) expect(carVerticalCheckUrl(bad, { a: "AA", b: "BB" })).toBe(home);
+    expect(getCarVerticalAffiliate({})).toBeNull();
+    expect(getCarVerticalAffiliate({ CARVERTICAL_AFFILIATE_B: "BB" })).toBeNull();
+    expect(getCarVerticalAffiliate({ CARVERTICAL_AFFILIATE_A: " AA ", CARVERTICAL_AFFILIATE_B: "BB" })).toEqual({ a: "AA", b: "BB" });
+    expect(getCarVerticalAffiliate({ CARVERTICAL_AFFILIATE_A: "AA" })).toEqual({ a: "AA", b: null });
   });
 
   test("cars from before 1990 get the note about older cars", async ({ page }) => {
@@ -305,12 +313,12 @@ test.describe("carVertical logo", () => {
     await expectAccessible(page, "History section with logo", 'section[aria-labelledby="vehicle-history-heading"]');
   });
 
-  test("without a report: next to the Check on carVertical link, which keeps its text", async ({ page }) => {
+  test("without a report: next to the carVertical check link, which keeps its text", async ({ page }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }) });
     await page.goto(`/auctions/${a.id}`);
     const { section, logo } = await expectLogo(page);
-    const link = section.getByRole("link", { name: /Check on carVertical/ });
-    // The logo isn't part of the link: the link's name stays "Check on carVertical".
+    const link = section.getByRole("link", { name: /Check this car's history on carVertical/ });
+    // The logo isn't part of the link: the link's name stays "Check this car's history on carVertical (opens in a new tab)".
     await expect(link.getByRole("img")).toHaveCount(0);
     const [lb, kb] = [await logo.boundingBox(), await link.boundingBox()];
     expect(Math.abs(lb!.y + lb!.height / 2 - (kb!.y + kb!.height / 2)) < 20 || lb!.y > kb!.y).toBe(true);

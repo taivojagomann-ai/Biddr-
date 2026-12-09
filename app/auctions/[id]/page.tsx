@@ -2,6 +2,7 @@ import { contactAvailable, type ContactLink } from "@/components/auction/contact
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { getCarVerticalAffiliate } from "@/lib/carvertical-link";
 import { AuctionView } from "@/components/auction/auction-view";
 import { PreviewBanner } from "@/components/auction/preview-banner";
 import { Button } from "@/components/ui/button";
@@ -248,6 +249,7 @@ export default async function AuctionPage({ params }: { params: { id: string } }
         inspectionPending={inspectionPending}
         seller={await loadSellerInfo(auction)}
         contact={contact}
+        carVerticalAffiliate={getCarVerticalAffiliate()}
       />
     </main>
   );

@@ -16,6 +16,7 @@ import type { ContactLink } from "@/components/auction/contact-seller";
 import { SpecSheet } from "@/components/auction/spec-sheet";
 import { VideoPlayer } from "@/components/auction/video-player";
 import { DemoBadge, HistoryBadge, InspectionBadge, ReserveBadge, RestoredBadge } from "@/components/auction/badges";
+import type { CarVerticalAffiliate } from "@/lib/carvertical-link";
 import { HistoryReportSection } from "@/components/auction/history-report";
 import { WatchButton, WatchCount } from "@/components/auction/watch-button";
 import { InfoTip } from "@/components/info-tip";
@@ -46,6 +47,8 @@ export interface AuctionViewProps {
   seller?: SellerInfo | null;
   /** "Contact seller" (DECISIONS.md point 14); null when not offered. */
   contact?: ContactLink | null;
+  /** carVertical affiliate parameters from the server environment; none in the sell form's preview. */
+  carVerticalAffiliate?: CarVerticalAffiliate | null;
 }
 
 /**
@@ -54,7 +57,7 @@ export interface AuctionViewProps {
  * No "use client": it renders on the server for /auctions/[id] and in the browser for /sell.
  */
 export function AuctionView({
-  auction, bids, comments, userId, hasHold, canComment, watching, initialNow, holdEur, preview = false, inspectionPending = false, seller = null, contact = null,
+  auction, bids, comments, userId, hasHold, canComment, watching, initialNow, holdEur, preview = false, inspectionPending = false, seller = null, contact = null, carVerticalAffiliate = null,
 }: AuctionViewProps) {
   return (
     <>
@@ -125,7 +128,7 @@ export function AuctionView({
           <Gallery auction={auction} />
           <Highlights auction={auction} />
           <InspectionCard auction={auction} preview={preview} inspectionPending={inspectionPending} />
-          <HistoryReportSection auction={auction} />
+          <HistoryReportSection auction={auction} affiliate={carVerticalAffiliate} />
           <SpecSheet auction={auction} />
           <Equipment auction={auction} />
           <Modifications auction={auction} />
