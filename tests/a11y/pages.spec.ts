@@ -1617,19 +1617,70 @@ test.describe("Help button and the footer", () => {
     }
   }
 
-  test("Help goes back to the corner when the footer scrolls out of view, and moves smoothly unless reduced motion is set", async ({ page }) => {
+  for (const [sizeName, width, height] of SIZES) {
+    test(`at ${sizeName}: the footer pushes Help up continuously while scrolling down and lets it down again scrolling up, with no jump and no transition`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      const help = page.getByRole("button", { name: "Help", exact: true });
+      const footer = page.locator("footer");
+      const bottomGap = async () => height - ((await help.boundingBox())!.y + (await help.boundingBox())!.height);
+      const rest = await bottomGap();
+      expect(Math.abs(rest - 16)).toBeLessThanOrEqual(1);
+      const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      const track: { scroll: number; gap: number; footerTop: number }[] = [];
+      const sample = async (y: number) => {
+        await page.evaluate((v) => window.scrollTo(0, v), y);
+        // One animation frame for the scroll handler's update.
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        track.push({ scroll: y, gap: await bottomGap(), footerTop: (await footer.boundingBox())!.y });
+      };
+      const step = 40;
+      for (let y = 0; y <= max; y += step) await sample(y);
+      await sample(max);
+      for (let y = max; y >= 0; y -= step) await sample(y);
+      for (const t of track) {
+        // Exactly 16 px above the footer's top edge while the footer is in view, in the corner otherwise: no overshoot, no lag.
+        const expected = t.footerTop < height ? Math.max(rest, height - t.footerTop + 16) : rest;
+        expect(Math.abs(t.gap - expected), `scroll ${t.scroll}`).toBeLessThanOrEqual(1.5);
+      }
+      // No jump: between neighbouring samples Help never moves more than the page scrolled.
+      for (let i = 1; i < track.length; i++) expect(Math.abs(track[i]!.gap - track[i - 1]!.gap), `step ${i}`).toBeLessThanOrEqual(step + 1.5);
+      // The scroll-driven lift has no transition (it would lag behind the finger).
+      expect(await help.evaluate((el) => getComputedStyle(el).transitionDuration)).toMatch(/^0s$/);
+      expect(await help.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+    });
+  }
+
+  test("fast scrolling: Help ends exactly above the footer and back in the corner", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto("/privacy");
     const help = page.getByRole("button", { name: "Help", exact: true });
-    const bottomGap = async () => 700 - (await help.boundingBox())!.y - (await help.boundingBox())!.height;
-    expect(Math.abs((await bottomGap()) - 16)).toBeLessThanOrEqual(1);
-    expect(await help.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain("bottom");
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect.poll(async () => (await bottomGap()) > 40).toBe(true);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(async () => Math.abs((await bottomGap()) - 16) <= 1).toBe(true);
+    await expect(async () => {
+      const h = (await help.boundingBox())!;
+      expect(h.y + h.height).toBeLessThanOrEqual((await page.locator("footer").boundingBox())!.y - 16 + 1);
+    }).toPass();
+  });
+
+  test("changes that aren't scrolling ease over 200 ms, and not at all with reduced motion; Help stays above the footer either way", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto("/auctions/" + LIVE);
+    const help = page.getByRole("button", { name: "Help", exact: true });
+    // Not caused by scrolling (the page just loaded, the window is resized): the lift eases.
+    await expect.poll(() => help.evaluate((el) => getComputedStyle(el).transitionProperty + " " + getComputedStyle(el).transitionDuration)).toBe("transform 0.2s");
+    await page.setViewportSize({ width: 390, height: 640 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await help.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("none");
+    await page.setViewportSize({ width: 390, height: 700 });
+    await expect.poll(() => help.evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("none");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(async () => {
+      const h = (await help.boundingBox())!;
+      expect(h.y + h.height).toBeLessThanOrEqual((await page.locator("footer").boundingBox())!.y - 16 + 1);
+    }).toPass();
   });
 
   for (const [sizeName, width, height] of [["390 px", 390, 700], ["320 px", 320, 700]] as const) {
