@@ -214,7 +214,7 @@ test.describe("vehicle history reports", () => {
     await expect(page.getByText("Your vehicle history report is waiting for Biddr's team to check it again.")).toBeVisible();
   });
 
-  test("no report: the notice and a Check on carVertical link with the VIN filled in, in a new tab", async ({ page }) => {
+  test("no report: the notice and a carVertical check link with the VIN filled in, in a new tab", async ({ page }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), year: 2019 });
     await page.goto(`/auctions/${a.id}`);
     const history = page.getByRole("region", { name: "Vehicle history report" });
@@ -313,12 +313,12 @@ test.describe("carVertical logo", () => {
     await expectAccessible(page, "History section with logo", 'section[aria-labelledby="vehicle-history-heading"]');
   });
 
-  test("without a report: next to the Check on carVertical link, which keeps its text", async ({ page }) => {
+  test("without a report: next to the carVertical check link, which keeps its text", async ({ page }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }) });
     await page.goto(`/auctions/${a.id}`);
     const { section, logo } = await expectLogo(page);
-    const link = section.getByRole("link", { name: /Check on carVertical/ });
-    // The logo isn't part of the link: the link's name stays "Check on carVertical".
+    const link = section.getByRole("link", { name: /Check this car's history on carVertical/ });
+    // The logo isn't part of the link: the link's name stays "Check this car's history on carVertical (opens in a new tab)".
     await expect(link.getByRole("img")).toHaveCount(0);
     const [lb, kb] = [await logo.boundingBox(), await link.boundingBox()];
     expect(Math.abs(lb!.y + lb!.height / 2 - (kb!.y + kb!.height / 2)) < 20 || lb!.y > kb!.y).toBe(true);

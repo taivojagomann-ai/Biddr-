@@ -1,5 +1,5 @@
 /**
- * The "Check on carVertical" link on the auction page (DECISIONS.md point 11), built
+ * The "Check this car's history on carVertical" link on the auction page (DECISIONS.md point 11), built
  * the way carVertical's integration guide for classifieds describes:
  * https://www.carvertical.com/precheck?vin=<VIN>, with the partner parameters
  * a=<A>&b=<B> before vin when Biddr has an affiliate account. No dependencies, so

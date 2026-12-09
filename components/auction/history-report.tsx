@@ -80,9 +80,10 @@ export function HistoryReportSection({
           <p className="mt-2 text-sm">{HISTORY_TEXT.none}</p>
           <div className="mt-3 text-sm">
             <span className="inline-flex flex-wrap items-center">
-              <a href={carVerticalCheckUrl(auction.vin, affiliate)} target="_blank" rel="noopener noreferrer" className={linkClass} aria-label={`${HISTORY_TEXT.checkLinkName} (opens in a new tab)`}>
+              <a href={carVerticalCheckUrl(auction.vin, affiliate)} target="_blank" rel="noopener noreferrer" className={linkClass}>
                 {HISTORY_TEXT.checkLink}
                 <ExternalLink aria-hidden className="size-4" />
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
               <CarVerticalLogo />
             </span>
