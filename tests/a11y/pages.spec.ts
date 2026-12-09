@@ -219,7 +219,9 @@ test.describe("signed-in pages", () => {
     await page.getByRole("radio", { name: "Business" }).check();
     await expect(page.getByLabel("Company name")).toHaveAttribute("readonly", "");
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Choose how the price treats VAT.")).toBeVisible();
+    await expect(page.getByText("Enter the VIN.")).toBeVisible();
+    // No VAT choice for business listings (buyers are private persons).
+    await expect(page.getByText("VAT on the car price")).toHaveCount(0);
     await expectNoSeriousViolations(page, "Sell step 1 as a business");
   });
 
