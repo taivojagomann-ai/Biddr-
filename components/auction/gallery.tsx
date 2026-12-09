@@ -143,6 +143,14 @@ function photoAlt(car: string, section: string, i: number, total: number) {
   return `${car}, ${section}, photo ${i + 1} of ${total}`;
 }
 
+/**
+ * One section's photos as a native scroll-snap track: one photo per snap point, so a swipe
+ * follows the finger and settles on a photo with the browser's own momentum (iOS Safari,
+ * Android Chrome). Vertical swipes still scroll the page (the track only claims the
+ * horizontal axis). The counter, thumbnails and arrows follow the scroll position; the
+ * arrows and thumbnails scroll the track. A tap or click opens the large viewer; a swipe
+ * never does, because browsers send no click after a scroll gesture.
+ */
 function PhotoStrip({
   photos,
   carTitle,
@@ -155,58 +163,141 @@ function PhotoStrip({
   onOpen: (index: number, from: HTMLElement | null) => void;
 }) {
   const [index, setIndex] = useState(0);
+  const indexRef = useRef(0);
   const photoRef = useRef<HTMLDivElement>(null);
-  const go = useCallback((d: number) => setIndex((i) => (i + d + photos.length) % photos.length), [photos.length]);
-  const current = photos[index];
+  const trackRef = useRef<HTMLDivElement>(null);
+  const thumbsRef = useRef<HTMLDivElement>(null);
+
+  /** Scrolls the track to a photo: smoothly, or at once when the visitor prefers reduced motion. */
+  const scrollToPhoto = useCallback((i: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    track.scrollTo({ left: i * track.clientWidth, behavior: reduced ? "auto" : "smooth" });
+  }, []);
+
+  const go = useCallback(
+    (d: number) => scrollToPhoto((indexRef.current + d + photos.length) % photos.length),
+    [photos.length, scrollToPhoto],
+  );
+
+  // The photo in view, from the scroll position: after a swipe, an arrow or a thumbnail.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const i = Math.min(photos.length - 1, Math.max(0, Math.round(track.scrollLeft / Math.max(1, track.clientWidth))));
+      if (i !== indexRef.current) {
+        indexRef.current = i;
+        setIndex(i);
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    track.addEventListener("scroll", onScroll, { passive: true });
+    read(); // a swipe before the page was interactive already moved the track
+    // Rotating the phone or resizing the window changes the photo width: stay on the same photo.
+    const ro = new ResizeObserver(() => track.scrollTo({ left: indexRef.current * track.clientWidth, behavior: "auto" }));
+    ro.observe(track);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      track.removeEventListener("scroll", onScroll);
+      ro.disconnect();
+    };
+  }, [photos.length]);
+
+  // Keep the active thumbnail in view.
+  useEffect(() => {
+    const strip = thumbsRef.current;
+    const thumb = strip?.querySelector<HTMLElement>(`[data-thumb="${index}"]`);
+    if (strip && thumb) strip.scrollLeft = thumb.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2;
+  }, [index]);
 
   return (
-    <div
-      className="flex flex-col gap-2"
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(1);
-        if (e.key === "ArrowLeft") go(-1);
-      }}
-    >
-      <div ref={photoRef} tabIndex={-1} data-gallery-photo="" className="relative aspect-[3/2] overflow-hidden rounded-lg bg-panel outline-none">
-        {current && (
-          // Clicking or tapping the photo opens the full-screen viewer (the
-          // "Click to enlarge" button below does the same for keyboards and screen readers).
-          <div className="absolute inset-0 cursor-zoom-in" onClick={() => onOpen(index, photoRef.current)}>
-            <Image src={current} alt={photoAlt(carTitle, label, index, photos.length)} fill priority={index === 0} sizes="(min-width: 1024px) 65vw, 100vw" className="object-cover" />
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => onOpen(index, photoRef.current)}
-          className="absolute left-2 top-2 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-asphalt/80 px-3 text-xs font-semibold hover:bg-asphalt [@media(pointer:coarse)]:bg-asphalt/60 [@media(pointer:coarse)]:px-0"
+    <div className="flex flex-col gap-2">
+      <div ref={photoRef} tabIndex={-1} data-gallery-photo="" className="relative overflow-hidden rounded-lg bg-panel outline-none">
+        {/* The track scrolls sideways only; the page still scrolls up and down under a finger on it. It is focusable
+            (a scrollable region must be reachable without a mouse); ← and → move between photos. */}
+        <div
+          ref={trackRef}
+          tabIndex={0}
+          role="group"
+          aria-roledescription="carousel"
+          aria-label={`${label} photos`}
+          data-gallery-track=""
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault(); // instead of the browser's own sideways scroll
+              go(e.key === "ArrowRight" ? 1 : -1);
+            }
+          }}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-signal [&::-webkit-scrollbar]:hidden"
         >
-          <Maximize2 className="size-4" aria-hidden />
-          <span className="[@media(pointer:coarse)]:hidden">Click to enlarge</span>
-          <span className="sr-only hidden [@media(pointer:coarse)]:block">Enlarge</span>
-          <span className="sr-only">
-            {" "}photo {index + 1} of {photos.length}
-          </span>
-        </button>
-        {photos.length > 1 && (
-          <>
-            <button type="button" onClick={() => go(-1)} aria-label="Previous photo"
-              className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-asphalt/80 p-2.5 hover:bg-asphalt">
-              <ChevronLeft className="size-5" aria-hidden />
+          {/* The buttons and the counter sit in a layer INSIDE the track: sticky, as wide as the track, and
+              zero-width in the flow (negative margin). A finger that starts a swipe on a button is still
+              on a child of the scrolling track, so it scrolls it; buttons outside the track would swallow
+              the swipe. The layer itself lets touches through to the photos (a tap opens the viewer). */}
+          <div className="pointer-events-none sticky left-0 z-10 -mr-[100%] w-full shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpen(index, photoRef.current)}
+              className="pointer-events-auto absolute left-2 top-2 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full bg-asphalt/80 px-3 text-xs font-semibold hover:bg-asphalt [@media(pointer:coarse)]:bg-asphalt/60 [@media(pointer:coarse)]:px-0"
+            >
+              <Maximize2 className="size-4" aria-hidden />
+              <span className="[@media(pointer:coarse)]:hidden">Click to enlarge</span>
+              <span className="sr-only hidden [@media(pointer:coarse)]:block">Enlarge</span>
+              <span className="sr-only">
+                {" "}photo {index + 1} of {photos.length}
+              </span>
             </button>
-            <button type="button" onClick={() => go(1)} aria-label="Next photo"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-asphalt/80 p-2.5 hover:bg-asphalt">
-              <ChevronRight className="size-5" aria-hidden />
-            </button>
-            <span aria-hidden className="absolute bottom-2 right-2 rounded-sm bg-asphalt/80 px-2 py-0.5 text-xs tabular">
-              {index + 1} / {photos.length}
-            </span>
-          </>
-        )}
+            {photos.length > 1 && (
+              <>
+                <button type="button" onClick={() => go(-1)} aria-label="Previous photo"
+                  className="pointer-events-auto absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-asphalt/80 p-2.5 hover:bg-asphalt">
+                  <ChevronLeft className="size-5" aria-hidden />
+                </button>
+                <button type="button" onClick={() => go(1)} aria-label="Next photo"
+                  className="pointer-events-auto absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-asphalt/80 p-2.5 hover:bg-asphalt">
+                  <ChevronRight className="size-5" aria-hidden />
+                </button>
+                <span aria-hidden className="absolute bottom-2 right-2 rounded-sm bg-asphalt/80 px-2 py-0.5 text-xs tabular">
+                  {index + 1} / {photos.length}
+                </span>
+              </>
+            )}
+          </div>
+          {photos.map((src, i) => (
+            // Clicking or tapping a photo opens the full-screen viewer (the "Click to enlarge"
+            // button does the same for keyboards and screen readers).
+            <div
+              key={src + i}
+              data-gallery-slide={i}
+              data-active={i === index ? "" : undefined}
+              aria-hidden={i === index ? undefined : true}
+              className="relative aspect-[3/2] w-full shrink-0 cursor-zoom-in snap-center snap-always"
+              onClick={() => onOpen(i, photoRef.current)}
+            >
+              <Image
+                src={src}
+                alt={photoAlt(carTitle, label, i, photos.length)}
+                fill
+                priority={i === 0}
+                loading={i === 0 ? undefined : Math.abs(i - index) <= 1 ? "eager" : "lazy"}
+                sizes="(min-width: 1024px) 65vw, 100vw"
+                draggable={false}
+                className="object-cover"
+              />
+            </div>
+          ))}
+        </div>
       </div>
       {photos.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+        <div ref={thumbsRef} className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
           {photos.map((src, i) => (
-            <button key={i} type="button" onClick={() => setIndex(i)} aria-label={`Show photo ${i + 1}`}
+            <button key={i} type="button" data-thumb={i} onClick={() => scrollToPhoto(i)} aria-label={`Show photo ${i + 1}`}
               aria-current={i === index ? "true" : undefined}
               className={cn("relative aspect-[3/2] w-24 shrink-0 overflow-hidden rounded-md border-2",
                 i === index ? "border-signal" : "border-transparent opacity-70 hover:opacity-100")}>

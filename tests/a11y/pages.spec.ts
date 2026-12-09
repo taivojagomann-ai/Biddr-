@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
 
 // Must match tests/a11y/mock-supabase.mjs
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -1702,6 +1702,145 @@ test.describe("Help button and the footer", () => {
       expect(height).toBeGreaterThan(0);
     });
   }
+});
+
+test.describe("swiping the photos on the auction page (touch)", () => {
+  test.skip(({ isMobile }) => !isMobile, "touch");
+
+  /** Real touch input through Chrome DevTools: genuine touch events, scrolling and click suppression included. */
+  async function touchPath(cdp: CDPSession, path: { x: number; y: number }[], steps = 12) {
+    const [a, b] = [path[0]!, path[path.length - 1]!];
+    const at = (k: number) => [{ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps, id: 0 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let k = 1; k <= steps; k++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  async function tapAt(cdp: CDPSession, x: number, y: number) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  for (const width of [390, 320]) {
+    test(`at ${width} px: swipe changes the photo and the counter, vertical scroll still works, tap opens the viewer, swipe down closes it`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`/auctions/${LIVE}`);
+      const cdp = await page.context().newCDPSession(page);
+      const photo = page.locator("[data-gallery-photo]").first();
+      const track = photo.locator("[data-gallery-track]");
+      await expect(photo).toBeVisible();
+      await photo.scrollIntoViewIfNeeded();
+      const dialog = page.getByRole("dialog", { name: /^Photos of / });
+      const centre = async () => {
+        const b = (await track.boundingBox())!;
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width };
+      };
+      const counter = (n: number, of = 6) => photo.getByText(`${n} / ${of}`, { exact: true });
+      /** Waits for the snap animation to finish: the track rests exactly on a photo. */
+      const settled = () =>
+        expect.poll(() => track.evaluate((el) => Math.abs(el.scrollLeft / el.clientWidth - Math.round(el.scrollLeft / el.clientWidth)))).toBeLessThan(0.01);
+
+      // The track is a native scroll-snap track with one photo per snap point and no visible scrollbar.
+      expect(await track.evaluate((el) => getComputedStyle(el).scrollSnapType)).toBe("x mandatory");
+      expect(await track.evaluate((el) => getComputedStyle(el).overflowX)).toBe("auto");
+      await expect(counter(1)).toBeVisible();
+
+      // Swipe left: the next photo; the counter follows. A swipe never opens the viewer.
+      let c = await centre();
+      await touchPath(cdp, [{ x: c.x + c.w / 3, y: c.y }, { x: c.x - c.w / 3, y: c.y }]);
+      await expect(counter(2)).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+      // It settles exactly on a photo (snap), not between two.
+      await settled();
+      // The thumbnail follows too.
+      await expect(photo.locator("xpath=..").locator('[data-thumb="1"]')).toHaveAttribute("aria-current", "true");
+
+      // Swipe right: back to the first photo.
+      c = await centre();
+      await touchPath(cdp, [{ x: c.x - c.w / 3, y: c.y }, { x: c.x + c.w / 3, y: c.y }]);
+      await expect(counter(1)).toBeVisible();
+      await settled();
+      // A hard fling moves one photo, not several (snap-stop).
+      await touchPath(cdp, [{ x: c.x + c.w / 2.2, y: c.y }, { x: c.x - c.w / 2.2, y: c.y }], 6);
+      await expect(counter(2)).toBeVisible();
+      await settled();
+      await expect.poll(() => track.evaluate((el) => el.scrollLeft / el.clientWidth)).toBeCloseTo(1, 1);
+
+      // The buttons do the same: Next, Previous and a thumbnail.
+      await photo.getByRole("button", { name: "Next photo" }).tap();
+      await expect(counter(3)).toBeVisible();
+      await photo.getByRole("button", { name: "Previous photo" }).tap();
+      await expect(counter(2)).toBeVisible();
+      await photo.locator("xpath=..").getByRole("button", { name: "Show photo 5" }).tap();
+      await expect(counter(5)).toBeVisible();
+      await settled();
+      await touchPath(cdp, [{ x: c.x + c.w / 3, y: c.y }, { x: c.x - c.w / 3, y: c.y }]);
+      await expect(counter(6)).toBeVisible();
+      await settled();
+
+      // Vertical swipes start on the photo and still scroll the page, without changing the photo.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const top = (await track.boundingBox())!;
+      await touchPath(cdp, [{ x: top.x + top.width / 2, y: top.y + top.height - 20 }, { x: top.x + top.width / 2, y: top.y - 120 }]);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+      await expect(counter(6)).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+
+      // Tap opens the viewer on that photo; swiping inside it changes the photo; swipe down closes it; the page doesn't jump.
+      await photo.scrollIntoViewIfNeeded();
+      const before = await page.evaluate(() => window.scrollY);
+      c = await centre();
+      await tapAt(cdp, c.x, c.y);
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator("header")).toContainText("Exterior 6 / 6");
+      const stage = (await page.locator("[data-viewer-stage]").boundingBox())!;
+      const sx = stage.x + stage.width / 2;
+      const sy = stage.y + stage.height / 2;
+      await touchPath(cdp, [{ x: sx - 100, y: sy }, { x: sx + 100, y: sy }]);
+      await expect(dialog.locator("header")).toContainText("Exterior 5 / 6");
+      await touchPath(cdp, [{ x: sx, y: sy - 100 }, { x: sx, y: sy + 160 }]);
+      await expect(dialog).toHaveCount(0);
+      await expect(page).not.toHaveURL(/#photo-/);
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(2);
+      // The gallery keeps its own photo while the viewer is used and closed.
+      await expect(counter(6)).toBeVisible();
+      await noHorizontalScroll(page, `Auction page gallery at ${width}px`);
+    });
+
+    test(`at ${width} px: switching section tabs starts at that section's first photo, and the back button closes the viewer`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`/auctions/${LIVE}`);
+      const cdp = await page.context().newCDPSession(page);
+      const photo = page.locator("[data-gallery-photo]").first();
+      await expect(photo).toBeVisible();
+      await photo.scrollIntoViewIfNeeded();
+      const b = (await photo.locator("[data-gallery-track]").boundingBox())!;
+      await touchPath(cdp, [{ x: b.x + b.width * 0.8, y: b.y + b.height / 2 }, { x: b.x + b.width * 0.2, y: b.y + b.height / 2 }]);
+      await expect(photo.getByText("2 / 6", { exact: true })).toBeVisible();
+      await page.getByRole("tab", { name: /^Interior/ }).tap();
+      const interior = page.getByRole("tabpanel", { name: /^Interior/ });
+      await expect(interior.getByText("1 / 4", { exact: true })).toBeVisible();
+      await page.getByRole("tab", { name: /^Exterior/ }).tap();
+      await expect(page.getByRole("tabpanel", { name: /^Exterior/ }).getByText("1 / 6", { exact: true })).toBeVisible();
+
+      // The phone's back button closes the viewer without leaving the page.
+      await page.getByRole("tabpanel", { name: /^Exterior/ }).getByRole("button", { name: "Enlarge photo 1 of 6" }).tap();
+      const dialog = page.getByRole("dialog", { name: /^Photos of / });
+      await expect(dialog).toBeVisible();
+      await page.goBack();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/auctions/${LIVE}$`));
+    });
+  }
+
+  test("reduced motion: the arrows still move the photo, at once", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/auctions/${LIVE}`);
+    const photo = page.locator("[data-gallery-photo]").first();
+    await photo.getByRole("button", { name: "Next photo" }).tap();
+    await expect(photo.getByText("2 / 6", { exact: true })).toBeVisible();
+    await photo.getByRole("button", { name: "Previous photo" }).tap();
+    await expect(photo.getByText("1 / 6", { exact: true })).toBeVisible();
+  });
 });
 
 test.describe("app icons", () => {
