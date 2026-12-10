@@ -4,7 +4,7 @@ import { ActionMessage, FieldNote, useAdminAction } from "./action-feedback";
 import { Label } from "./section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { VOID_REASONS } from "@/lib/integrity";
+import { VOID_REASONS } from "@/lib/integrity-shared";
 import { cancelBidAction, voidResultAction } from "./integrity-actions";
 
 const SELECT = "min-h-11 w-full rounded-md border border-line bg-ink px-3 text-sm";
@@ -41,7 +41,7 @@ export function CancelBidForm({ bidId, bidder, amountLabel }: { bidId: string; b
   const { run, pending, result, fieldErrors: fe } = useAdminAction();
   return (
     <div className="mt-1">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} aria-label={`Cancel the bid of ${amountLabel} by ${bidder}`} className="min-h-11 text-xs underline underline-offset-4 hover:text-signal">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} aria-label={`Cancel this bid of ${amountLabel} by ${bidder}`} className="min-h-11 text-xs underline underline-offset-4 hover:text-signal">
         Cancel this bid
       </button>
       {open ? (

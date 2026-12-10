@@ -22,7 +22,7 @@ test.describe("cancelling a bid", () => {
     await signIn(context, seed.admin);
     await page.goto(`/admin/auctions/${a.id}`);
     const bids = page.locator("#bids");
-    await bids.getByRole("button", { name: /Cancel the bid of .*6,000/ }).click();
+    await bids.getByRole("button", { name: /Cancel this bid of .*6,000/ }).click();
     await bids.getByRole("button", { name: "Cancel the bid and tell the bidder" }).click();
     await expect(bids.getByText("Choose a reason.")).toBeVisible();
     await bids.getByLabel("Reason (Terms section 13)").selectOption("manipulation_or_fraud");

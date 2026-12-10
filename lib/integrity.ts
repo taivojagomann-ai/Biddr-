@@ -2,21 +2,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createRelistDraft } from "@/lib/after-sale";
 import { releaseAuctionHolds } from "@/lib/holds";
+import { VOID_REASONS, type VoidReason } from "@/lib/integrity-shared";
 
 /**
  * Auction integrity (Terms and Conditions section 13, migration 0049): Biddr may cancel a bid, or declare an
  * auction's result void, for the reasons below. A cancelled bid moves to `voided_bids`; a voided result sets the
  * auction to "withdrawn" and records the reason in result_void_*.
  */
-export const VOID_REASONS = {
-  technical_error: "a technical error affected the auction or the bidding",
-  manipulation_or_fraud: "we reasonably suspect manipulation, fraud or a breach of the Terms",
-  listing_error: "the listing contained a material error that affected bidding",
-  legal_requirement: "the law requires it",
-} as const;
-export type VoidReason = keyof typeof VOID_REASONS;
-export const VOID_REASON_KEYS = Object.keys(VOID_REASONS) as [VoidReason, ...VoidReason[]];
-
 type Admin = SupabaseClient;
 export type IntegrityResult<T = Record<string, never>> = ({ ok: true; message: string } & T) | { ok: false; error: string };
 

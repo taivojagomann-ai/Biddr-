@@ -26,7 +26,7 @@ import { ScheduleForm } from "./schedule-form";
 import { Section } from "./section";
 import { StatusActions, type ApprovalCheck } from "./status-actions";
 import { CancelBidForm, VoidResultForm } from "./integrity-panel";
-import { VOID_REASONS, type VoidReason } from "@/lib/integrity";
+import { VOID_REASONS, type VoidReason } from "@/lib/integrity-shared";
 import { ChecksSection } from "./checks-section";
 import { SellerEdits } from "./seller-edits";
 import { PostAuctionAdmin } from "./post-auction-admin";

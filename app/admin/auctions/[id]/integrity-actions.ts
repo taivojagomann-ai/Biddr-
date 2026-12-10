@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
-import { VOID_REASON_KEYS, cancelBid, voidResult } from "@/lib/integrity";
+import { cancelBid, voidResult } from "@/lib/integrity";
+import { VOID_REASON_KEYS } from "@/lib/integrity-shared";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You don't have access to do this. Sign in as an admin." };
 const note = z.string().trim().min(3, "Write at least 3 characters.").max(1000, "Keep it under 1,000 characters.");
