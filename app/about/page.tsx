@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { COMPANY_DETAILS, SITE_INTRO, SUPPORT_EMAIL } from "@/lib/site";
+import { COMPANY_DETAILS, GENERAL_EMAIL, PRIVACY_EMAIL, SITE_INTRO, SUPPORT_EMAIL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About",
@@ -46,11 +46,18 @@ export default function AboutPage() {
           Contact
         </h2>
         <p className="mt-2 text-sm">
-          Email{" "}
+          General:{" "}
+          <a href={`mailto:${GENERAL_EMAIL}`} className={link}>
+            {GENERAL_EMAIL}
+          </a>
+          {" · "}Support:{" "}
           <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>
             {SUPPORT_EMAIL}
           </a>
-          .
+          {" · "}Privacy:{" "}
+          <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>
+            {PRIVACY_EMAIL}
+          </a>
         </p>
         <p className="mt-1 text-sm text-mute">{COMPANY_DETAILS}</p>
       </section>

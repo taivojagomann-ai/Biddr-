@@ -1774,6 +1774,8 @@ test.describe("swiping the photos on the auction page (touch)", () => {
       await photo.locator("xpath=..").getByRole("button", { name: "Show photo 5" }).tap();
       await expect(counter(5)).toBeVisible();
       await settled();
+      // The page may have scrolled while the buttons were tapped: measure the photo again.
+      c = await centre();
       await touchPath(cdp, [{ x: c.x + c.w / 3, y: c.y }, { x: c.x - c.w / 3, y: c.y }]);
       await expect(counter(6)).toBeVisible();
       await settled();

@@ -21,6 +21,7 @@ import { HistoryReportSection } from "@/components/auction/history-report";
 import { WatchButton, WatchCount } from "@/components/auction/watch-button";
 import { InfoTip } from "@/components/info-tip";
 import { ShareButton } from "@/components/share-button";
+import { ReportListing } from "@/components/auction/report-listing";
 import { HELP } from "@/lib/help";
 import { isDealerInspected } from "@/lib/inspection";
 import { formatKm } from "@/lib/format";
@@ -108,6 +109,7 @@ export function AuctionView({
             </span>
           ) : null}
         </div>
+        {preview ? null : <ReportListing auctionId={auction.id} signedIn={userId !== null} />}
       </div>
 
       <Suspense>

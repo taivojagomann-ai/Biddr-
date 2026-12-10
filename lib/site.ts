@@ -1,10 +1,12 @@
 // Site-wide copy and links. Placeholders in [brackets] must be filled in before launch.
 
-/** TODO before launch: the real support address. */
 /** The site's positioning line: home intro, default meta description, link previews. */
 export const SITE_INTRO = "Rare finds. Brought back to life. Ready for a new story.";
 
-export const SUPPORT_EMAIL = "[support email]";
+/** Contact addresses (the Terms, section 21, and the Privacy Policy). */
+export const SUPPORT_EMAIL = "support@biddr.org";
+export const GENERAL_EMAIL = "hello@biddr.org";
+export const PRIVACY_EMAIL = "privacy@biddr.org";
 
 /** TODO before launch: legal entity details shown in the footer. */
 export const COMPANY_DETAILS = "[Company name, registry code, address]";
@@ -23,7 +25,7 @@ export const FOOTER_LINKS = [
 
 /**
  * Absolute site origin for shares and Open Graph tags. Set NEXT_PUBLIC_SITE_URL in
- * Vercel (e.g. https://biddr.ee). Previews fall back to VERCEL_URL, local dev to localhost.
+ * Vercel (e.g. https://biddr.org). Previews fall back to VERCEL_URL, local dev to localhost.
  */
 export function siteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;

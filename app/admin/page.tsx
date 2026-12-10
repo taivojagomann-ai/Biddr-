@@ -138,6 +138,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
           Legal
         </Link>
         {" · "}
+        <Link href="/admin/listing-reports" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
+          Listing reports
+        </Link>
+        {" · "}
         <Link href="/admin/cancellations" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
           Cancellations
         </Link>
