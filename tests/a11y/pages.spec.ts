@@ -1441,7 +1441,7 @@ test.describe("support assistant", () => {
     expect(sent.system).toHaveLength(1);
     expect(sent.system[0].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
     const system: string = sent.system[0].text;
-    for (const part of ["<biddr_content", "# How it works", "# Frequently asked questions", "Support chat conversations are processed by Anthropic and kept for 90 days", "No legal, tax or financial advice", "Never ask for card numbers"]) {
+    for (const part of ["<biddr_content", "# How it works", "# Frequently asked questions", "Conversations with the assistant are processed by Anthropic and kept for 90 days", "No legal, tax or financial advice", "Never ask for card numbers"]) {
       expect(system, part).toContain(part);
     }
     expect(sent.messages.at(-1)).toMatchObject({ role: "system" });
