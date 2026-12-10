@@ -23,7 +23,7 @@ export function isPreviewStatus(status: Auction["status"]): boolean {
  * The confirmation tick is only needed to submit, not to preview.
  */
 export function previewAuction(input: SellInput, sellerId: string): Auction | null {
-  const parsed = parseSubmission({ ...input, confirmed: true });
+  const parsed = parseSubmission({ ...input, confirmed: true, termsAccepted: true });
   if (!parsed.success) return null;
   const now = new Date().toISOString();
   return {

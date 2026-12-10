@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import { ChatLauncher } from "@/components/chatbot/chat-launcher";
+import { ReacceptGate } from "@/components/legal/reaccept-gate";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestModeBanner } from "@/components/test-mode-banner";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <SiteFooter />
         <ChatLauncher />
+        <ReacceptGate />
       </body>
     </html>
   );

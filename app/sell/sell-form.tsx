@@ -555,6 +555,7 @@ export function SellForm({
   const openPreview = () => {
     const errs = validateAll(input);
     delete errs.confirmed; // only needed to submit
+    delete errs.termsAccepted;
     if (Object.keys(errs).length) {
       showErrors(errs);
       return;
@@ -743,6 +744,7 @@ export function SellForm({
               stepsWithErrors={stepsWithErrors}
               onEdit={goTo}
               onConfirm={(v) => set("confirmed", v)}
+              onAcceptTerms={(v) => set("termsAccepted", v)}
               onPreview={openPreview}
             />
           ) : null}

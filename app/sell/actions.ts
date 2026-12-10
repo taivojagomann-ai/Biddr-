@@ -129,6 +129,14 @@ export async function submitListing(input: unknown): Promise<SubmitResult> {
     return { ok: false, error: "We couldn't save your listing. Check your connection and try again." };
   }
 
+  // The seller accepted the Terms and Conditions (sections 5.2 and 5.6) for this listing.
+  const { error: acceptError } = await supabase.rpc("accept_legal", { p_docs: ["terms"], p_context: "sell", p_auction: auction.id });
+  if (acceptError) {
+    console.error("sell: recording the acceptance failed", acceptError);
+    await admin.from("auctions").delete().eq("id", auction.id).eq("seller_id", user.id).eq("status", "draft");
+    return { ok: false, error: "We couldn't save your listing. Check your connection and try again." };
+  }
+
   // The fake-listing checks' record (the seller adds documents and photos next).
   await admin.from("listing_verifications").upsert({ auction_id: auction.id, seller_id: user.id }, { onConflict: "auction_id", ignoreDuplicates: true });
 

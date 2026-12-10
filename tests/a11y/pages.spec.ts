@@ -89,7 +89,7 @@ function sellDraft(step: number) {
       serviceHistory: [{ date: "2025-06", mileage: "11000", description: "Oil service", workshop: "BMW Tallinn" }],
       itemsIncluded: ["Second key"], sellerNotes: "Garaged.",
       damageSummary: "Rear bumper replaced at a main-dealer body shop after a car park scrape. Airbags did not deploy.",
-      videoUrl: "", startingBid: "60000", reserve: "70000", confirmed: false,
+      videoUrl: "", startingBid: "60000", reserve: "70000", confirmed: false, termsAccepted: false,
       dealerInspection: "yes", reportDealerName: "Demo BMW Centre", reportDealerCity: "Helsinki", reportDealerCountry: "FI",
       reportDate: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10), reportMileage: "11900",
       reportFiles: [{ path: `${ME}/3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f/aaaaaaaa-0000-4000-8000-000000000001.pdf`, name: "bmw-report.pdf" }],

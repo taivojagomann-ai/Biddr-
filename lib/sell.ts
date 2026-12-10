@@ -138,6 +138,8 @@ export interface SellInput extends OwnershipInput, DetailsInput, HistoryReportVa
   reportMileage: string;
   reportFiles: ReportFile[];
   confirmed: boolean;
+  /** Terms and Conditions sections 5.2 (seller warranties) and 5.6 (cancellation fee) accepted. */
+  termsAccepted: boolean;
 }
 
 export type SellField = Exclude<keyof SellInput, "photos" | "draftId"> | `photos.${PhotoSection}`;
@@ -156,6 +158,7 @@ export const FIELD_STEP: Record<SellField, StepId> = {
   reportDate: 5, reportMileage: 5, reportFiles: 5,
   historyReport: 5, historyFiles: 5, historyLink: 5, historyShareAllowed: 5,
   confirmed: 6,
+  termsAccepted: 6,
 };
 
 export function emptySellInput(draftId: string, country: Country | ""): SellInput {
@@ -174,6 +177,7 @@ export function emptySellInput(draftId: string, country: Country | ""): SellInpu
     reportDate: "", reportMileage: "", reportFiles: [],
     historyReport: "", historyFiles: [], historyLink: "", historyShareAllowed: false,
     confirmed: false,
+    termsAccepted: false,
   };
 }
 
@@ -468,6 +472,7 @@ export const sellerDetailsSchema = detailsSchema({ highlightsMin: HIGHLIGHTS_MIN
 
 export const confirmSchema = z.object({
   confirmed: z.literal(true, { errorMap: () => ({ message: "Tick the box to confirm before you submit." }) }),
+  termsAccepted: z.literal(true, { errorMap: () => ({ message: "Accept the Terms and Conditions to submit your listing." }) }),
 });
 
 function collect(error: z.ZodError, into: SellErrors) {

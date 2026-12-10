@@ -32,6 +32,9 @@ test.describe("sign in and profile", () => {
     await page.getByLabel("Country", { exact: true }).selectOption("DE");
     await page.getByLabel("Phone", { exact: true }).fill("+49 151 2345 6789");
     await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByText("Accept the Terms and Conditions and the Privacy Policy to continue.")).toBeVisible();
+    await page.getByLabel(/I am 18 or older and I accept the Terms and Conditions/).check();
+    await page.getByRole("button", { name: "Save and continue" }).click();
     await expect(page).toHaveURL(/\/sell$/);
 
     // Saved values reload.
@@ -95,6 +98,7 @@ test.describe("sign in and profile", () => {
     await page.getByLabel("Username").fill("No Spaces!");
     await page.getByLabel("Full name").fill("Test Person");
     await page.getByLabel("Phone", { exact: true }).fill("12345");
+    await page.getByLabel(/I am 18 or older and I accept the Terms and Conditions/).check();
     await save.click();
     await expect(page.getByText("Use 3–24 lowercase letters, numbers or _.")).toBeVisible();
     await expect(page.getByText("Choose your country.")).toBeVisible();

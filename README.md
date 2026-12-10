@@ -260,6 +260,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0041_support_internal_notes.sql` | Internal notes in support conversations: `support_messages.internal` (the assistant chat, for admins only); the member read policy excludes them | Run before deploying this version |
 | `0042_support_note_fix.sql` | Admin note on conversations started from the assistant: `support_messages.chat_id` (the chat behind the note, admins read it while kept); existing notes rewritten to "Started from the Biddr assistant" | Run before deploying this version |
 | `0043_business_sellers.sql` | Business sellers: `business_profiles` (private: owner and admins), the private `business-uploads` bucket (authorisation file), `auctions.vat_treatment` (since unused), three new notification types | Run before deploying this version |
+| `0045_legal_acceptance.sql` | Legal acceptances (DECISIONS.md point 21): `legal_documents`, `legal_acceptances`, `legal_status()`, `accept_legal()`, `acknowledge_withdrawal()`, the `WITHDRAWAL_ACK_REQUIRED` trigger on `bids`, auction snapshot columns; `current_bidding_terms_version()` now returns the latest published Bidding Terms | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 
@@ -387,22 +388,13 @@ This is enforced in the database, not only in the UI:
 
 The bid dialog walks people through the steps in order: sign in, finish profile, "Before your first bid" (terms), card hold, confirm bid. It skips any step that's already done. The profile page shows when the terms were accepted, and which version.
 
-The terms text is a placeholder at `/terms/bidding` until the real terms are written with a lawyer.
+### Legal documents and acceptances
+The Terms and Conditions, Bidding Terms and Privacy Policy are recorded in `legal_documents` (when each text was published and from when it applies); who accepted what is in `legal_acceptances` (sign-up, listing, first bid, change of text, and the per-auction confirmation of Bidding Terms section 7). Nothing is shown to visitors as a version label.
 
-### Changing the terms version
-The version lives in one place: the database function `current_bidding_terms_version()`. To make everyone accept again, for example when the real terms replace the draft:
-
-1. Update `/terms/bidding` with the new text.
-2. Run this in the Supabase SQL Editor, with the new version string:
-
-   ```sql
-   create or replace function public.current_bidding_terms_version()
-   returns text language sql stable as $$
-     select '2027-01-final'::text
-   $$;
-   ```
-
-From then on, everyone who accepted an older version sees the terms step again before their next bid, and the database refuses their bids until they accept. Nothing else needs to change: the page, the dialog and the checks all read the version from this function.
+- **Sign-up:** one box on the profile setup page (Terms, Privacy Policy, 18+).
+- **Listing:** a required box in the last step of the sell form (Terms, seller warranties, cancellation fee).
+- **Bidding:** "Before your first bid" (Bidding Terms, 18+), and once per auction the section 7 box in the bid dialog (the database refuses the bid without it; a confirmation email is sent when email is set up).
+- **Changes:** open **Admin → Legal** and record the publication: "From now" or "In 15 days, with an email notice to members". From the date it applies, members who haven't accepted it get a dialog they must accept to keep using the site. Bidding Terms changes ask again at the next bid.
 
 ## Notifications
 

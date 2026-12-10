@@ -138,6 +138,7 @@ test.describe("sell form: Make", () => {
     const vin = randomVin();
     await fillSellForm(page, { make: "Zenvo", otherMake: true, model: "TSR-S", vin });
     await page.getByLabel("I confirm the information is accurate and I have the right to sell this car.").check();
+    await page.getByLabel(/I have read and accept the Terms and Conditions/).check();
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByRole("heading", { name: "Thanks, your car is submitted" })).toBeVisible({ timeout: 30_000 });
 

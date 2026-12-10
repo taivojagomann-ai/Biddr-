@@ -77,6 +77,7 @@ export function ReviewStep({
   stepsWithErrors,
   onEdit,
   onConfirm,
+  onAcceptTerms,
   onPreview,
 }: {
   values: SellValues;
@@ -85,6 +86,7 @@ export function ReviewStep({
   stepsWithErrors: ReadonlySet<StepId>;
   onEdit: (step: StepId) => void;
   onConfirm: (v: boolean) => void;
+  onAcceptTerms: (v: boolean) => void;
   /** Opens the full-page preview of the listing. */
   onPreview: () => void;
 }) {
@@ -97,6 +99,7 @@ export function ReviewStep({
   const reportKm = num(values.reportMileage);
   const cover = photos.exterior[0];
   const confirmId = fieldId("confirmed");
+  const termsId = fieldId("termsAccepted");
 
   return (
     <section>
@@ -275,6 +278,32 @@ export function ReviewStep({
         </label>
         <div className="mt-1.5">
           <FieldError id={`${confirmId}-error`} error={errors.confirmed} />
+        </div>
+        <label
+          className={cn(
+            "mt-3 flex cursor-pointer items-start gap-3 rounded-lg border bg-panel p-4 text-sm",
+            errors.termsAccepted ? "border-signal" : "border-line",
+          )}
+        >
+          <input
+            id={termsId}
+            type="checkbox"
+            checked={values.termsAccepted}
+            onChange={(e) => onAcceptTerms(e.target.checked)}
+            aria-invalid={errors.termsAccepted ? true : undefined}
+            aria-describedby={errors.termsAccepted ? `${termsId}-error` : undefined}
+            className="mt-0.5 size-4 shrink-0 accent-[#FF5500]"
+          />
+          <span>
+            I have read and accept the{" "}
+            <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-signal">
+              Terms and Conditions
+            </a>
+            , including the seller warranties (section 5.2) and the seller cancellation fee (section 5.6).
+          </span>
+        </label>
+        <div className="mt-1.5">
+          <FieldError id={`${termsId}-error`} error={errors.termsAccepted} />
         </div>
         <p className="mt-4 text-sm text-mute">
           <span className="font-semibold text-chalk">After you submit:</span>{" "}
