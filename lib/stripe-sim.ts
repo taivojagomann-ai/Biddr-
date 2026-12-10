@@ -108,7 +108,8 @@ function paymentIntent(id: string, fields: Record<string, unknown>) {
     id,
     object: "payment_intent",
     currency: "eur",
-    client_secret: `${id}_secret_e2e`,
+    // Stripe.js refuses a client secret that isn't pi_<letters and digits>_secret_<…>; the simulator's ids have underscores.
+    client_secret: `pi_${id.replace(/[^A-Za-z0-9]/g, "")}_secret_e2e`,
     metadata: {},
     latest_charge: null,
     last_payment_error: null,
