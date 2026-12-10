@@ -245,8 +245,7 @@ test.describe("on the auction page", () => {
 
   test("buyers are private persons: the bidding terms say so", async ({ page }) => {
     await page.goto("/terms/bidding");
-    await expect(page.getByText("You bid and buy as a private person.")).toBeVisible();
-    await expect(page.getByText("Prices from business sellers include VAT where it applies.")).toBeVisible();
+    await expect(page.getByText(/bid as a private individual, not for business purposes/)).toBeVisible();
   });
 });
 

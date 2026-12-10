@@ -1224,13 +1224,14 @@ test.describe("consistency with DECISIONS.md", () => {
     expect(options.slice(1).sort()).toEqual(["Estonia", "Latvia", "Lithuania"]);
   });
 
-  test("no seller fee, no Baltic time, and the legal pages are marked drafts", async ({ page }) => {
+  test("no seller fee, no Baltic time, and the legal pages are published texts", async ({ page }) => {
     await page.goto("/how-it-works");
     await expect(page.getByText(/seller fee|to be confirmed/i)).toHaveCount(0);
     await expect(page.getByText(/pay for the car directly to the seller/)).toBeVisible();
-    for (const path of ["/terms", "/privacy", "/terms/bidding"]) {
+    for (const [path, heading] of [["/terms", "Terms and Conditions"], ["/privacy", "Privacy Policy"], ["/terms/bidding", "Bidding Terms"]] as const) {
       await page.goto(path);
-      await expect(page.getByRole("note")).toContainText("Draft");
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      await expect(page.getByRole("note")).toHaveCount(0);
     }
     await page.goto("/");
     await expect(page).toHaveTitle(/^(?!.*Baltic).*$/);

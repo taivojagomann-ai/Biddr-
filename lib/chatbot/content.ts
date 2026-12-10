@@ -26,7 +26,7 @@ const sources = () => {
   return [
     { title: "How it works (biddr page /how-it-works)", path: join(ROOT, "content", "generated", "how-it-works.md") },
     { title: "FAQ", path: join(ROOT, "content", "faq.md") },
-    ...legalFiles.map((f) => ({ title: `Legal draft: ${f.replace(/\.md$/, "")}`, path: join(legal, f) })),
+    ...legalFiles.map((f) => ({ title: `Legal text: ${f.replace(/\.md$/, "")}`, path: join(legal, f) })),
     { title: "Biddr's public rules (from the product decisions)", path: join(ROOT, "DECISIONS.md"), filter: publicRules },
   ];
 };

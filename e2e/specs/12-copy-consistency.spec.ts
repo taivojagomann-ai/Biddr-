@@ -141,7 +141,7 @@ test.describe("copy consistency", () => {
   });
 
   test("bidding numbers are exactly a hold of the buyer fee plus 20%, 5% premium (€350 to €3,500), 2 minutes and 7 days", async ({ page }) => {
-    // The full bidding terms are still a marked draft, so only How it works must state every number.
+    // Only How it works must state every number; the Bidding Terms are checked for the numbers they do name.
     for (const path of ["/how-it-works", "/about", "/terms/bidding", "/", "/sell"]) {
       await page.goto(path);
       const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
