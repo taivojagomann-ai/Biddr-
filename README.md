@@ -264,6 +264,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0046_publish_legal_texts.sql` | First publication of the three legal texts (one `legal_documents` row each, applying now; skipped for a document that already has one) | Run before deploying this version; every member then accepts the Terms and Privacy Policy once |
 | `0047_cancellation_fee.sql` | Seller cancellation fee (Terms 5.6): `cancellation_cases`, `cancellation_events`, `cancellation_exceptions`, `cancellation_fee_for()`, `seller_fee_blocked()` with `FEE_BLOCKED` triggers on listings and bids, VAT settings, four notification types, daily job `cancellation-fee-job` (needs the app URL and `CRON_SECRET` in Vault, like the other jobs) | Run before deploying this version |
 | `0048_listing_reports.sql` | `listing_reports` (Report this listing, Terms 14; service role writes, reporters read their own) and `profiles.identity_selfie_consent_at` (Privacy 3) | Run before deploying this version |
+| `0049_void_bids.sql` | Auction integrity (Terms 13): `voided_bids`, `admin_cancel_bid()` (service role), `auctions.result_voided_*`, notification types `bid_cancelled` and `result_voided` | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 
@@ -408,6 +409,9 @@ Terms section 5.6, DECISIONS.md point 23. **Admin → Cancellations** lists the 
 - **No fee payable:** "Waive" records one of the exceptions in the Terms (outside the seller's control, the buyer failed, Biddr confirmed in writing) with a reason; an issued invoice is cancelled with a credit note.
 - **Reminders and the block:** the daily job `/api/cancellations/process` (pg_cron `cancellation-fee-job`, 06:17 UTC) sends a reminder on day 7 and an overdue notice from day 15. Once the invoice is past due, the seller can't create listings, bid or buy a premium seat until it is marked paid (the database says `FEE_BLOCKED`). Account, messages and ongoing sales stay open.
 - **VAT** on the fee: the car's country (default) or one fixed rate, in Admin → Cancellations.
+
+### Cancelling a bid, voiding a result
+Terms section 13, DECISIONS.md point 25. On **Admin → auction**: under **Bids**, "Cancel this bid" (live auctions) with a reason and a message to the bidder; under **Status**, "Declare the result void" (sold or reserve not met) with a reason and message, optionally creating a new draft. Both are logged. Cancelled bids are listed under Bids and kept in `voided_bids`. A result can't be voided after the buyer fee was paid: refund it in Payments first.
 
 ## Notifications
 

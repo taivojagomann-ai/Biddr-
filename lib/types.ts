@@ -107,6 +107,9 @@ export interface Auction {
   premium_seat_source?: "paid" | "admin" | null;
   /** 0039: the window to agree a sale after the auction (reserve not met), and how it ended. */
   post_auction_until?: string | null;
+  result_voided_at?: string | null;
+  result_void_reason?: string | null;
+  result_void_note?: string | null;
   post_auction_closed_at?: string | null;
   post_auction_close_reason?: string | null;
   /** 0039: how a sold car was sold, at what price, to whom ('auction': the winning bid). */
@@ -279,6 +282,7 @@ export type NotificationType =
   | "support_handover" | "support_message" | "support_reply" | "chatbot_budget"
   | "business_submitted" | "business_checked" | "business_needs_changes"
   | "hold_renewal_needed"
+  | "bid_cancelled" | "result_voided"
   | "cancellation_fee_invoiced" | "cancellation_fee_reminder" | "cancellation_fee_overdue" | "cancellation_fee_paid";
 
 /** A row of public.notifications (0009) with the car title joined in. */
