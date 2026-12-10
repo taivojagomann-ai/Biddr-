@@ -5,7 +5,7 @@ import { jsonError, markHoldAuthorized } from "@/lib/holds";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9]+$/) });
+const Body = z.object({ paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9_]+$/) });
 
 /** Called by the client right after confirmPayment. Never trusts the client's status: re-reads from Stripe. */
 export async function POST(req: Request): Promise<Response> {

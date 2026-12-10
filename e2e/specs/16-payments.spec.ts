@@ -46,7 +46,7 @@ test.describe("webhooks", () => {
     await service().from("bid_holds").update({ status: "pending" }).eq("stripe_payment_intent_id", pi);
 
     const object = {
-      id: pi, object: "payment_intent", status: "requires_capture", amount_capturable: 50_000, currency: "eur",
+      id: pi, object: "payment_intent", status: "requires_capture", amount_capturable: 350_000, currency: "eur",
       metadata: { kind: "bid_hold", auction_id: a.id, user_id: bidder.id },
     };
     const first = await sendWebhook(request, "payment_intent.amount_capturable_updated", object);
