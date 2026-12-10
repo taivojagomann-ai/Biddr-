@@ -184,6 +184,10 @@ export async function verifyIdentity(input?: unknown): Promise<VerifyResult> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return SESSION_EXPIRED;
   const returnTo = z.object({ returnTo: z.string().max(200) }).safeParse(input);
+  // Privacy Policy section 3: comparing a selfie with the document rests on explicit consent, given before Stripe opens.
+  const consent = z.object({ selfieConsent: z.literal(true) }).safeParse(input);
+  if (!consent.success) return { ok: false, error: "Tick the box to agree to the selfie check before you continue." };
+  await getAdminSupabase().from("profiles").update({ identity_selfie_consent_at: new Date().toISOString() }).eq("id", user.id);
   // The address the member is on right now (Next checks that a server action's Origin matches its host).
   const h = headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");

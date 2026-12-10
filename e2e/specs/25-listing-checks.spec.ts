@@ -102,6 +102,7 @@ function writeIdentity(userId: string, r: Record<string, string>) {
 /** "Start" on the identity row: Stripe's page (simulated), where the seller submits the documents. */
 async function startIdentity(page: Page, seller: TestUser) {
   writeIdentity(seller.id, { status: "processing" });
+  await row(page, "identity").getByRole("checkbox", { name: /selfie of me is compared/ }).check();
   await row(page, "identity").getByRole("button", { name: "Start" }).click();
   await expect(page).toHaveURL(/\/verify\?identity=return/);
   await expect(row(page, "identity")).toHaveAttribute("data-state", "added");

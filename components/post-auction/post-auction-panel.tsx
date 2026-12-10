@@ -19,6 +19,7 @@ import { formatEur, formatTimeLeft, formatTimeLeftSpoken } from "@/lib/format";
 import {
   OFFER_STATUS_TEXT,
   POST_AUCTION_MAX_OFFERS,
+  OFF_PLATFORM_NOTICE,
   POST_AUCTION_RULE,
   TURN_STATUS_TEXT,
   type PostAuctionView,
@@ -228,6 +229,7 @@ export function PostAuctionPanel({
             . {seller ? "You negotiate with one bidder at a time, highest first." : null}
           </p>
           <p className="rounded-md border border-line bg-asphalt/60 px-3 py-2 text-sm font-semibold">{POST_AUCTION_RULE}</p>
+          <p className="text-xs text-mute">{OFF_PLATFORM_NOTICE}</p>
         </>
       )}
 

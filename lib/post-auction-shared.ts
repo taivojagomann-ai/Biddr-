@@ -12,6 +12,9 @@ export const POST_AUCTION_BIDDERS = 3;
 /** A buyer with no saved card has this long to add one and pay the premium. */
 export const POST_AUCTION_CARD_HOURS = 48;
 
+/** Terms and Conditions section 6: a sale outside Biddr within 6 months after the auction still carries the buyer fee. */
+export const OFF_PLATFORM_NOTICE =
+  "If you sell or buy this car outside Biddr within 6 months after the auction ends, the buyer fee is still payable (Terms and Conditions, section 6).";
 export const POST_AUCTION_RULE = "During these 7 days, selling or buying this car outside Biddr between you isn't allowed.";
 export const POST_AUCTION_SOLD_LABEL = "Sold after the auction";
 

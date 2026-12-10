@@ -204,7 +204,7 @@ The site targets WCAG 2.2 AA. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for what 
 
 ## Environment variables
 
-See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GOOGLE_VISION_API_KEY` and the `CHATBOT_*` settings are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.ee`) must be set in Vercel for share links and link previews.
+See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GOOGLE_VISION_API_KEY` and the `CHATBOT_*` settings are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.org`) must be set in Vercel for share links and link previews.
 
 ## Setup
 
@@ -263,6 +263,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0045_legal_acceptance.sql` | Legal acceptances (DECISIONS.md point 21): `legal_documents`, `legal_acceptances`, `legal_status()`, `accept_legal()`, `acknowledge_withdrawal()`, the `WITHDRAWAL_ACK_REQUIRED` trigger on `bids`, auction snapshot columns; `current_bidding_terms_version()` now returns the latest published Bidding Terms | Run before deploying this version |
 | `0046_publish_legal_texts.sql` | First publication of the three legal texts (one `legal_documents` row each, applying now; skipped for a document that already has one) | Run before deploying this version; every member then accepts the Terms and Privacy Policy once |
 | `0047_cancellation_fee.sql` | Seller cancellation fee (Terms 5.6): `cancellation_cases`, `cancellation_events`, `cancellation_exceptions`, `cancellation_fee_for()`, `seller_fee_blocked()` with `FEE_BLOCKED` triggers on listings and bids, VAT settings, four notification types, daily job `cancellation-fee-job` (needs the app URL and `CRON_SECRET` in Vault, like the other jobs) | Run before deploying this version |
+| `0048_listing_reports.sql` | `listing_reports` (Report this listing, Terms 14; service role writes, reporters read their own) and `profiles.identity_selfie_consent_at` (Privacy 3) | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 
@@ -441,7 +442,7 @@ Opening a question or answer goes to the auction page at `#comment-<id>`. The co
 - **Share** opens the phone's share sheet. On other devices it shows Copy link, Facebook, WhatsApp, X and Email.
 - **Link previews.** Auction pages have Open Graph and Twitter tags and a generated 1200×630 preview image (`app/auctions/[id]/opengraph-image.tsx`). The image shows the cover photo, the title and the result, and demo listings are marked "Demo listing".
 
-**Set `NEXT_PUBLIC_SITE_URL` in Vercel** (Project → Settings → Environment Variables), e.g. `https://biddr.ee`, then redeploy. Shared links and preview images use it to build absolute URLs. Without it, previews fall back to Vercel's deployment URL, and local development uses `http://localhost:3000`.
+**Set `NEXT_PUBLIC_SITE_URL` in Vercel** (Project → Settings → Environment Variables), e.g. `https://biddr.org`, then redeploy. Shared links and preview images use it to build absolute URLs. Without it, previews fall back to Vercel's deployment URL, and local development uses `http://localhost:3000`.
 
 ## Search (home page)
 
@@ -494,9 +495,9 @@ Click **Remove demo data**, then set `ENABLE_DEMO_DATA` to `false` (or delete it
 Sign-in uses Supabase Auth with Google and email (a magic link plus a 6-digit code in the same email). Every flow lands on `/auth/callback`, which sends users without a username or country to `/account/setup`.
 
 1. **Redirect URLs.** Authentication → URL Configuration:
-   - Site URL: your production URL, e.g. `https://biddr.ee`.
+   - Site URL: your production URL, e.g. `https://biddr.org`.
    - Redirect URLs, add all of:
-     - `https://biddr.ee/auth/callback` (production)
+     - `https://biddr.org/auth/callback` (production)
      - `https://*-<your-vercel-team>.vercel.app/auth/callback` (Vercel previews)
      - `http://localhost:3000/auth/callback` (local)
 

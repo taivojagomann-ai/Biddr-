@@ -61,7 +61,7 @@ The automated suite (`npm run test:a11y`) runs 110 checks, desktop and phone. Al
 - **The video embed** can be partly under the phone bid bar when it gets focus. The keyboard test skips iframes: in the offline test browser the YouTube player can't load, so there is no control inside it to focus and scroll into view. That meets 2.4.11 (it's never entirely hidden); smaller controls are always fully visible.
 - **Text spacing (1.4.12)** and **200% text-only zoom** haven't been tested automatically. Layouts use relative units, and the 320 px reflow test covers zooming the whole page.
 - **Date and time pickers** in the admin follow the browser's locale, not en-GB.
-- **Placeholders** to fill before launch: the support email and company details (`lib/site.ts`), and the Terms and Privacy pages. The "Help and contact" link is `mailto:[support email]` until then.
+- **Placeholders** to fill before launch: the company details (`lib/site.ts`), and the Terms and Privacy pages.
 - **"Confirm your card once"** on the home page: the card hold is placed once per car you bid on, and the line under that step says so.
 
 ## How to run the test

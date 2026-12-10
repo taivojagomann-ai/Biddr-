@@ -18,7 +18,7 @@ function writeIdentity(userId: string, result: Record<string, string>) {
 }
 
 async function identityOf(userId: string) {
-  const { data } = await service().from("profiles").select("identity_status, identity_session_id, identity_verified_name").eq("id", userId).single();
+  const { data } = await service().from("profiles").select("identity_status, identity_session_id, identity_verified_name, identity_selfie_consent_at").eq("id", userId).single();
   return data!;
 }
 
@@ -35,16 +35,22 @@ test.describe("identity on the profile", () => {
     await expectAccessible(page, "Profile: identity");
 
     // Closed Stripe's page without finishing: back on the profile, nothing is stuck.
-    await section.getByRole("button", { name: "Verify your identity" }).click();
+    const verify = section.getByRole("button", { name: "Verify your identity" });
+    // The selfie check needs explicit consent first (Privacy Policy section 3).
+    await expect(verify).toBeDisabled();
+    await section.getByRole("checkbox", { name: /selfie of me is compared/ }).check();
+    await verify.click();
     await expect(page).toHaveURL(/\/account\/setup\?identity=return/);
     await expect(section.locator("[data-identity-state]")).toHaveAttribute("data-identity-state", "unfinished");
     await expect(section).toContainText("You started the identity check but didn't finish it.");
     const started = await identityOf(seller.id);
     expect(started.identity_status).toBe("none");
     expect(started.identity_session_id).toMatch(/^vs_e2e_/);
+    expect(started.identity_selfie_consent_at).not.toBeNull();
 
     // Continue, and this time submit the documents: Stripe is checking them.
     writeIdentity(seller.id, { status: "processing" });
+    await section.getByRole("checkbox", { name: /selfie of me is compared/ }).check();
     await section.getByRole("button", { name: "Continue identity check" }).click();
     await expect(page).toHaveURL(/\/account\/setup\?identity=return/);
     await expect(section.locator("[data-identity-state]")).toHaveAttribute("data-identity-state", "checking");
