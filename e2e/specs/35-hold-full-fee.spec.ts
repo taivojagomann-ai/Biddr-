@@ -118,7 +118,7 @@ test.describe("the hold route", () => {
     expect(await res.json()).toEqual({ status: "authorized", amountEur: 720, increased: true });
     const row = await holdOf(user.id, a.id);
     expect(row).toMatchObject({ amount: 720, status: "authorized", pending_payment_intent_id: null, stale_payment_intent_id: null });
-    expect(row.stripe_payment_intent_id).toMatch(/^pi_e2e_new_hold_ok_amt720_/);
+    expect(row.stripe_payment_intent_id).toMatch(/^pi_e2enewholdokamt720x/);
     // The member can still bid with it.
     expect((await bidWithoutTopUp(user, a.id, 12_000)).error).toBeNull();
   });
@@ -172,7 +172,7 @@ test.describe("renewal", () => {
     const user = await holder(a.id, old, 720, { capture_before: new Date(Date.now() + 3_600_000).toISOString() });
     expect((await renew(request)).status()).toBe(200);
     const row = await holdOf(user.id, a.id);
-    expect(row.stripe_payment_intent_id).toMatch(/^pi_e2e_new_hold_ok_amt720_/);
+    expect(row.stripe_payment_intent_id).toMatch(/^pi_e2enewholdokamt720x/);
     expect(row).toMatchObject({ amount: 720, status: "authorized", reauth_failed_at: null });
     expect(await notificationsFor(user, "hold_renewal_needed")).toHaveLength(0);
   });

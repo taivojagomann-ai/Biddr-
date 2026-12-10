@@ -108,8 +108,7 @@ function paymentIntent(id: string, fields: Record<string, unknown>) {
     id,
     object: "payment_intent",
     currency: "eur",
-    // Stripe.js refuses a client secret that isn't pi_<letters and digits>_secret_<…>; the simulator's ids have underscores.
-    client_secret: `pi_${id.replace(/[^A-Za-z0-9]/g, "")}_secret_e2e`,
+    client_secret: `${id}_secret_e2e`,
     metadata: {},
     latest_charge: null,
     last_payment_error: null,
@@ -201,7 +200,7 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     const userId = hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : "";
     return json(identitySession(id, identitySessions.get(id) ?? { user_id: userId }));
   }
-  const piMatch = /^\/v1\/payment_intents\/(pi_e2e_[A-Za-z0-9_]+)(\/(capture|cancel|confirm|increment_authorization))?$/.exec(path);
+  const piMatch = /^\/v1\/payment_intents\/(pi_e2e[A-Za-z0-9_]+)(\/(capture|cancel|confirm|increment_authorization))?$/.exec(path);
 
   if (piMatch) {
     const id = piMatch[1]!;
@@ -277,7 +276,8 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
   if (method === "POST" && path === "/v1/payment_intents" && body.get("metadata[kind]") === "bid_hold") {
     const cents = Number(body.get("amount") ?? 0);
     const pm = body.get("payment_method");
-    const id = `pi_e2e_new_hold_${pm === "pm_e2e_ok" ? "ok_" : ""}amt${Math.round(cents / 100)}_${Date.now().toString(36)}${counter++}`;
+    // No underscores after pi_: Stripe.js refuses a client secret whose id isn't letters and digits (the bid dialog mounts its card form with it).
+    const id = `pi_e2enewhold${pm === "pm_e2e_ok" ? "ok" : ""}amt${Math.round(cents / 100)}x${Date.now().toString(36)}${counter++}`;
     const metadata = { ...metadataOf(body), ...(pm ? { pm } : {}) };
     if (pm === "pm_e2e_authreq" || pm === "pm_e2e_declined") {
       const authreq = pm === "pm_e2e_authreq";
@@ -347,12 +347,12 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     }
   }
 
-  if (method === "GET" && path === "/v1/refunds" && (url.searchParams.get("charge") ?? "").startsWith("ch_pi_e2e_")) {
+  if (method === "GET" && path === "/v1/refunds" && (url.searchParams.get("charge") ?? "").startsWith("ch_pi_e2e")) {
     const charge = url.searchParams.get("charge")!;
     const data = refundsOf(charge).map((r) => ({ id: r.id, object: "refund", amount: r.amount, charge, status: "succeeded", created: Math.floor(Date.now() / 1000) }));
     return json({ object: "list", data, has_more: false, url: "/v1/refunds" });
   }
-  if (method === "POST" && path === "/v1/refunds" && (body.get("payment_intent") ?? "").startsWith("pi_e2e_")) {
+  if (method === "POST" && path === "/v1/refunds" && (body.get("payment_intent") ?? "").startsWith("pi_e2e")) {
     return json({
       id: `re_e2e_${Date.now().toString(36)}${counter++}`,
       object: "refund",
