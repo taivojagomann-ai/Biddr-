@@ -3,7 +3,7 @@
 // a11y suite (node tests/mocks/anthropic-chat.mjs, port 54331). No real key, network or cost.
 //
 // It answers only from what the app sent in the system prompt, so a test can tell the
-// content was loaded: the hold amount, the premium and the links come from <biddr_content>.
+// content was loaded: the card hold, the premium and the links come from <biddr_content>.
 // Triggers in the user's last message:
 //   bid / bidding / hold      the card hold, from the content
 //   cost / buy / premium      the buyer's premium, from the content
@@ -37,8 +37,7 @@ function answerFor(body) {
   }
   if (/weather|poem|recipe/.test(q) && has("Only answer questions about Biddr")) return { text: "I can only help with questions about Biddr." };
   if (/\bbid|hold/.test(q)) {
-    const hold = /refundable (€[\d,]+) hold/.exec(system)?.[1];
-    if (hold) return { text: `Before your first bid on a car, Biddr places a refundable ${hold} hold on your card. It isn't a charge. See [The card hold](/how-it-works#card-hold).` };
+    if (/refundable hold/.test(system)) return { text: "Before your first bid on a car, Biddr places a refundable hold on your card for the buyer's premium. It isn't a charge. See [The card hold](/how-it-works#card-hold)." };
   }
   if (/cost|buy|premium/.test(q)) {
     const m = /(\d+)% buyer's premium to Biddr\. The premium is at least (€[\d,]+) and at most (€[\d,]+)/.exec(system);
