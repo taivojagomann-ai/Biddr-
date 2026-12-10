@@ -186,7 +186,7 @@ test.describe("keyboard only", () => {
     });
     await step({ "sell-startingBid": "30000", "name:dealerInspection": second });
     await expect(page.getByRole("heading", { name: "Review" })).toBeVisible();
-    await step({ "sell-confirmed": space }, "Submit for review");
+    await step({ "sell-confirmed": space, "sell-termsAccepted": space }, "Submit for review");
     await expect(page.getByRole("heading", { name: "Thanks, your car is submitted" })).toBeVisible({ timeout: 30_000 });
     const { data } = await service().from("auctions").select("status").eq("vin", vin).single();
     expect(data?.status).toBe("draft");
