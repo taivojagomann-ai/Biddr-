@@ -43,6 +43,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// The Privacy Policy names the European Commission (Standard Contractual Clauses): not a fee.
+const EU_COMMISSION = "European Commission";
 const PAGES = ["/", "/?status=upcoming", "/?status=past", "/how-it-works", "/about", "/terms", "/terms/bidding", "/privacy", "/login"];
 
 test.describe("copy consistency", () => {
@@ -69,7 +71,7 @@ test.describe("copy consistency", () => {
           // Code comments explain the rules (for example "no partner workshops"); only shipped text counts.
           if (/^\s*(--|\/\/|\*|\/\*)/.test(line)) return;
           // The one place "commission" is right: the affiliate disclosure under the carVertical link (a commission Biddr may get from carVertical, never a fee for sellers or buyers).
-          const text = line.replaceAll(AFFILIATE_DISCLOSURE, "");
+          const text = line.replaceAll(AFFILIATE_DISCLOSURE, "").replaceAll(EU_COMMISSION, "");
           for (const [re, why] of FORBIDDEN) if (re.test(text)) hits.push(`${file}:${i + 1} (${why}): ${line.trim().slice(0, 120)}`);
         });
     }
@@ -115,7 +117,7 @@ test.describe("copy consistency", () => {
       inspection: { dealer: "Demo Audi Zentrum, Hamburg", date: "2026-11-01", highlights: ["Brakes good", "Tyres good", "No leaks"] },
     });
     const check = async (label: string) => {
-      const html = await page.content();
+      const html = (await page.content()).replaceAll(EU_COMMISSION, "");
       for (const [re, why] of FORBIDDEN) expect(html, `${label}: ${why}`).not.toMatch(re);
       expect(await page.title(), `${label}: title`).not.toMatch(/baltic/i);
     };

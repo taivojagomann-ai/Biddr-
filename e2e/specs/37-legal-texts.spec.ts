@@ -35,7 +35,8 @@ for (const d of DOCS) {
       expect(found, `missing or out of order: ${line.slice(0, 80)}`).toBeGreaterThanOrEqual(0);
       at = found + line.length;
     }
-    expect(text).not.toMatch(/\bversion\b|\bdraft\b/i);
+    // No version label or draft note (the texts themselves may use the words).
+    expect(text).not.toMatch(/Version:|Draft\./);
     await expect(page.locator("main a[href^='mailto:']").first()).toBeVisible();
   });
 }
