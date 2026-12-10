@@ -24,7 +24,7 @@ test.describe("cancelling a bid", () => {
     const bids = page.locator("#bids");
     await bids.getByRole("button", { name: /Cancel this bid of .*6,000/ }).click();
     await bids.getByRole("button", { name: "Cancel the bid and tell the bidder" }).click();
-    await expect(bids.getByText("Choose a reason.")).toBeVisible();
+    await expect(bids.getByRole("alert").getByText("Choose a reason.")).toBeVisible();
     await bids.getByLabel("Reason (Terms section 13)").selectOption("manipulation_or_fraud");
     await bids.getByLabel("Message (the people affected see it)").fill("This bid came from an account linked to the seller.");
     await bids.getByRole("button", { name: "Cancel the bid and tell the bidder" }).click();
