@@ -3,15 +3,17 @@ import { ensureInvoice, issueMissingInvoices } from "@/lib/invoice/issue";
 import { ensureReceipt, issueMissingReceipts } from "@/lib/receipts/issue";
 import Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { HOLD_AMOUNT_EUR, stripe } from "@/lib/stripe";
+import { stripe } from "@/lib/stripe";
 
 /**
  * The winner pays the buyer's premium (DECISIONS.md point 5 and 11). For each
  * buyer_payments row:
- *  1. Capture min(premium, €500) from the winner's card hold, if it's still valid
- *     (a partial capture releases the rest of the hold).
- *  2. Charge whatever is left (premium above €500, or the full premium when the
- *     hold expired or was released) off-session to the card saved with the hold.
+ *  1. Capture min(premium, what the hold holds) from the winner's card hold, if it's still
+ *     valid (a partial capture releases the rest of the hold). Holds placed since 0044 cover
+ *     the whole premium; an older EUR 500 hold covers up to EUR 500.
+ *  2. Charge whatever is left (the part an old hold didn't cover, or the full premium when the
+ *     hold expired, was released or couldn't be renewed) off-session to the card saved with
+ *     the hold. That is only a fallback.
  *  3. Needs authentication → 'action_required' (72 hours to pay on the site);
  *     declined or no card → 'failed'; all done → 'paid'.
  * Idempotent: each attempt claims the row first, and Stripe calls carry
@@ -168,7 +170,7 @@ async function settle(admin: Admin, row: BuyerPaymentRow): Promise<BuyerPaymentS
       const hold = await stripe.paymentIntents.retrieve(row.hold_payment_intent_id);
       paymentMethod = typeof hold.payment_method === "string" ? hold.payment_method : (hold.payment_method?.id ?? null);
       if (hold.status === "requires_capture") {
-        const amount = Math.min(premiumCents, hold.amount_capturable || HOLD_AMOUNT_EUR * 100);
+        const amount = Math.min(premiumCents, hold.amount_capturable);
         const done = await stripe.paymentIntents.capture(
           hold.id,
           { amount_to_capture: amount, expand: ["latest_charge"] },

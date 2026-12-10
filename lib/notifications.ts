@@ -28,6 +28,7 @@ const TYPES: readonly NotificationType[] = [
   "post_auction_opened", "post_auction_turn", "post_auction_offer", "post_auction_accepted", "post_auction_declined", "post_auction_expiring", "post_auction_turn_passed", "post_auction_turn_ended", "post_auction_closed",
   "support_handover", "support_message", "support_reply", "chatbot_budget",
   "business_submitted", "business_checked", "business_needs_changes",
+  "hold_renewal_needed",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -248,6 +249,10 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       const reason = str(n.data.reason);
       return titled(`Your business profile needs changes${reason ? `: ${reason}` : ""}`);
     }
+    case "hold_renewal_needed":
+      return withTitle(
+        "We couldn't renew your card hold. Your bids stay, but you can't bid again on this car until you add a card. Open the car to do it.",
+      );
     case "chatbot_budget": {
       const spent = num(n.data.spent);
       const budget = num(n.data.budget);
@@ -408,6 +413,8 @@ export function notificationHref(n: NotificationRow): string {
     case "business_checked":
     case "business_needs_changes":
       return "/account/setup#business";
+    case "hold_renewal_needed":
+      return a ? `/auctions/${a}` : "/account/notifications";
     case "post_auction_opened":
     case "post_auction_turn":
     case "post_auction_offer":

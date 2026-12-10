@@ -49,11 +49,11 @@ test.describe("support assistant", () => {
     const ip = randomIp();
     const first = await chat(request, "How does bidding work?", { ip });
     expect(first.status).toBe(200);
-    expect(first.answer).toContain("refundable €500 hold");
+    expect(first.answer).toContain("refundable hold");
     expect(first.events.at(-1)).toMatchObject({ type: "done", turnsLeft: 19 });
     const rows = await messagesOf(first.chatId!);
     expect(rows.map((r) => r.role)).toEqual(["user", "assistant"]);
-    expect(rows[1]!.content).toContain("€500");
+    expect(rows[1]!.content).toContain("buyer's premium");
     expect(rows[1]!.model).toBe("claude-haiku-5-5");
     expect(rows[1]!.cache_read_tokens).toBeGreaterThan(0);
     expect(Number(rows[1]!.cost_eur)).toBeGreaterThan(0);

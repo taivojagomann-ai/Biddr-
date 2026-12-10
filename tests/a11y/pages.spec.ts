@@ -1427,7 +1427,7 @@ test.describe("support assistant", () => {
 
     await dialog.getByRole("button", { name: "How does bidding work?" }).click();
     const answer = dialog.locator('[data-chat-line="assistant"]').last();
-    await expect(answer).toContainText("refundable €500 hold");
+    await expect(answer).toContainText("refundable hold");
     await expect(answer.getByRole("link", { name: "The card hold" })).toHaveAttribute("href", "/how-it-works#card-hold");
     await expect(page.locator("[data-chat-announce]")).toHaveText(/^Biddr assistant: Before your first bid .+ See The card hold\.$/);
     await expectNoSeriousViolations(page, "Assistant with an answer");

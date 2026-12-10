@@ -91,6 +91,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   business_submitted: Building2,
   business_checked: Building2,
   business_needs_changes: Building2,
+  hold_renewal_needed: CreditCard,
   receipt_ready: Receipt,
 };
 

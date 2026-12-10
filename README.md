@@ -14,8 +14,9 @@ Browser (Next.js client components)
   ▼
 Next.js on Vercel
   ├─ Server Components: initial render of feed + auction page (RLS as the user)
-  ├─ /api/stripe/hold          create or resume the €500 manual-capture hold
-  ├─ /api/stripe/hold/confirm  re-read PaymentIntent from Stripe, record hold
+  ├─ /api/stripe/hold          create, resume or enlarge the manual-capture hold (the buyer fee on the bid plus 20%, at most €3,500)
+  ├─ /api/stripe/hold/confirm  re-read PaymentIntent from Stripe, record hold (or switch to the bigger one)
+  ├─ /api/stripe/reauthorize   job (every 15 min): renew holds that would lapse before the auction ends
   ├─ /api/stripe/webhook       backstop for the above + cancel/fail/capture events
   └─ /api/stripe/release       Vercel Cron: release losers' holds on closed auctions
   ▼
@@ -46,7 +47,7 @@ Supabase Postgres (source of truth)
 
 DECISIONS.md point 12. The car is paid to the seller outside Biddr; the buyer's premium (5%, €350–€3,500, `buyers_premium()`) is the only payment to Biddr.
 
-- **Settlement** (`lib/settlement.ts`, `/api/stripe/settle`, called when an auction is sold and every 5 minutes): captures min(premium, €500) from the winner's hold (partial capture), then charges any rest off-session to the card saved with the hold (`setup_future_usage: "off_session"`). If the hold expired or was released, the whole premium is charged to that card. Each attempt claims the row first and Stripe calls carry idempotency keys, so nothing is charged twice.
+- **Settlement** (`lib/settlement.ts`, `/api/stripe/settle`, called when an auction is sold and every 5 minutes): captures min(premium, what the hold holds) from the winner's hold (holds placed since migration 0044 cover the whole premium; older EUR 500 holds cover up to EUR 500), then charges any rest off-session to the card saved with the hold (`setup_future_usage: "off_session"`). If the hold expired, was released or couldn't be renewed, the whole premium is charged to that card. Each attempt claims the row first and Stripe calls carry idempotency keys, so nothing is charged twice.
 - **Outcomes:** `paid` (receipt stored; winner and seller notified), `action_required` (the bank wants the winner to confirm: 72 hours, `premium_due` notification), `failed` (reason stored; winner and admins notified). The winner pays `action_required` and `failed` premiums on **My purchases** → Complete payment (Stripe Payment Element, 3-D Secure; `/api/stripe/premium/intent` and `/confirm`, plus the `payment_intent.succeeded` webhook as backstop).
 - **Contact exchange:** after `paid`, My purchases shows the seller's full name, phone and email and My listings shows the winner's (`lib/contacts.ts`, read on the server for the two parties only).
 - **Admin → Payments** (`/admin/payments`): every premium with status filters, Stripe links, **Retry charge**, **Mark as cancelled** (with a reason) and **Refund premium** (Stripe refund of both parts, after a confirmation). All logged in `admin_actions`.

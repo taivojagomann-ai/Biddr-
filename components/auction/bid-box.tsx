@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Countdown } from "./countdown";
 import { InfoTip } from "@/components/info-tip";
-import { HELP, holdHelp } from "@/lib/help";
+import { CARD_HOLD_HELP, HELP } from "@/lib/help";
 import { ReserveBadge } from "./badges";
 import { PriceLocked } from "./price-locked";
 import { resultLabel, soldPrice } from "@/lib/price-visibility";
@@ -27,7 +27,6 @@ export interface BidUiState {
   justExtended: boolean;
   flash: boolean;
   initialNow: number;
-  holdEur: number;
   userId: string | null;
   watching: boolean;
   /** Seller's preview of an unpublished listing: nothing can be done yet. */
@@ -36,7 +35,7 @@ export interface BidUiState {
   contact?: ContactLink | null;
 }
 
-export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasOutbid, justExtended, flash, initialNow, holdEur, userId, watching, preview = false }: BidUiState) {
+export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasOutbid, justExtended, flash, initialNow, userId, watching, preview = false }: BidUiState) {
   // Demo listings look live but never take bids (place_bid refuses them too).
   const live = auction.status === "live" && !auction.is_demo && !preview;
   const minNext = minNextBid(auction);
@@ -159,9 +158,9 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           </Button>
 
           <p className="flex gap-2 text-xs text-mute">
-            <InfoTip topic={holdHelp(holdEur)} className="-mt-1" />
+            <InfoTip topic={CARD_HOLD_HELP} className="-mt-1" />
             <span>
-              Before your first bid we place a refundable {formatEur(holdEur)} hold on your card. It is released when the auction ends unless you win.{" "}
+              Before you bid we place a refundable hold on your card for the buyer&apos;s premium on your bid (plus a small buffer). It is released when the auction ends unless you win.{" "}
               <Link href="/how-it-works#bidding" className="inline-block py-1 text-chalk underline underline-offset-4 hover:text-signal">
                 How bidding works
               </Link>

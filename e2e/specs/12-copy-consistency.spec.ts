@@ -140,16 +140,17 @@ test.describe("copy consistency", () => {
     expect(await page.title()).toMatch(/^Biddr/);
   });
 
-  test("bidding numbers are exactly €500 hold, 5% premium (€350 to €3,500), 2 minutes and 7 days", async ({ page }) => {
+  test("bidding numbers are exactly a hold of the buyer fee plus 20%, 5% premium (€350 to €3,500), 2 minutes and 7 days", async ({ page }) => {
     // The full bidding terms are still a marked draft, so only How it works must state every number.
     for (const path of ["/how-it-works", "/about", "/terms/bidding", "/", "/sell"]) {
       await page.goto(path);
       const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
       if (path === "/how-it-works") {
-        for (const must of ["€500", "5%", "€350", "€3,500", "2 minutes"]) expect(text, `${path} mentions ${must}`).toContain(must);
+        for (const must of ["20%", "5%", "€350", "€3,500", "2 minutes"]) expect(text, `${path} mentions ${must}`).toContain(must);
       }
-      // Any hold amount or premium percentage named must be the decided one.
-      for (const m of text.matchAll(/€\s?([\d,]+)\s+(?:refundable\s+)?(?:card\s+)?hold/gi)) expect(m[1], `${path}: hold`).toBe("500");
+      // The hold is the buyer fee on the bid (Bidding Terms section 4): no fixed hold amount is named any more.
+      expect(text, `${path}: no fixed hold`).not.toMatch(/€\s?\d[\d,]*\s+(?:refundable\s+)?(?:card\s+)?hold/i);
+      // Any premium percentage named must be the decided one.
       for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s?%\s+buyer/gi)) expect(m[1], `${path}: premium`).toBe("5");
       for (const m of text.matchAll(/(?:last|final)\s+(\d+)\s+minutes?/gi)) expect(m[1], `${path}: anti-sniping`).toBe("2");
       for (const m of text.matchAll(/(?:at most|up to|maximum of)\s+(\d+)\s+days/gi)) expect(m[1], `${path}: duration`).toBe("7");

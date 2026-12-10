@@ -277,7 +277,8 @@ export type NotificationType =
   | "post_auction_opened" | "post_auction_turn" | "post_auction_offer" | "post_auction_accepted" | "post_auction_declined"
   | "post_auction_expiring" | "post_auction_turn_passed" | "post_auction_turn_ended" | "post_auction_closed"
   | "support_handover" | "support_message" | "support_reply" | "chatbot_budget"
-  | "business_submitted" | "business_checked" | "business_needs_changes";
+  | "business_submitted" | "business_checked" | "business_needs_changes"
+  | "hold_renewal_needed";
 
 /** A row of public.notifications (0009) with the car title joined in. */
 export interface NotificationRow {
@@ -309,5 +310,8 @@ export interface HoldResponse {
   status: "authorized" | "requires_payment";
   clientSecret?: string;
   paymentIntentId?: string;
+  /** What is (or will be) held on the card: the buyer fee on the bid plus a buffer (0044). */
   amountEur: number;
+  /** An existing hold was made bigger or replaced; the bid dialog tells the member so. */
+  increased?: boolean;
 }

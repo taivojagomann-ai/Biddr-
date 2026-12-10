@@ -21,12 +21,12 @@ interface AuctionLiveProps {
   initialBids: BidHistoryRow[];
   initialComments: CommentRow[];
   userId: string | null;
-  initialHasHold: boolean;
+  /** What is held on the member's card for this auction (euros), or null. */
+  initialHeldEur: number | null;
   /** Signed-in user has a username and country (the comments trigger requires both). */
   canComment: boolean;
   initialWatching: boolean;
   initialNow: number;
-  holdEur: number;
   /** "Contact seller" for the phone bid bar (null when not offered). */
   contact?: ContactLink | null;
   /**
@@ -45,7 +45,7 @@ interface AuctionLiveProps {
  * On every (re)subscribe we refetch, so updates missed while offline aren't lost.
  */
 export function AuctionLive({
-  initialAuction, initialBids, initialComments, userId, initialHasHold, canComment, initialWatching, initialNow, holdEur, preview = false, contact = null, children,
+  initialAuction, initialBids, initialComments, userId, initialHeldEur, canComment, initialWatching, initialNow, preview = false, contact = null, children,
 }: AuctionLiveProps) {
   const supabase = getBrowserSupabase();
   const router = useRouter();
@@ -56,7 +56,7 @@ export function AuctionLive({
   // Set when the bank turned down the card check after a 3-D Secure redirect.
   const [holdDeclined, setHoldDeclined] = useState(false);
   const [comments, setComments] = useState(initialComments);
-  const [hasHold, setHasHold] = useState(initialHasHold);
+  const [heldEur, setHeldEur] = useState<number | null>(initialHeldEur);
   const [amount, setAmount] = useState(() => minNextBid(initialAuction));
   const [modalOpen, setModalOpen] = useState(false);
   const [flash, setFlash] = useState(false);
@@ -185,7 +185,8 @@ export function AuctionLive({
       router.replace(`/auctions/${initialAuction.id}`, { scroll: false });
       if (res?.ok) {
         setHoldDeclined(false);
-        setHasHold(true);
+        const body = (await res.json().catch(() => null)) as { amountEur?: number } | null;
+        setHeldEur(body?.amountEur ?? 1);
         setModalOpen(true);
       } else {
         setHoldDeclined(true);
@@ -204,7 +205,7 @@ export function AuctionLive({
 
   const ui: BidUiState = {
     auction, amount, setAmount, onPlaceBid: () => setModalOpen(true),
-    isLeading, wasOutbid, justExtended, flash, initialNow, holdEur,
+    isLeading, wasOutbid, justExtended, flash, initialNow,
     userId, watching: initialWatching, preview, contact,
   };
 
@@ -212,7 +213,7 @@ export function AuctionLive({
     <>
       {holdDeclined ? (
         <p role="alert" className="mb-6 rounded-md border border-signal/60 bg-signal/10 px-3 py-2 text-sm">
-          Your bank didn&apos;t approve the €500 hold, so nothing was held. Select the bid button to try again, or use another
+          Your bank didn&apos;t approve the card hold, so nothing was held. Select the bid button to try again, or use another
           card.
         </p>
       ) : null}
@@ -247,10 +248,9 @@ export function AuctionLive({
           amount={amount}
           setAmount={setAmount}
           userId={userId}
-          hasHold={hasHold}
-          onHoldAuthorized={() => setHasHold(true)}
+          heldEur={heldEur}
+          onHoldChange={(amountEur) => setHeldEur(amountEur)}
           onBidPlaced={onBidPlaced}
-          holdEur={holdEur}
         />
       )}
     </>

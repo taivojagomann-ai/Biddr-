@@ -10,7 +10,6 @@ export const metadata: Metadata = {
   description: "How bidding, the refundable card hold, the buyer's premium, reserves and selling work on Biddr.",
 };
 
-const HOLD_EUR = Number(process.env.BID_HOLD_AMOUNT_EUR ?? 500);
 const EXAMPLE_BID = 40_000;
 
 const SECTIONS = [
@@ -68,8 +67,8 @@ export default function HowItWorksPage() {
               <strong>Sign in.</strong> One account lets you bid, ask sellers questions and list a car.
             </li>
             <li>
-              <strong>Confirm your card.</strong> Before your first bid on a car we place a refundable{" "}
-              {formatEur(HOLD_EUR)} hold on it (see below).
+              <strong>Confirm your card.</strong> Before your first bid on a car we place a refundable
+              hold on it for the buyer&apos;s premium on your bid (see below).
             </li>
             <li>
               <strong>Bid at least the minimum.</strong> The first bid must be at least the starting bid. After that, each
@@ -87,14 +86,17 @@ export default function HowItWorksPage() {
         </section>
 
         <section aria-labelledby="card-hold">
-          <H2 id="card-hold">The refundable {formatEur(HOLD_EUR)} card hold</H2>
+          <H2 id="card-hold">The refundable card hold</H2>
           <p>
-            Before your first bid on each car, we ask your bank to hold <strong>{formatEur(HOLD_EUR)}</strong> on your card.
-            It is not a charge: the money stays in your account, but your bank reserves it. This keeps bidding serious.
+            Before you bid on a car, we ask your bank to hold the <strong>buyer&apos;s premium on your bid</strong> on your
+            card, plus a small buffer of 20% (never more than {formatEur(PREMIUM_MAX)}). If you bid higher, we increase the hold, and your bank may briefly
+            show both the old and the new hold. It is not a charge: the money stays in your account, but your bank
+            reserves it. This keeps bidding serious.
           </p>
           <p>
-            If you don&apos;t win, the hold is released when the auction ends. If you win, it goes toward the buyer&apos;s
-            premium. Card holds expire after about 7 days, which is why auctions run for 7 days at most.
+            If you don&apos;t win, the hold is released when the auction ends. If you win, it pays the buyer&apos;s premium
+            straight after the auction ends. Card holds expire after about 7 days, so we renew yours if the auction is still
+            running. If we can&apos;t renew it, your bids stay, but you can&apos;t bid again on that car until you add a card.
           </p>
         </section>
 
@@ -236,8 +238,8 @@ export default function HowItWorksPage() {
           <H2 id="after-you-win">After you win</H2>
           <p>
             When the clock runs out with your bid on top and the reserve met, the auction shows <strong>Sold</strong>. Biddr
-            then charges the buyer&apos;s premium: up to {formatEur(HOLD_EUR)} comes from your card hold, and any rest is
-            charged to the same card. If your bank asks you to confirm the payment, you have 72 hours to do it on{" "}
+            then charges the buyer&apos;s premium: it is taken from your card hold, and if the hold can&apos;t be used (for
+            example an older, smaller hold or one that expired), the rest or the whole amount is charged to the same card. If your bank asks you to confirm the payment, you have 72 hours to do it on{" "}
             <strong>My purchases</strong>.
           </p>
           <p>

@@ -20,5 +20,5 @@ export async function POST(req: Request): Promise<Response> {
   if (pi.status !== "requires_capture") return jsonError("The hold wasn't approved by your bank.", 409);
 
   const ok = await markHoldAuthorized(getAdminSupabase(), pi);
-  return ok ? Response.json({ status: "authorized" }) : jsonError("The hold couldn't be recorded.", 422);
+  return ok ? Response.json({ status: "authorized", amountEur: Math.floor(pi.amount_capturable / 100) }) : jsonError("The hold couldn't be recorded.", 422);
 }

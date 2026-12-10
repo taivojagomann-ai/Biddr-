@@ -47,6 +47,7 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
     case "premium_paid":
     case "premium_unpaid":
     case "second_chance_offer":
+    case "hold_renewal_needed":
       return true;
     case "receipt_ready":
       // A payment receipt goes with the "premium paid" email; refund receipts get their own.
@@ -70,7 +71,7 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
 }
 export const EMAIL_TYPES = [
   "auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay",
-  "second_chance_offer", "receipt_ready",
+  "second_chance_offer", "receipt_ready", "hold_renewal_needed",
   ...POST_AUCTION_EMAIL_TYPES,
 ];
 
@@ -132,7 +133,7 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
         preview: "Next: the buyer's premium is charged to your card.",
         heading: `You won ${car}${bid ? ` for ${formatEur(bid)}` : ""}`,
         paragraphs: [
-          `Biddr is now charging the buyer's premium${p ? ` of ${formatEur(p.premium_amount)}` : ""} to your card: up to €500 comes from your card hold, and any rest from the same card.`,
+          `Biddr is now charging the buyer's premium${p ? ` of ${formatEur(p.premium_amount)}` : ""} to your card. It is taken from your card hold; if the hold can't be used, the same card is charged.`,
           "Once it's paid, you'll get the seller's contact details to arrange the payment for the car and the handover. You pay the car itself directly to the seller.",
         ],
         button: purchases,
@@ -149,6 +150,21 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
           "Now the buyer pays Biddr's buyer's premium. Once it's paid, you'll get their contact details to arrange the payment for the car and the handover.",
         ],
         button: listings,
+      };
+      break;
+    }
+    case "hold_renewal_needed": {
+      const lapses = str(n.data.lapses_at);
+      content = {
+        subject: `Add a card to keep bidding on ${car}`,
+        preview: "We couldn't renew your card hold.",
+        heading: "We couldn't renew your card hold",
+        paragraphs: [
+          `The card hold for your bids on ${car} is about to lapse${lapses ? ` (${when(lapses)})` : ""} and your bank didn't let us renew it.`,
+          "Your bids stay as they are. To bid again, open the car and add a card; we then place the hold again.",
+          "If you win without a valid hold, the buyer's premium is charged to your saved card instead. If that doesn't work, section 10 of the Bidding Terms applies.",
+        ],
+        button: { label: "Open the car", href: `${base}/auctions/${n.auction_id}` },
       };
       break;
     }

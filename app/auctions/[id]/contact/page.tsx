@@ -15,7 +15,6 @@ import { TermsGate } from "./terms-gate";
 export const metadata: Metadata = { title: "Contact the seller", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const HOLD_EUR = Number(process.env.BID_HOLD_AMOUNT_EUR ?? 500);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -116,7 +115,7 @@ export default async function ContactSellerPage({ params }: { params: { id: stri
             </div>
           </section>
         ) : termsVersion ? (
-          <TermsGate version={termsVersion} holdEur={HOLD_EUR} />
+          <TermsGate version={termsVersion} />
         ) : (
           <>
             <p className="mb-4 text-sm text-mute">

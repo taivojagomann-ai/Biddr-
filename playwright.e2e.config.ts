@@ -74,7 +74,6 @@ export default defineConfig({
         SMTP_SECURE: "false",
         EMAIL_FROM: "Biddr <noreply@biddr.test>",
         ENABLE_DEMO_DATA: "true",
-        BID_HOLD_AMOUNT_EUR: "500",
         NEXT_TELEMETRY_DISABLED: "1",
         // Fake-listing checks: the local mock (e2e/mock-apis.mjs) with test-only keys.
         ANTHROPIC_BASE_URL: "http://127.0.0.1:54330",

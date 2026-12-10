@@ -92,7 +92,7 @@ test.describe("a blocked winner", () => {
 
     await signIn(context, s.winner);
     // No new card holds.
-    const hold = await page.request.post("/api/stripe/hold", { data: { auctionId: other.id } });
+    const hold = await page.request.post("/api/stripe/hold", { data: { auctionId: other.id, bidAmount: 50_000 } });
     expect(hold.status()).toBe(403);
     expect(await hold.json()).toMatchObject({ code: "BIDDING_BLOCKED" });
 

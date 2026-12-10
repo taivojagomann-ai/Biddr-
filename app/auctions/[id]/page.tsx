@@ -21,7 +21,6 @@ import { COMMENT_COLUMNS, type SellerInspectionDecision, type Auction, type BidH
 export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const HOLD_EUR = Number(process.env.BID_HOLD_AMOUNT_EUR ?? 500);
 
 /**
  * The auction as this viewer may see it. A signed-out visitor can't read closed auctions
@@ -98,7 +97,7 @@ export default async function AuctionPage({ params }: { params: { id: string } }
       .order("created_at", { ascending: true }).returns<CommentRow[]>(),
   ]);
 
-  let hasHold = false;
+  let heldEur: number | null = null;
   let canComment = false;
   let watching = false;
   if (user) {
@@ -117,12 +116,12 @@ export default async function AuctionPage({ params }: { params: { id: string } }
     canComment = Boolean(me?.username?.trim() && me.country);
     const { data: hold } = await supabase
       .from("bid_holds")
-      .select("id")
+      .select("amount")
       .eq("auction_id", auction.id)
       .eq("user_id", user.id)
       .eq("status", "authorized")
-      .maybeSingle();
-    hasHold = Boolean(hold);
+      .maybeSingle<{ amount: number }>();
+    heldEur = hold?.amount ?? null;
   }
 
   // "Contact seller" (DECISIONS.md point 14): the buyer's existing conversation, or the
@@ -240,11 +239,10 @@ export default async function AuctionPage({ params }: { params: { id: string } }
         bids={auction.price_hidden ? bidsWithoutAmounts(bidsRes.data ?? []) : bidsRes.data ?? []}
         comments={commentsRes.data ?? []}
         userId={user?.id ?? null}
-        hasHold={hasHold}
+        heldEur={heldEur}
         canComment={canComment}
         watching={watching}
         initialNow={Date.now()}
-        holdEur={HOLD_EUR}
         preview={preview}
         inspectionPending={inspectionPending}
         seller={await loadSellerInfo(auction)}
