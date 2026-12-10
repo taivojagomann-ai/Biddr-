@@ -60,12 +60,23 @@ test.describe("bid dialog", () => {
     expect(me?.bidding_terms_accepted_at).toBeTruthy();
 
     // Card check: the real card form is in MANUAL_TESTS.md; here the hold is authorised by a signed webhook.
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 300)));
+    page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 300)); });
     const holdResponse = page.waitForResponse((r) => r.url().includes("/api/stripe/hold") && !r.url().includes("/confirm"), { timeout: 15_000 });
     await confirm.getByRole("button", { name: "Place bid of €15,000" }).click();
     const sent = await holdResponse;
     expect({ status: sent.status(), body: await sent.json().catch(() => null) }, "what /api/stripe/hold answered").toMatchObject({ status: 200, body: { status: "requires_payment", amountEur: 900 } });
     const cardDialog = page.getByRole("dialog", { name: "Confirm your card" });
-    await expect(cardDialog.or(page.getByRole("dialog").getByRole("alert")), "the card step, or the error that stopped it").toBeVisible();
+    await page.waitForTimeout(3_000);
+    const seen = {
+      pageErrors,
+      consoleErrors,
+      dialogs: await page.getByRole("dialog").evaluateAll((els) => els.map((e) => ({ name: e.getAttribute("aria-label") ?? e.getAttribute("aria-labelledby"), text: (e.textContent ?? "").slice(0, 200) }))),
+      bodyStart: ((await page.locator("body").textContent()) ?? "").slice(0, 300),
+    };
+    expect(await cardDialog.count(), `the card step is missing; the page shows ${JSON.stringify(seen)}`).toBe(1);
     const stopped = await page.getByRole("dialog").getByRole("alert").allTextContents();
     expect(stopped, "no error in the dialog").toEqual([]);
     await expect(cardDialog).toBeVisible();
