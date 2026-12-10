@@ -60,7 +60,10 @@ test.describe("bid dialog", () => {
     expect(me?.bidding_terms_accepted_at).toBeTruthy();
 
     // Card check: the real card form is in MANUAL_TESTS.md; here the hold is authorised by a signed webhook.
+    const holdResponse = page.waitForResponse((r) => r.url().includes("/api/stripe/hold") && !r.url().includes("/confirm"), { timeout: 15_000 });
     await confirm.getByRole("button", { name: "Place bid of €15,000" }).click();
+    const sent = await holdResponse;
+    expect({ status: sent.status(), body: await sent.json().catch(() => null) }, "what /api/stripe/hold answered").toMatchObject({ status: 200, body: { status: "requires_payment", amountEur: 900 } });
     const cardDialog = page.getByRole("dialog", { name: "Confirm your card" });
     await expect(cardDialog.or(page.getByRole("dialog").getByRole("alert")), "the card step, or the error that stopped it").toBeVisible();
     const stopped = await page.getByRole("dialog").getByRole("alert").allTextContents();

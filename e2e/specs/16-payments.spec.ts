@@ -46,7 +46,7 @@ test.describe("webhooks", () => {
     await service().from("bid_holds").update({ status: "pending" }).eq("stripe_payment_intent_id", pi);
 
     const object = {
-      id: pi, object: "payment_intent", status: "requires_capture", amount_capturable: 350_000, currency: "eur",
+      id: pi, object: "payment_intent", status: "requires_capture", amount_capturable: 50_000, currency: "eur",
       metadata: { kind: "bid_hold", auction_id: a.id, user_id: bidder.id },
     };
     const first = await sendWebhook(request, "payment_intent.amount_capturable_updated", object);
@@ -85,7 +85,8 @@ test.describe("admin: Payments section", () => {
     await page.goto(`/admin/auctions/${a.id}`);
     const section = page.getByRole("region", { name: "Payments" });
     const row = section.getByRole("row").filter({ hasText: bidder.username! });
-    await expect(row).toContainText("€3,500");
+    // The hold was placed under the old rule (the simulator reports what Stripe holds for this id: €500).
+    await expect(row).toContainText("€500");
     await expect(row).toContainText("Held");
     await expect(row.getByRole("link")).toHaveAttribute("href", `https://dashboard.stripe.com/test/payments/${pi}`);
     await expect(section.getByText("payment_intent.amount_capturable_updated")).toBeVisible();
