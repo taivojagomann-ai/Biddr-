@@ -14,3 +14,6 @@ export const COMPANY = {
 
 /** The country Biddr is established in (for VAT). */
 export const COMPANY_COUNTRY = "EE";
+
+/** Where cancellation fee invoices are paid (bank transfer). PLACEHOLDER: replace before the first fee invoice is issued. */
+export const COMPANY_BANK = { accountHolder: "Biddr OÜ", iban: "[IBAN to be added]" } as const;

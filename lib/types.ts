@@ -278,7 +278,8 @@ export type NotificationType =
   | "post_auction_expiring" | "post_auction_turn_passed" | "post_auction_turn_ended" | "post_auction_closed"
   | "support_handover" | "support_message" | "support_reply" | "chatbot_budget"
   | "business_submitted" | "business_checked" | "business_needs_changes"
-  | "hold_renewal_needed";
+  | "hold_renewal_needed"
+  | "cancellation_fee_invoiced" | "cancellation_fee_reminder" | "cancellation_fee_overdue" | "cancellation_fee_paid";
 
 /** A row of public.notifications (0009) with the car title joined in. */
 export interface NotificationRow {

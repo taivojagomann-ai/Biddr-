@@ -48,6 +48,10 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
     case "premium_unpaid":
     case "second_chance_offer":
     case "hold_renewal_needed":
+    case "cancellation_fee_invoiced":
+    case "cancellation_fee_reminder":
+    case "cancellation_fee_overdue":
+    case "cancellation_fee_paid":
       return true;
     case "receipt_ready":
       // A payment receipt goes with the "premium paid" email; refund receipts get their own.
@@ -72,6 +76,7 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
 export const EMAIL_TYPES = [
   "auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay",
   "second_chance_offer", "receipt_ready", "hold_renewal_needed",
+  "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
   ...POST_AUCTION_EMAIL_TYPES,
 ];
 
@@ -98,6 +103,7 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 export async function buildEmail(admin: SupabaseClient, n: EmailNotification, country: string | null): Promise<BuiltEmail | null> {
   if (!isEmailed(n.type, n.data)) return null;
   const tz = timeZoneFor(country);
+  const eur = (v: unknown) => (typeof v === "number" ? formatEur(v) : "the fee");
   const when = (iso: string) => formatDateTime(iso, tz);
   const day = (iso: string) => formatDate(iso, tz);
   const base = siteUrl();
@@ -149,6 +155,41 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
         paragraphs: [
           "Now the buyer pays Biddr's buyer's premium. Once it's paid, you'll get their contact details to arrange the payment for the car and the handover.",
         ],
+        button: listings,
+      };
+      break;
+    }
+    case "cancellation_fee_invoiced":
+    case "cancellation_fee_reminder":
+    case "cancellation_fee_overdue":
+    case "cancellation_fee_paid": {
+      const fee = eur(n.data.fee_eur);
+      const due = str(n.data.due_at);
+      const waived = n.data.waived === true;
+      const t = n.type;
+      content = {
+        subject:
+          t === "cancellation_fee_invoiced" ? `Cancellation fee invoice for ${car}`
+          : t === "cancellation_fee_reminder" ? `Reminder: cancellation fee for ${car}`
+          : t === "cancellation_fee_overdue" ? `Overdue: cancellation fee for ${car}`
+          : waived ? `No cancellation fee for ${car}` : `Cancellation fee paid for ${car}`,
+        preview: waived ? "Nothing is due." : `${fee}${due ? `, due ${when(due)}` : ""}`,
+        heading:
+          t === "cancellation_fee_invoiced" ? "Your cancellation fee invoice"
+          : t === "cancellation_fee_reminder" ? "Your cancellation fee is still unpaid"
+          : t === "cancellation_fee_overdue" ? "Your cancellation fee is overdue"
+          : waived ? "No cancellation fee is due" : "Your cancellation fee is paid",
+        paragraphs:
+          t === "cancellation_fee_paid"
+            ? [waived ? `We cancelled the cancellation fee for ${car}. Nothing is due, and you can list and bid again.` : `We received your payment of ${fee} for ${car}. Thank you. You can list and bid again.`]
+            : [
+                `Under section 5.6 of the Terms and Conditions, a cancellation fee of ${fee} applies to ${car}.`,
+                `${t === "cancellation_fee_invoiced" ? "The invoice is on My listings. Please pay it" : "Please pay the invoice"} within 14 days of the invoice date${due ? `, that is by ${when(due)}` : ""}.`,
+                ...(t === "cancellation_fee_overdue"
+                  ? ["Until it is paid, you can't create or schedule listings, place bids or buy paid features. Your account, messages and ongoing sales stay open."]
+                  : []),
+                "If you think this is a mistake, reply to this email or contact support.",
+              ],
         button: listings,
       };
       break;

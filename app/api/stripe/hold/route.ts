@@ -2,6 +2,7 @@ import { z } from "zod";
 import type Stripe from "stripe";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
+import { isFeeBlocked } from "@/lib/cancellation";
 import { getBidderStatus, unmetRequirement } from "@/lib/bidder";
 import { bidErrorMessage } from "@/lib/errors";
 import { adoptReplacementHold, jsonError, markHoldAuthorized, placeHoldOnSavedCard } from "@/lib/holds";
@@ -56,6 +57,8 @@ export async function POST(req: Request): Promise<Response> {
   if (unmet) return Response.json({ error: bidErrorMessage(unmet), code: unmet }, { status: 403 });
 
   const admin = getAdminSupabase();
+  // An overdue seller cancellation fee blocks bidding (Terms 5.6); the bids trigger says the same.
+  if (await isFeeBlocked(admin, user.id)) return Response.json({ error: bidErrorMessage("FEE_BLOCKED"), code: "FEE_BLOCKED" }, { status: 403 });
 
   const { data: auction } = await admin
     .from("auctions").select("id,title,status,seller_id,is_demo").eq("id", auctionId).maybeSingle<{

@@ -31,6 +31,7 @@ import {
 } from "@/lib/admin-schemas";
 import { formatDateTime, fromZonedInputs } from "@/lib/zoned-time";
 import { acceptHistorySchema, rejectHistorySchema } from "@/lib/history-report";
+import { isFeeBlocked, openCase } from "@/lib/cancellation";
 import { releaseAuctionHolds } from "@/lib/holds";
 import { detailsColumns } from "@/lib/listing-details";
 import { PHOTO_BUCKET, publicBucketPrefix } from "@/lib/sell";
@@ -678,6 +679,7 @@ export async function approveAuction(input: unknown): Promise<AdminResult> {
     const { data: business } = await ctx.db.from("business_profiles").select("status").eq("user_id", a.seller_id).maybeSingle<{ status: string }>();
     if (business?.status !== "checked") missing.push("check the seller's business profile (Users → Business profiles)");
   }
+  if (await isFeeBlocked(ctx.db, a.seller_id)) missing.push("wait for the seller to pay the overdue cancellation fee (Cancellations)");
   if (missing.length) return { ok: false, error: `Before approving, ${missing.join(", and ")}.` };
 
   const changed = await changeStatus(ctx, v.auctionId, ["draft"], "upcoming");
@@ -742,6 +744,17 @@ async function pendingWithdrawal(ctx: AdminContext, auctionId: string): Promise<
   return data?.withdraw_request_status === "pending" ? { reason: data.withdraw_reason } : null;
 }
 
+/**
+ * Terms 5.6: withdrawing a live auction carries the seller cancellation fee unless Biddr confirms
+ * otherwise. This opens a draft case; an admin issues the invoice, or waives it with a reason, on
+ * Admin → Cancellations. Nothing is sent to the seller until then.
+ */
+async function openFeeDraft(ctx: AdminContext, auctionId: string, how: string): Promise<string> {
+  const r = await openCase(ctx.db, { auctionId, reason: "withdrawn_active", adminId: ctx.adminId, note: how });
+  if (!r.ok) return r.error === "This auction already has a cancellation case." ? "" : ` The cancellation fee draft couldn't be opened: ${r.error}`;
+  return ` A cancellation fee draft (${r.case.fee_eur} EUR) was opened. Issue or waive it under Cancellations.`;
+}
+
 async function notifySeller(ctx: AdminContext, sellerId: string, auctionId: string, type: string, data: Record<string, unknown> = {}) {
   const { error } = await ctx.db.from("notifications").insert({ user_id: sellerId, type, auction_id: auctionId, data });
   if (error) console.error(`${type} notification failed`, error);
@@ -771,6 +784,7 @@ export async function approveWithdrawalRequest(input: unknown): Promise<AdminRes
   const holds = await releaseAuctionHolds(ctx.db, v.auctionId);
   await notifySeller(ctx, a.seller_id, v.auctionId, "withdrawal_approved");
   await logAdminAction(ctx, v.auctionId, "withdraw_request.approve", { reason: request.reason, bid_count: a.bid_count, holds });
+  const feeNote = await openFeeDraft(ctx, v.auctionId, "The seller asked to withdraw a live auction and Biddr approved it.");
   refresh(v.auctionId);
 
   const holdNote =
@@ -779,7 +793,7 @@ export async function approveWithdrawalRequest(input: unknown): Promise<AdminRes
       : holds.released > 0
         ? ` ${holds.released} card ${holds.released === 1 ? "hold was" : "holds were"} released.`
         : "";
-  return { ok: true, message: `Request approved and auction withdrawn. No one wins the car.${holdNote}` };
+  return { ok: true, message: `Request approved and auction withdrawn. No one wins the car.${holdNote}${feeNote}` };
 }
 
 export async function declineWithdrawalRequest(input: unknown): Promise<AdminResult> {
@@ -821,6 +835,7 @@ export async function withdrawAuction(input: unknown): Promise<AdminResult> {
   // Withdrawn before it went live: a paid premium seat is refunded automatically.
   await refundSeatOnWithdrawal(ctx.db, v.auctionId, a.status);
   await logAdminAction(ctx, v.auctionId, "status.withdraw", { from: a.status, bid_count: a.bid_count, holds });
+  const feeNote = a.status === "live" ? await openFeeDraft(ctx, v.auctionId, "An admin withdrew a live auction.") : "";
   refresh(v.auctionId);
 
   const holdNote =
@@ -829,7 +844,7 @@ export async function withdrawAuction(input: unknown): Promise<AdminResult> {
       : holds.released > 0
         ? ` ${holds.released} card ${holds.released === 1 ? "hold was" : "holds were"} released.`
         : "";
-  return { ok: true, message: `Auction withdrawn. No one wins the car.${holdNote}` };
+  return { ok: true, message: `Auction withdrawn. No one wins the car.${holdNote}${feeNote}` };
 }
 
 // -----------------------------------------------------------------------------
