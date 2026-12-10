@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EU_CODES } from "@/lib/countries";
 import type { ProfileField, ProfileFormState } from "@/lib/profile";
 import { safeNext } from "@/lib/redirect";
+import { hasAcceptedTerms } from "@/lib/legal";
 import { getServerSupabase } from "@/lib/supabase/server";
 
 const profileSchema = z.object({
@@ -53,6 +54,12 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
     return { fieldErrors };
   }
 
+  // Someone who hasn't accepted the Terms and Conditions yet (a new account) must tick the box.
+  const needsLegal = !(await hasAcceptedTerms(supabase, user.id));
+  if (needsLegal && formData.get("accept_legal") !== "on") {
+    return { legalError: "Accept the Terms and Conditions and the Privacy Policy to continue." };
+  }
+
   // Normal server client: RLS and column grants limit this to the user's own row
   // and to full_name, username, country and phone.
   const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
@@ -60,6 +67,11 @@ export async function saveProfile(_prev: ProfileFormState, formData: FormData): 
   if (error) {
     if (error.code === "23505") return { fieldErrors: { username: "That username is taken. Try another." } };
     return { error: "We couldn't save your profile. Check your connection and try again." };
+  }
+
+  if (needsLegal) {
+    const { error: acceptError } = await supabase.rpc("accept_legal", { p_docs: ["terms", "privacy"], p_context: "signup" });
+    if (acceptError) return { error: "We couldn't save your profile. Check your connection and try again." };
   }
 
   revalidatePath("/", "layout");

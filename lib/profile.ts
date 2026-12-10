@@ -11,6 +11,8 @@ export type ProfileField = "username" | "full_name" | "country" | "phone";
 
 export type ProfileFormState = {
   error?: string;
+  /** The Terms and Privacy Policy checkbox wasn't ticked. */
+  legalError?: string;
   fieldErrors?: Partial<Record<ProfileField, string>>;
 };
 

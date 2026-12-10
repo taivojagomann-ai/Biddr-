@@ -12,6 +12,7 @@ import { IDENTITY_COLUMNS, syncIdentityOnReturn, type IdentityRow } from "@/lib/
 import { SetupForm } from "./setup-form";
 import { BusinessForm } from "./business-form";
 import { getBusinessProfile } from "@/lib/business-profile";
+import { hasAcceptedTerms } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Your profile" };
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
   const { data: identity } = await getAdminSupabase().from("profiles").select(IDENTITY_COLUMNS).eq("id", user.id).maybeSingle<IdentityRow>();
 
   const business = isNew ? null : await getBusinessProfile(user.id);
+  const needsLegal = !(await hasAcceptedTerms(supabase, user.id));
 
   // Read separately, so the profile form still works if 0008 hasn't been run yet.
   const [{ data: terms }, { data: currentVersion }] = await Promise.all([
@@ -99,6 +101,7 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
         ) : null}
         <SetupForm
           isNew={isNew}
+          needsLegal={needsLegal}
           next={next}
           defaults={{
             username: profile?.username ?? "",

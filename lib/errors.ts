@@ -2,7 +2,7 @@
 export type BidErrorCode =
   | "NOT_AUTHENTICATED" | "NOT_VERIFIED" | "HOLD_REQUIRED" | "AUCTION_NOT_FOUND" | "AUCTION_NOT_LIVE"
   | "AUCTION_ENDED" | "OWN_AUCTION" | "ALREADY_LEADING" | "BID_TOO_LOW" | "INVALID_AMOUNT" | "DEMO_AUCTION"
-  | "HOLD_TOO_SMALL" | "HOLD_RENEWAL_NEEDED" | "PROFILE_INCOMPLETE" | "TERMS_NOT_ACCEPTED" | "TERMS_VERSION_MISMATCH" | "BIDDING_BLOCKED";
+  | "HOLD_TOO_SMALL" | "HOLD_RENEWAL_NEEDED" | "PROFILE_INCOMPLETE" | "TERMS_NOT_ACCEPTED" | "TERMS_VERSION_MISMATCH" | "BIDDING_BLOCKED" | "WITHDRAWAL_ACK_REQUIRED";
 
 const MESSAGES: Record<BidErrorCode, string> = {
   NOT_AUTHENTICATED: "Sign in to place a bid.",
@@ -21,6 +21,7 @@ const MESSAGES: Record<BidErrorCode, string> = {
   PROFILE_INCOMPLETE: "Finish your profile before you bid: add your username, full name, country and phone.",
   TERMS_NOT_ACCEPTED: "Accept the bidding terms before you bid.",
   TERMS_VERSION_MISMATCH: "The bidding terms have just been updated. Read the new version and accept it to continue.",
+  WITHDRAWAL_ACK_REQUIRED: "Confirm that Biddr may start its service now and that your right of withdrawal ends when the auction ends, then place your bid.",
   BIDDING_BLOCKED: "Your bidding is blocked because a buyer's premium wasn't paid in time. Contact Biddr if you think this is a mistake.",
 };
 

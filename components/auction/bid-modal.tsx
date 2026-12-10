@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { BiddingTermsForm } from "@/components/bidding-terms-form";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { bidErrorMessage } from "@/lib/errors";
+import { acknowledgeWithdrawal } from "@/app/legal/actions";
 import { formatEur } from "@/lib/format";
 import { buyersPremium, holdCovers, holdForBid, minNextBid, QUICK_INCREMENTS } from "@/lib/pricing";
 import type { Auction, BidderStatus, HoldResponse, PlaceBidResult } from "@/lib/types";
@@ -276,6 +277,24 @@ function ConfirmBid({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bidding Terms section 7: once per auction the bidder confirms that the service starts now and
+  // that the right of withdrawal ends when the auction ends. null = still checking.
+  const [acked, setAcked] = useState<boolean | null>(autoPlace ? true : null);
+  const [ticked, setTicked] = useState(false);
+  useEffect(() => {
+    if (autoPlace) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await getBrowserSupabase()
+        .from("legal_acceptances")
+        .select("accepted_at")
+        .eq("auction_id", auction.id)
+        .eq("context", "bidding_withdrawal")
+        .limit(1);
+      if (!cancelled) setAcked(Boolean(data && data.length > 0));
+    })();
+    return () => { cancelled = true; };
+  }, [autoPlace, auction.id]);
   const minNext = minNextBid(auction);
   const outpaced = amount < minNext; // someone bid while this window was open
   const premium = buyersPremium(amount);
@@ -298,6 +317,15 @@ function ConfirmBid({
   async function placeBid(forceHold = false) {
     setBusy(true);
     setError(null);
+    if (acked !== true) {
+      const res = await acknowledgeWithdrawal(auction.id);
+      if (!res.ok) {
+        setBusy(false);
+        setError("We couldn't record your confirmation. Try again.");
+        return;
+      }
+      setAcked(true);
+    }
     if (forceHold || !covered) {
       try {
         const res = await fetch("/api/stripe/hold", {
@@ -341,6 +369,10 @@ function ConfirmBid({
           void placeBid(true);
           return;
         }
+      }
+      if (rpcError.message === "WITHDRAWAL_ACK_REQUIRED") {
+        setAcked(false);
+        setTicked(false);
       }
       if (rpcError.message === "PROFILE_INCOMPLETE" || rpcError.message === "TERMS_NOT_ACCEPTED") {
         onRequirementMissing();
@@ -410,9 +442,24 @@ function ConfirmBid({
             : `We'll hold ${formatEur(holdTarget)} on your card: the buyer's premium on this bid plus a small buffer. It's released when the auction ends unless you win.`}
       </p>
 
+      {acked === false && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4 shrink-0 accent-signal"
+            checked={ticked}
+            onChange={(e) => setTicked(e.target.checked)}
+          />
+          <span>
+            I ask Biddr to start its service now and I understand that my right of withdrawal ends when the auction ends (
+            <Link href="/terms/bidding" className="underline underline-offset-4 hover:text-signal">Bidding Terms, section 7</Link>).
+          </span>
+        </label>
+      )}
+
       {error && <p role="alert" className="text-sm text-signal">{error}</p>}
 
-      <Button size="lg" onClick={() => void placeBid()} disabled={busy || outpaced || amount <= 0}>
+      <Button size="lg" onClick={() => void placeBid()} disabled={busy || outpaced || amount <= 0 || acked === null || (acked === false && !ticked)}>
         {busy ? <><Loader2 className="animate-spin" aria-hidden /> Placing bid…</> : `Place bid of ${formatEur(amount)}`}
       </Button>
       <p className="text-xs text-mute">

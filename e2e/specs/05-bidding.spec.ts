@@ -65,6 +65,7 @@ test.describe("bid dialog", () => {
     page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 300)));
     page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 300)); });
     const holdResponse = page.waitForResponse((r) => r.url().includes("/api/stripe/hold") && !r.url().includes("/confirm"), { timeout: 15_000 });
+    await confirm.getByRole("checkbox", { name: /right of withdrawal ends when the auction ends/ }).check();
     await confirm.getByRole("button", { name: "Place bid of €15,000" }).click();
     const sent = await holdResponse;
     expect({ status: sent.status(), body: await sent.json().catch(() => null) }, "what /api/stripe/hold answered").toMatchObject({ status: 200, body: { status: "requires_payment", amountEur: 900 } });

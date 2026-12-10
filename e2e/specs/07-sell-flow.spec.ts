@@ -11,6 +11,7 @@ async function submit(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByText("Tick the box to confirm before you submit.")).toBeVisible();
   await page.getByLabel("I confirm the information is accurate and I have the right to sell this car.").check();
+  await page.getByLabel(/I have read and accept the Terms and Conditions/).check();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page.getByRole("heading", { name: "Thanks, your car is submitted" })).toBeVisible({ timeout: 30_000 });
 }
@@ -155,6 +156,7 @@ test.describe("sell flow", () => {
     await page.goto("/sell");
     await fillSellForm(page, { vin });
     await page.getByLabel("I confirm the information is accurate and I have the right to sell this car.").check();
+    await page.getByLabel(/I have read and accept the Terms and Conditions/).check();
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByText("This car is already listed or waiting for review.")).toBeVisible({ timeout: 30_000 });
   });

@@ -74,6 +74,13 @@ export async function createUser(o: UserOptions = {}): Promise<TestUser> {
     })
     .eq("id", data.user.id);
   if (pErr) throw pErr;
+  // Members with a complete profile have accepted the Terms and Privacy Policy at sign-up.
+  if (complete) {
+    await db.from("legal_acceptances").insert([
+      { user_id: data.user.id, doc: "terms", context: "signup" },
+      { user_id: data.user.id, doc: "privacy", context: "signup" },
+    ]);
+  }
   return { id: data.user.id, email, username, password: PASSWORD };
 }
 
@@ -257,7 +264,13 @@ export async function bid(user: TestUser, auctionId: string, amount: number) {
   return bidWithoutTopUp(user, auctionId, amount);
 }
 
+/** Bidding Terms section 7: the bidder's confirmation for one auction (the bid dialog records it; bids need it). */
+export async function ackWithdrawal(user: TestUser, auctionId: string) {
+  await db.from("legal_acceptances").insert({ user_id: user.id, doc: "bidding", context: "bidding_withdrawal", auction_id: auctionId });
+}
+
 export async function bidWithoutTopUp(user: TestUser, auctionId: string, amount: number) {
+  await ackWithdrawal(user, auctionId);
   const client = await userDb(user.email);
   return client.rpc("place_bid", { p_auction_id: auctionId, p_amount: amount });
 }
@@ -270,6 +283,7 @@ export async function bidWithoutTopUp(user: TestUser, auctionId: string, amount:
 export async function readyBidder(auctionId: string, o: UserOptions = {}): Promise<TestUser> {
   const user = await createUser({ ...o, verifiedBidder: true });
   await authorizeHold(user, auctionId, 3_500);
+  await ackWithdrawal(user, auctionId);
   return user;
 }
 

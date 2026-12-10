@@ -55,7 +55,7 @@ function Field({
 
 const FIELD_ORDER: ProfileField[] = ["username", "full_name", "country", "phone"];
 
-export function SetupForm({ isNew, next, defaults }: { isNew: boolean; next: string; defaults: Defaults }) {
+export function SetupForm({ isNew, needsLegal, next, defaults }: { isNew: boolean; needsLegal: boolean; next: string; defaults: Defaults }) {
   const [state, formAction] = useFormState(saveProfile, initialState);
 
   // After a failed save, put focus on the first field to fix; its error is read via aria-describedby.
@@ -140,6 +140,38 @@ export function SetupForm({ isNew, next, defaults }: { isNew: boolean; next: str
           aria-describedby={describedBy("phone")}
         />
       </Field>
+
+      {needsLegal ? (
+        <div>
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              id="accept_legal"
+              name="accept_legal"
+              type="checkbox"
+              required
+              aria-invalid={state.legalError ? true : undefined}
+              aria-describedby={state.legalError ? "accept_legal-error" : undefined}
+              className="mt-0.5 size-4 shrink-0 accent-[#FF5500]"
+            />
+            <span>
+              I am 18 or older and I accept the{" "}
+              <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-signal">
+                Terms and Conditions
+              </a>{" "}
+              and the{" "}
+              <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-signal">
+                Privacy Policy
+              </a>
+              .
+            </span>
+          </label>
+          {state.legalError ? (
+            <p id="accept_legal-error" className="mt-1.5 text-xs text-signal">
+              {state.legalError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {state.error ? (
         <p role="alert" className="rounded-md border border-signal/40 bg-signal/10 px-3 py-2 text-sm text-chalk">
