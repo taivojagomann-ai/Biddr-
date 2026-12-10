@@ -262,6 +262,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0043_business_sellers.sql` | Business sellers: `business_profiles` (private: owner and admins), the private `business-uploads` bucket (authorisation file), `auctions.vat_treatment` (since unused), three new notification types | Run before deploying this version |
 | `0045_legal_acceptance.sql` | Legal acceptances (DECISIONS.md point 21): `legal_documents`, `legal_acceptances`, `legal_status()`, `accept_legal()`, `acknowledge_withdrawal()`, the `WITHDRAWAL_ACK_REQUIRED` trigger on `bids`, auction snapshot columns; `current_bidding_terms_version()` now returns the latest published Bidding Terms | Run before deploying this version |
 | `0046_publish_legal_texts.sql` | First publication of the three legal texts (one `legal_documents` row each, applying now; skipped for a document that already has one) | Run before deploying this version; every member then accepts the Terms and Privacy Policy once |
+| `0047_cancellation_fee.sql` | Seller cancellation fee (Terms 5.6): `cancellation_cases`, `cancellation_events`, `cancellation_exceptions`, `cancellation_fee_for()`, `seller_fee_blocked()` with `FEE_BLOCKED` triggers on listings and bids, VAT settings, four notification types, daily job `cancellation-fee-job` (needs the app URL and `CRON_SECRET` in Vault, like the other jobs) | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 
@@ -397,6 +398,15 @@ The Terms and Conditions, Bidding Terms and Privacy Policy are recorded in `lega
 - **Bidding:** "Before your first bid" (Bidding Terms, 18+), and once per auction the section 7 box in the bid dialog (the database refuses the bid without it; a confirmation email is sent when email is set up).
 - **The texts** are in `content/legal/*.md` (a copy of `docs/terms-final.txt`, shown word for word at `/terms`, `/terms/bidding`, `/privacy`). To change one: edit the file, deploy, then record the publication in Admin → Legal.
 - **Changes:** open **Admin → Legal** and record the publication: "From now" or "In 15 days, with an email notice to members". From the date it applies, members who haven't accepted it get a dialog they must accept to keep using the site. Bidding Terms changes ask again at the next bid.
+
+### Seller cancellation fee
+Terms section 5.6, DECISIONS.md point 23. **Admin → Cancellations** lists the cases (one per auction: draft, invoiced, paid, no fee payable).
+
+- **Opening:** withdrawing a live auction (or approving a seller's withdrawal request) opens a draft with the fee worked out by the database (buyer fee on the final or highest bid, at least €350; €350 with no bids). A case can also be opened by hand from an auction ID.
+- **Invoice:** "Issue invoice" makes a PDF (same series as other invoices, 14 days to pay, bank details from `COMPANY_BANK` in `lib/company.ts` — **replace the placeholder IBAN**) and tells the seller by notification and email. Nothing is charged to a card. "Mark as paid" records the payment reference.
+- **No fee payable:** "Waive" records one of the exceptions in the Terms (outside the seller's control, the buyer failed, Biddr confirmed in writing) with a reason; an issued invoice is cancelled with a credit note.
+- **Reminders and the block:** the daily job `/api/cancellations/process` (pg_cron `cancellation-fee-job`, 06:17 UTC) sends a reminder on day 7 and an overdue notice from day 15. Once the invoice is past due, the seller can't create listings, bid or buy a premium seat until it is marked paid (the database says `FEE_BLOCKED`). Account, messages and ongoing sales stay open.
+- **VAT** on the fee: the car's country (default) or one fixed rate, in Admin → Cancellations.
 
 ## Notifications
 

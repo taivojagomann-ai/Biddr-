@@ -137,6 +137,10 @@ export default async function AdminPage({ searchParams }: { searchParams: { tab?
         <Link href="/admin/legal" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
           Legal
         </Link>
+        {" · "}
+        <Link href="/admin/cancellations" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
+          Cancellations
+        </Link>
       </p>
       <p className="mt-1 text-xs text-mute">
         Fake-listing checks, last 30 days: {checkedListings} {checkedListings === 1 ? "listing" : "listings"}, estimated API cost{" "}

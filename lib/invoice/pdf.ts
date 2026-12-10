@@ -74,6 +74,8 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   ];
   if (credit && inv.details.credits) meta.push(["Credits invoice", `${inv.details.credits.number} (${formatDate(inv.details.credits.issuedAt)})`]);
   if (!credit && inv.details.paidAt) meta.push(["Paid on", formatDate(inv.details.paidAt)]);
+  const fee = inv.details.product === "cancellation_fee";
+  if (fee && !credit && inv.details.dueAt) meta.push(["Payment due", formatDate(inv.details.dueAt)]);
 
   const issuer = inv.details.issuer;
   const fromLines = [issuer.name, ...issuer.addressLines, `Registry code ${issuer.registryCode}`, `VAT number ${issuer.vatNumber}`, issuer.email];
@@ -144,10 +146,24 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   y -= 14;
 
   // Payment.
-  text(credit ? "Refund" : "Payment", left, y, { font: bold, size: 9, color: MUTE });
+  text(credit ? (fee ? "Cancellation" : "Refund") : "Payment", left, y, { font: bold, size: 9, color: MUTE });
   y -= 15;
-  text(credit ? "Refunded to the buyer's card." : "Paid in full by card. Nothing is due.", left, y);
-  y -= 15;
+  if (fee && !credit) {
+    const due = inv.details.dueAt ? formatDate(inv.details.dueAt) : "the due date";
+    for (const l of wrap(inv.details.paidAt ? "Paid in full. Nothing is due." : `Please pay ${formatCents(inv.total_cents)} by bank transfer by ${due}, quoting invoice number ${inv.number}.`, regular, 10, right - left)) {
+      text(l, left, y);
+      y -= 14;
+    }
+    if (inv.details.payTo && !inv.details.paidAt) {
+      text(`Account holder: ${inv.details.payTo.accountHolder}`, left, y, { size: 9.5, color: MUTE });
+      y -= 13;
+      text(`IBAN: ${inv.details.payTo.iban}`, left, y, { size: 9.5, color: MUTE });
+      y -= 13;
+    }
+  } else {
+    text(credit ? (fee ? "This invoice is cancelled. Nothing is due." : "Refunded to the buyer's card.") : "Paid in full by card. Nothing is due.", left, y);
+    y -= 15;
+  }
   for (const p of inv.details.payments) {
     // Stripe's ids (pi_…, ch_…) stay in Biddr's records and the admin pages, not on the document.
     text(`${p.label}: ${formatCents(p.amountCents)}`, left, y, { size: 9.5, color: MUTE });
@@ -158,6 +174,11 @@ export async function renderInvoicePdf(inv: InvoiceRow, { testMode }: { testMode
   // Notes.
   const notes = credit
     ? [`This credit note cancels invoice ${inv.details.credits?.number ?? ""} in full.`]
+    : fee
+      ? [
+          "This fee is payable under section 5.6 of the Biddr Terms and Conditions. The amount includes VAT where it applies.",
+          "Until it is paid in full, Biddr may prevent you from creating or scheduling listings, placing bids and using paid features (section 5.6).",
+        ]
     : inv.details.reverseCharge
       ? [
           "Reverse charge: VAT is to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).",

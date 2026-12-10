@@ -29,6 +29,7 @@ const TYPES: readonly NotificationType[] = [
   "support_handover", "support_message", "support_reply", "chatbot_budget",
   "business_submitted", "business_checked", "business_needs_changes",
   "hold_renewal_needed",
+  "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -36,6 +37,7 @@ export function isNotificationType(v: unknown): v is NotificationType {
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const eur = (v: unknown) => (typeof v === "number" ? formatEur(v) : "the fee");
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 export interface NotificationCopy {
@@ -249,6 +251,14 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       const reason = str(n.data.reason);
       return titled(`Your business profile needs changes${reason ? `: ${reason}` : ""}`);
     }
+    case "cancellation_fee_invoiced":
+      return titled(`Cancellation fee invoice for ${car}: pay ${eur(n.data.fee_eur)} within 14 days. The invoice is on My listings.`);
+    case "cancellation_fee_reminder":
+      return titled(`Reminder: the cancellation fee of ${eur(n.data.fee_eur)} for ${car} is still unpaid.`);
+    case "cancellation_fee_overdue":
+      return titled(`The cancellation fee of ${eur(n.data.fee_eur)} for ${car} is overdue. Until it is paid you can't create listings, place bids or buy paid features.`);
+    case "cancellation_fee_paid":
+      return titled(n.data.waived ? `The cancellation fee for ${car} was cancelled. Nothing is due.` : `The cancellation fee for ${car} is paid. Thank you.`);
     case "hold_renewal_needed":
       return withTitle(
         "We couldn't renew your card hold. Your bids stay, but you can't bid again on this car until you add a card. Open the car to do it.",
@@ -394,6 +404,10 @@ export function notificationHref(n: NotificationRow): string {
     case "premium_seat_paid":
     case "premium_seat_refunded":
     case "premium_seat_available":
+    case "cancellation_fee_invoiced":
+    case "cancellation_fee_reminder":
+    case "cancellation_fee_overdue":
+    case "cancellation_fee_paid":
       return "/account/listings";
     case "conversation_reported":
       return str(n.data.conversation_id) ? `/admin/messages#conversation-${str(n.data.conversation_id)}` : "/admin/messages";

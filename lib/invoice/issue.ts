@@ -18,7 +18,10 @@ export interface InvoiceDetails {
   /** Buyer's premium: the winning bid and the basis. A premium seat: no winning bid. */
   line: { description: string; winningBid: number | null; basis: string; carCountry: string };
   /** What was paid for (absent: the buyer's premium). */
-  product?: "premium_seat";
+  product?: "premium_seat" | "cancellation_fee";
+  /** Cancellation fee invoices: the date by which they must be paid, and where to pay. */
+  dueAt?: string;
+  payTo?: { accountHolder: string; iban: string };
   /** How the premium was paid (invoices) or refunded (credit notes). */
   payments: { label: string; amountCents: number; reference: string | null }[];
   paidAt: string | null;

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { FeeNotice } from "@/components/cancellation/fee-notice";
+import { isFeeBlocked } from "@/lib/cancellation";
 import { loginPath } from "@/lib/login";
 import { isProfileComplete } from "@/lib/profile";
 import { getBusinessProfile } from "@/lib/business-profile";
@@ -43,6 +45,16 @@ export default async function SellPage() {
             a mistake.
           </p>
         </section>
+      </main>
+    );
+  }
+
+  // An overdue cancellation fee (Terms 5.6) blocks creating listings; the database says the same.
+  if (await isFeeBlocked(getAdminSupabase(), user.id)) {
+    return (
+      <main className="container max-w-2xl py-12">
+        <h1 className="font-wide text-3xl font-extrabold tracking-tight">Sell your car</h1>
+        <FeeNotice userId={user.id} />
       </main>
     );
   }

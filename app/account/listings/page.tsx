@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Car, ChevronRight, Eye, MessageCircleQuestion, Pencil } from "lucide-react";
+import { FeeNotice } from "@/components/cancellation/fee-notice";
 import { LocalDateTime } from "@/components/local-date-time";
 import { Button } from "@/components/ui/button";
 import { formatEur } from "@/lib/format";
@@ -236,6 +237,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
         </Button>
       </div>
 
+      <FeeNotice userId={user.id} />
       {searchParams?.identity === "return" && identityStatus === "pending" ? (
         <p role="status" className="mt-6 rounded-md border border-line bg-panel p-3 text-sm">
           Thanks. Stripe is checking your identity; this page updates when it&apos;s done (usually within a few minutes).
