@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { acceptCurrentLegal } from "@/app/legal/actions";
 
 /** Pages where the dialog stays out of the way, so the texts can be read before accepting. */
-const READABLE = ["/terms", "/privacy", "/auth"];
+// Pages where the dialog would be in the way: the texts themselves, sign-in, and profile setup (which has its own box).
+const READABLE = ["/terms", "/privacy", "/auth", "/account/setup"];
 
 /** Asks the member to accept a changed Terms and Conditions or Privacy Policy. Can't be closed without accepting. */
 export function ReacceptDialog({ docs }: { docs: ("terms" | "privacy")[] }) {

@@ -173,12 +173,11 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
           <p className="mt-1 text-sm text-mute">
             {acceptedCurrent && terms?.bidding_terms_accepted_at ? (
               <>
-                Bidding terms accepted on <LocalDateTime iso={terms.bidding_terms_accepted_at} dateOnly /> (version{" "}
-                {terms.bidding_terms_version}).
+                Bidding terms accepted on <LocalDateTime iso={terms.bidding_terms_accepted_at} dateOnly />.
               </>
             ) : terms?.bidding_terms_accepted_at ? (
               <>
-                Not yet accepted: you accepted version {terms.bidding_terms_version}, and the terms have changed since.
+                Not yet accepted: the terms have changed since you accepted them.
                 You&apos;ll be asked again before your next bid.
               </>
             ) : (

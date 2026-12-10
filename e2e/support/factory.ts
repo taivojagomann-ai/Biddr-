@@ -47,6 +47,16 @@ export async function currentTermsVersion(): Promise<string> {
 }
 
 /** A new confirmed user with a password (sign-in for tests) and the given profile. */
+/** The id of the published text that applies now (migration 0046 publishes the first ones), so members who "accepted at sign-up" aren't asked again. */
+const legalIds = new Map<string, string | null>();
+async function currentLegalId(doc: "terms" | "privacy"): Promise<string | null> {
+  if (!legalIds.has(doc)) {
+    const { data } = await db.rpc("current_legal_document_id", { p_doc: doc });
+    legalIds.set(doc, typeof data === "string" ? data : null);
+  }
+  return legalIds.get(doc) ?? null;
+}
+
 export async function createUser(o: UserOptions = {}): Promise<TestUser> {
   const id = unique();
   const email = `e2e-${id}@example.test`;
@@ -77,8 +87,8 @@ export async function createUser(o: UserOptions = {}): Promise<TestUser> {
   // Members with a complete profile have accepted the Terms and Privacy Policy at sign-up.
   if (complete) {
     await db.from("legal_acceptances").insert([
-      { user_id: data.user.id, doc: "terms", context: "signup" },
-      { user_id: data.user.id, doc: "privacy", context: "signup" },
+      { user_id: data.user.id, doc: "terms", context: "signup", document_id: await currentLegalId("terms") },
+      { user_id: data.user.id, doc: "privacy", context: "signup", document_id: await currentLegalId("privacy") },
     ]);
   }
   return { id: data.user.id, email, username, password: PASSWORD };

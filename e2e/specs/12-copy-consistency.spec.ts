@@ -43,6 +43,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// The Privacy Policy names the European Commission (Standard Contractual Clauses): not a fee.
+const EU_COMMISSION = "European Commission";
 const PAGES = ["/", "/?status=upcoming", "/?status=past", "/how-it-works", "/about", "/terms", "/terms/bidding", "/privacy", "/login"];
 
 test.describe("copy consistency", () => {
@@ -69,7 +71,7 @@ test.describe("copy consistency", () => {
           // Code comments explain the rules (for example "no partner workshops"); only shipped text counts.
           if (/^\s*(--|\/\/|\*|\/\*)/.test(line)) return;
           // The one place "commission" is right: the affiliate disclosure under the carVertical link (a commission Biddr may get from carVertical, never a fee for sellers or buyers).
-          const text = line.replaceAll(AFFILIATE_DISCLOSURE, "");
+          const text = line.replaceAll(AFFILIATE_DISCLOSURE, "").replaceAll(EU_COMMISSION, "");
           for (const [re, why] of FORBIDDEN) if (re.test(text)) hits.push(`${file}:${i + 1} (${why}): ${line.trim().slice(0, 120)}`);
         });
     }
@@ -115,7 +117,7 @@ test.describe("copy consistency", () => {
       inspection: { dealer: "Demo Audi Zentrum, Hamburg", date: "2026-11-01", highlights: ["Brakes good", "Tyres good", "No leaks"] },
     });
     const check = async (label: string) => {
-      const html = await page.content();
+      const html = (await page.content()).replaceAll(EU_COMMISSION, "");
       for (const [re, why] of FORBIDDEN) expect(html, `${label}: ${why}`).not.toMatch(re);
       expect(await page.title(), `${label}: title`).not.toMatch(/baltic/i);
     };
@@ -141,7 +143,7 @@ test.describe("copy consistency", () => {
   });
 
   test("bidding numbers are exactly a hold of the buyer fee plus 20%, 5% premium (€350 to €3,500), 2 minutes and 7 days", async ({ page }) => {
-    // The full bidding terms are still a marked draft, so only How it works must state every number.
+    // Only How it works must state every number; the Bidding Terms are checked for the numbers they do name.
     for (const path of ["/how-it-works", "/about", "/terms/bidding", "/", "/sell"]) {
       await page.goto(path);
       const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");

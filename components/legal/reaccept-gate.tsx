@@ -7,6 +7,13 @@ export async function ReacceptGate() {
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
+  // A member who hasn't finished their profile accepts the texts on the profile page instead.
+  const { data: me } = await supabase
+    .from("profiles")
+    .select("username, country")
+    .eq("id", user.id)
+    .maybeSingle<{ username: string | null; country: string | null }>();
+  if (!me?.username?.trim() || !me.country) return null;
   const status = await getLegalStatus(supabase);
   if (!status?.needs_reaccept || status.docs.length === 0) return null;
   return <ReacceptDialog docs={status.docs} />;
