@@ -16,14 +16,12 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
  */
 export function BiddingTermsForm({
   version,
-  holdEur,
   title,
   description,
   onAccepted,
   onRecheck,
 }: {
   version: string;
-  holdEur: number;
   title: React.ReactNode;
   description: React.ReactNode;
   onAccepted: () => void;
@@ -75,7 +73,7 @@ export function BiddingTermsForm({
         <li>Bids are binding. If yours is the highest when the auction ends and the reserve is met, you buy the car.</li>
         <li>{PRIVATE_BUYER_NOTE}</li>
         <li>{BUSINESS_PRICE_NOTE}</li>
-        <li>Before your first bid on each auction, we place a refundable {formatEur(holdEur)} hold on your card.</li>
+        <li>Before your first bid on each auction, we place a refundable hold on your card for the buyer&apos;s premium on your bid, plus a small buffer (at most {formatEur(PREMIUM_MAX)}). If you bid higher, we increase it.</li>
         <li>
           The winner pays a {Math.round(PREMIUM_RATE * 100)}% buyer&apos;s premium on top of the winning bid: at least{" "}
           {formatEur(PREMIUM_MIN)}, at most {formatEur(PREMIUM_MAX)}.

@@ -12,7 +12,7 @@ import { BiddingTermsForm } from "@/components/bidding-terms-form";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 import { bidErrorMessage } from "@/lib/errors";
 import { formatEur } from "@/lib/format";
-import { buyersPremium, minNextBid, PREMIUM_MAX, PREMIUM_MIN, PREMIUM_RATE, QUICK_INCREMENTS } from "@/lib/pricing";
+import { buyersPremium, holdCovers, holdForBid, minNextBid, QUICK_INCREMENTS } from "@/lib/pricing";
 import type { Auction, BidderStatus, HoldResponse, PlaceBidResult } from "@/lib/types";
 
 const appearance = stripeAppearance;
@@ -23,7 +23,7 @@ type Step =
   | { kind: "profile" }
   | { kind: "terms"; version: string }
   | { kind: "hold"; clientSecret: string; amountEur: number }
-  | { kind: "confirm" }
+  | { kind: "confirm"; autoPlace?: boolean }
   | { kind: "success"; result: PlaceBidResult }
   | { kind: "error"; title: string; message: string; final?: boolean };
 
@@ -43,14 +43,15 @@ interface BidModalProps {
   amount: number;
   setAmount: (n: number) => void;
   userId: string | null;
-  hasHold: boolean;
-  onHoldAuthorized: () => void;
+  /** What is held on the member's card for this auction (euros), or null. */
+  heldEur: number | null;
+  /** The hold changed (a new amount), or is no longer valid (null). */
+  onHoldChange: (amountEur: number | null) => void;
   onBidPlaced: (r: PlaceBidResult) => void;
-  holdEur: number;
 }
 
 export function BidModal(props: BidModalProps) {
-  const { open, onOpenChange, auction, userId, hasHold, holdEur } = props;
+  const { open, onOpenChange, auction, userId, heldEur } = props;
   const [step, setStep] = useState<Step>({ kind: "loading" });
 
   // The dialog is opened from state (bid box or sticky bar), not a DialogTrigger, so Radix
@@ -62,37 +63,8 @@ export function BidModal(props: BidModalProps) {
     }
   }, [open]);
 
-  const startHold = useCallback(async () => {
-    setStep({ kind: "loading" });
-    try {
-      const res = await fetch("/api/stripe/hold", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auctionId: auction.id }),
-      });
-      const body = (await res.json()) as HoldResponse | { error: string; code?: string };
-      if (res.status === 403 && "code" in body && (body.code === "PROFILE_INCOMPLETE" || body.code === "TERMS_NOT_ACCEPTED" || body.code === "BIDDING_BLOCKED")) {
-        // The server is the final word: send the user to the step they still need.
-        await checkRequirementsRef.current();
-        return;
-      }
-      if (!res.ok || "error" in body) {
-        setStep({ kind: "error", title: "Card check didn't start", message: "error" in body ? body.error : "The card check couldn't start." });
-        return;
-      }
-      if (body.status === "authorized") {
-        props.onHoldAuthorized();
-        setStep({ kind: "confirm" });
-      } else if (body.clientSecret) {
-        setStep({ kind: "hold", clientSecret: body.clientSecret, amountEur: body.amountEur });
-      }
-    } catch {
-      setStep({ kind: "error", title: "Card check didn't start", message: "The card check couldn't start. Check your connection and try again." });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auction.id]);
-
-  // Profile, then terms, then the card hold: each step is skipped when already done.
+  // Profile, then terms: each step is skipped when already done. The card hold is placed when the
+  // member confirms a bid, because its size depends on the bid (Bidding Terms section 4).
   const checkRequirements = useCallback(async () => {
     setStep({ kind: "loading" });
     const { data, error } = await getBrowserSupabase().rpc("bidder_status");
@@ -110,9 +82,8 @@ export function BidModal(props: BidModalProps) {
         message: `${data.blocked_reason ? `${data.blocked_reason} ` : ""}You can't bid until Biddr lifts the block. Contact us if you think this is a mistake.`,
         final: true,
       });
-    } else if (hasHold) setStep({ kind: "confirm" });
-    else void startHold();
-  }, [hasHold, startHold]);
+    } else setStep({ kind: "confirm" });
+  }, []);
   const checkRequirementsRef = useRef(checkRequirements);
   checkRequirementsRef.current = checkRequirements;
 
@@ -174,8 +145,7 @@ export function BidModal(props: BidModalProps) {
         {step.kind === "terms" && (
           <TermsStep
             version={step.version}
-            holdEur={holdEur}
-            onAccepted={() => (hasHold ? setStep({ kind: "confirm" }) : void startHold())}
+            onAccepted={() => setStep({ kind: "confirm" })}
             onRecheck={() => void checkRequirements()}
           />
         )}
@@ -185,14 +155,16 @@ export function BidModal(props: BidModalProps) {
             <HoldForm
               amountEur={step.amountEur}
               auctionId={auction.id}
-              onAuthorized={() => { props.onHoldAuthorized(); setStep({ kind: "confirm" }); }}
+              increase={heldEur !== null}
+              onAuthorized={() => { props.onHoldChange(step.amountEur); setStep({ kind: "confirm", autoPlace: true }); }}
             />
           </Elements>
         )}
 
         {step.kind === "confirm" && (
-          <ConfirmBid {...props} onDone={(result) => { props.onBidPlaced(result); setStep({ kind: "success", result }); }}
-            onHoldMissing={() => void startHold()} onRequirementMissing={() => void checkRequirements()} />
+          <ConfirmBid {...props} autoPlace={step.autoPlace} onDone={(result) => { props.onBidPlaced(result); setStep({ kind: "success", result }); }}
+            onNeedsCard={(clientSecret, amountEur) => setStep({ kind: "hold", clientSecret, amountEur })}
+            onRequirementMissing={() => void checkRequirements()} />
         )}
 
         {step.kind === "success" && (
@@ -222,14 +194,14 @@ export function BidModal(props: BidModalProps) {
         )}
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-mute">
-          <Lock className="size-3 shrink-0" aria-hidden /> Card details are handled by Stripe. Hold: {formatEur(holdEur)}, refundable.
+          <Lock className="size-3 shrink-0" aria-hidden /> Card details are handled by Stripe. The card hold is refundable.
         </p>
       </DialogContent>
     </Dialog>
   );
 }
 
-function HoldForm({ amountEur, auctionId, onAuthorized }: { amountEur: number; auctionId: string; onAuthorized: () => void }) {
+function HoldForm({ amountEur, auctionId, increase, onAuthorized }: { amountEur: number; auctionId: string; increase: boolean; onAuthorized: () => void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -280,8 +252,9 @@ function HoldForm({ amountEur, auctionId, onAuthorized }: { amountEur: number; a
       <div>
         <DialogTitle>Confirm your card</DialogTitle>
         <DialogDescription id="bid-modal-desc" className="mt-1">
-          We place a {formatEur(amountEur)} hold on your card. It is not a charge: the hold is released when this auction
-          ends unless you win, in which case it goes toward the buyer&apos;s premium.
+          We place a {formatEur(amountEur)} hold on your card: the buyer&apos;s premium on your bid, plus a small buffer. It is not a charge: the
+          hold is released when this auction ends unless you win, in which case it pays the buyer&apos;s premium.
+          {increase ? " Your bank may briefly show both the old and new hold." : ""}
         </DialogDescription>
       </div>
       <PaymentElement options={{ layout: "tabs", wallets: { applePay: "auto", googlePay: "auto" } }} />
@@ -294,26 +267,80 @@ function HoldForm({ amountEur, auctionId, onAuthorized }: { amountEur: number; a
 }
 
 function ConfirmBid({
-  auction, amount, setAmount, onDone, onHoldMissing, onRequirementMissing,
-}: BidModalProps & { onDone: (r: PlaceBidResult) => void; onHoldMissing: () => void; onRequirementMissing: () => void }) {
+  auction, amount, setAmount, heldEur, autoPlace, onDone, onHoldChange, onNeedsCard, onRequirementMissing,
+}: BidModalProps & {
+  autoPlace?: boolean;
+  onDone: (r: PlaceBidResult) => void;
+  onNeedsCard: (clientSecret: string, amountEur: number) => void;
+  onRequirementMissing: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const minNext = minNextBid(auction);
   const outpaced = amount < minNext; // someone bid while this window was open
   const premium = buyersPremium(amount);
 
-  async function placeBid() {
+  const covered = holdCovers(heldEur, amount);
+  const increasing = !covered && heldEur !== null;
+  const holdTarget = holdForBid(amount);
+
+  // Right after the member confirmed the card in the hold step, the bid goes in without another click.
+  const autoPlaced = useRef(false);
+  useEffect(() => {
+    if (autoPlace && !autoPlaced.current) {
+      autoPlaced.current = true;
+      void placeBid();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** The card hold first (its size depends on this bid), then the bid itself. */
+  async function placeBid(forceHold = false) {
     setBusy(true);
     setError(null);
+    if (forceHold || !covered) {
+      try {
+        const res = await fetch("/api/stripe/hold", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auctionId: auction.id, bidAmount: amount }),
+        });
+        const body = (await res.json()) as HoldResponse | { error: string; code?: string };
+        if (res.status === 403 && "code" in body && (body.code === "PROFILE_INCOMPLETE" || body.code === "TERMS_NOT_ACCEPTED" || body.code === "BIDDING_BLOCKED")) {
+          setBusy(false);
+          onRequirementMissing();
+          return;
+        }
+        if (!res.ok || "error" in body) {
+          setBusy(false);
+          setError("error" in body ? body.error : "The card check couldn't start. Try again.");
+          return;
+        }
+        if (body.status === "requires_payment" && body.clientSecret) {
+          setBusy(false);
+          onNeedsCard(body.clientSecret, body.amountEur);
+          return;
+        }
+        onHoldChange(body.amountEur);
+      } catch {
+        setBusy(false);
+        setError("The card check couldn't start. Check your connection and try again.");
+        return;
+      }
+    }
     const { data, error: rpcError } = await getBrowserSupabase()
       .rpc("place_bid", { p_auction_id: auction.id, p_amount: amount })
       .returns<PlaceBidResult>();
     setBusy(false);
 
     if (rpcError) {
-      if (rpcError.message === "HOLD_REQUIRED" || rpcError.message === "NOT_VERIFIED") {
-        onHoldMissing();
-        return;
+      if (["HOLD_REQUIRED", "NOT_VERIFIED", "HOLD_TOO_SMALL", "HOLD_RENEWAL_NEEDED"].includes(rpcError.message)) {
+        // The hold isn't valid (any more) for this bid: place or renew it and try once more.
+        onHoldChange(null);
+        if (!forceHold) {
+          void placeBid(true);
+          return;
+        }
       }
       if (rpcError.message === "PROFILE_INCOMPLETE" || rpcError.message === "TERMS_NOT_ACCEPTED") {
         onRequirementMissing();
@@ -375,9 +402,17 @@ function ConfirmBid({
         </div>
       </dl>
 
+      <p className="text-sm text-mute">
+        {covered
+          ? `Your card hold of ${formatEur(heldEur ?? 0)} covers this bid.`
+          : increasing
+            ? `We'll increase your card hold to ${formatEur(holdTarget)}. Your bank may briefly show both the old and new hold.`
+            : `We'll hold ${formatEur(holdTarget)} on your card: the buyer's premium on this bid plus a small buffer. It's released when the auction ends unless you win.`}
+      </p>
+
       {error && <p role="alert" className="text-sm text-signal">{error}</p>}
 
-      <Button size="lg" onClick={placeBid} disabled={busy || outpaced || amount <= 0}>
+      <Button size="lg" onClick={() => void placeBid()} disabled={busy || outpaced || amount <= 0}>
         {busy ? <><Loader2 className="animate-spin" aria-hidden /> Placing bid…</> : `Place bid of ${formatEur(amount)}`}
       </Button>
       <p className="text-xs text-mute">
@@ -391,7 +426,7 @@ function ConfirmBid({
 }
 
 /** "Before your first bid", inside the bid dialog. */
-function TermsStep(props: { version: string; holdEur: number; onAccepted: () => void; onRecheck: () => void }) {
+function TermsStep(props: { version: string; onAccepted: () => void; onRecheck: () => void }) {
   return (
     <BiddingTermsForm
       {...props}

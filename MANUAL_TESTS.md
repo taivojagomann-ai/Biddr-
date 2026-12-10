@@ -39,14 +39,16 @@ Use a Google account whose Biddr profile has the admin role, and a phone with an
 Stripe must be in **test mode** (the keys start with `pk_test_` and `sk_test_`).
 
 1. Sign in as a bidder with a complete profile and open a live auction.
-2. Choose **Bid**, accept the bidding terms, and on **Confirm your card** enter:
+2. Choose **Bid**, accept the bidding terms, enter a bid of €6,000 and choose **Place bid**. The dialog says "We'll hold €420 on your card: the buyer's premium on this bid plus a small buffer." On **Confirm your card** enter:
    - card `4242 4242 4242 4242`, any future expiry date, any CVC, any postcode.
-   - [ ] The dialog moves on to **Confirm your bid**.
-   - [ ] In the Stripe dashboard (test mode), **Payments** shows a €500 payment that is **Uncaptured**, with the description "Bidding security hold: …".
+   - [ ] The bid goes in at once and shows "You have the high bid".
+   - [ ] In the Stripe dashboard (test mode), **Payments** shows a €420 payment that is **Uncaptured** (the buyer's premium on €6,000 is €350, plus 20%), with the description "Bidding security hold: …".
    - [ ] Every page shows the yellow "Test mode: no real payments. Use Stripe test cards." banner.
    - [ ] In the admin, the auction's **Payments** section lists your hold as **Held**, with a link to the payment in Stripe, and the Stripe event `payment_intent.amount_capturable_updated` as **Handled**.
-3. Place a bid.
-   - [ ] It shows as the high bid.
+3. Have another bidder outbid you, then bid €12,000 (premium €600, so a €720 hold).
+   - [ ] The dialog says "We'll increase your card hold to €720. Your bank may briefly show both the old and new hold." (and only then).
+   - [ ] In Stripe the same payment now shows €720 (incremental authorisation), or a new €720 payment is **Uncaptured** and the €420 one **Canceled** (cards that can't be increased).
+   - [ ] A bid of €6,500 after that doesn't change the hold ("Your card hold of €720 covers this bid.").
 4. Open a second live auction and bid again.
    - [ ] You're asked for the card again: a hold is per auction.
 5. After an auction you lost has ended, wait up to 5 minutes for the release job.
@@ -60,7 +62,7 @@ Stripe must be in **test mode** (the keys start with `pk_test_` and `sk_test_`).
 2. Choose **Complete**.
    - [ ] The dialog moves on to **Confirm your bid**.
 3. Try again on another auction, and this time choose **Fail** in the authentication window.
-   - [ ] You see a clear message that the card wasn't confirmed, and you can try again. (If your browser was sent to the bank's page and back, the auction page says "Your bank didn't approve the €500 hold, so nothing was held.")
+   - [ ] You see a clear message that the card wasn't confirmed, and you can try again. (If your browser was sent to the bank's page and back, the auction page says "Your bank didn't approve the card hold, so nothing was held.")
    - [ ] No hold is left behind in Stripe.
 4. Try the declined card `4000 0000 0000 0002`.
    - [ ] You see "Your card was declined. Nothing was held. Try again or use another card." and can enter another card in the same window.
@@ -134,9 +136,9 @@ Stripe must be in **test mode** (every page shows the yellow test-mode banner), 
 
 **Accounts:** a seller (S), a winner (W) and a second bidder (B), each with a complete profile including full name and phone, in three different browsers or private windows. Plus an admin.
 
-**Premium reminder:** 5% of the winning bid, at least €350, at most €3,500. Up to €500 comes from the winner's €500 hold; the rest is charged to the same card.
+**Premium reminder:** 5% of the winning bid, at least €350, at most €3,500. The whole premium is captured from the winner's hold (the buyer fee on the winning bid plus 20%, so it covers it); only if the hold can't be used is the same card charged.
 
-### 8.1 Premium under €500 (taken from the hold)
+### 8.1 Premium of €350 (taken from the hold)
 1. S lists a car; the admin approves it and, under Schedule, sets it to start now and end in about 10 minutes.
 2. B bids with card `4242 4242 4242 4242` (€5,000). W bids with `4242 4242 4242 4242` (€6,000). The premium is €350.
 3. Wait for the end, then up to 5 minutes for the jobs.
@@ -145,13 +147,14 @@ Stripe must be in **test mode** (every page shows the yellow test-mode banner), 
    - [ ] W sees S's full name, phone and email, with the note "Arrange payment for the car and the handover directly with each other."
    - [ ] S's **My listings** shows W's full name, phone and email on the sold car.
    - [ ] Both got a notification ("Buyer's premium paid…").
-   - [ ] **Stripe dashboard → Payments:** W's hold "Bidding security hold: …" is **Succeeded** for €350 (partially captured: the other €150 was released); B's hold is **Canceled**.
+   - [ ] **Stripe dashboard → Payments:** W's hold "Bidding security hold: …" is **Succeeded** for €350 (partially captured: the rest of the €420 hold was released); B's hold is **Canceled**.
    - [ ] **Admin → Payments:** the car is under **Paid**, with a "Card hold in Stripe" link.
 
-### 8.2 Premium over €500 (hold plus a second charge)
+### 8.2 Premium of €600 (the hold covers it all)
 1. As in 8.1, but W wins with a €12,000 bid (premium €600).
-   - [ ] My purchases: "Taken from your card hold €500", "Charged to your card €100", **Paid**.
-   - [ ] Stripe: the hold is **Succeeded** €500, and a new payment "Buyer's premium: …" is **Succeeded** €100, on the same card and customer.
+   - [ ] My purchases: "Taken from your card hold €600", "Charged to your card €0", **Paid**.
+   - [ ] Stripe: the €720 hold is **Succeeded** for €600 (partial capture), and there is no second "Buyer's premium: …" payment.
+   - [ ] Holds placed before the change (EUR 500) still work the old way: up to €500 from the hold, the rest charged to the saved card. (Covered by the automated tests; to try it by hand, set the hold's amount to 500 in `bid_holds` before the auction ends.)
 
 ### 8.3 The bank asks the winner to confirm (3-D Secure)
 1. W places the hold with `4000 0027 6000 3184` (choose **Complete** in the pop-up) and wins with a €12,000 bid.
@@ -179,7 +182,7 @@ Stripe must be in **test mode** (every page shows the yellow test-mode banner), 
 Use a sale from 8.3 (3-D Secure card), with a second bidder (B) who bid less. Don't complete the payment. Instead of waiting 72 hours, move the deadline in the Supabase SQL Editor (test data only):
 `update buyer_payments set due_at = now() - interval '1 minute' where auction_id = '<the car's id>';`
 1. Wait up to 5 minutes for the job.
-   - [ ] W's My purchases: "Not paid in time: the sale was cancelled", the €500 taken from the hold isn't refunded, an invoice for €500, and "Your bidding is blocked". The profile page says the same.
+   - [ ] W's My purchases: "Not paid in time: the sale was cancelled", what was taken from the hold isn't refunded, an invoice for that amount, and "Your bidding is blocked". The profile page says the same.
    - [ ] W can't bid: on another car, **Place bid** shows "Your bidding is blocked" with the reason.
    - [ ] S's My listings: "The buyer didn't pay", with **Offer to the next bidder (€…)** and **Relist this car**. S and the admins got a notification.
 2. S chooses **Offer to the next bidder**.

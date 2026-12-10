@@ -31,11 +31,10 @@ export interface AuctionViewProps {
   bids: BidHistoryRow[];
   comments: CommentRow[];
   userId: string | null;
-  hasHold: boolean;
+  heldEur: number | null;
   canComment: boolean;
   watching: boolean;
   initialNow: number;
-  holdEur: number;
   /**
    * Seller's preview of an unpublished listing (the sell form, or a draft or rejected
    * listing): the same page, with bidding, questions, watching and sharing turned off.
@@ -57,7 +56,7 @@ export interface AuctionViewProps {
  * No "use client": it renders on the server for /auctions/[id] and in the browser for /sell.
  */
 export function AuctionView({
-  auction, bids, comments, userId, hasHold, canComment, watching, initialNow, holdEur, preview = false, inspectionPending = false, seller = null, contact = null, carVerticalAffiliate = null,
+  auction, bids, comments, userId, heldEur, canComment, watching, initialNow, preview = false, inspectionPending = false, seller = null, contact = null, carVerticalAffiliate = null,
 }: AuctionViewProps) {
   return (
     <>
@@ -117,11 +116,10 @@ export function AuctionView({
           initialBids={bids}
           initialComments={comments}
           userId={userId}
-          initialHasHold={hasHold}
+          initialHeldEur={heldEur}
           canComment={canComment}
           initialWatching={watching}
           initialNow={initialNow}
-          holdEur={holdEur}
           preview={preview}
           contact={preview ? null : contact}
         >

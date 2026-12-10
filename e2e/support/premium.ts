@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import type { APIRequestContext } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { APP_URL, CRON_SECRET } from "./env";
-import { bid, createAuction, createUser, getAuction, iso, notificationsFor, runJob, service, setAuction, type TestUser } from "./factory";
+import { bid, createAuction, createUser, getAuction, iso, notificationsFor, premiumOf, runJob, service, setAuction, type TestUser } from "./factory";
 
 export type Card = "ok" | "expired" | "authreq" | "declined";
 
@@ -19,8 +19,14 @@ export interface Sold {
   runner?: TestUser;
 }
 
-/** A live auction the winner bids on with a €500 hold whose card behaves like `card`, then sold. */
-export async function soldAuction(winningBid: number, card: Card, o: { country?: string; runnerUp?: number } = {}): Promise<Sold> {
+/**
+ * A live auction the winner bids on, then sold. By default the winner holds EUR 500, as bidders did
+ * before 0044 (the hold is raised for the bid and set back to EUR 500 before the auction ends, so
+ * the old flow is tested: up to EUR 500 from the hold, the rest charged to the saved card).
+ * `fullHold: true` gives the winner a hold that covers the whole buyer fee (the current flow).
+ * The hold's card behaves like `card`.
+ */
+export async function soldAuction(winningBid: number, card: Card, o: { country?: string; runnerUp?: number; fullHold?: boolean } = {}): Promise<Sold> {
   const seller = await createUser({ role: "seller", fullName: "Sella Seller", phone: "+37255512345" });
   const winner = await createUser({ verifiedBidder: true, fullName: "Wynn Winner", phone: "+358401234567" });
   const a = await createAuction({ seller, startingBid: o.runnerUp ?? winningBid, country: o.country });
@@ -33,12 +39,13 @@ export async function soldAuction(winningBid: number, card: Card, o: { country?:
     await service().from("bid_holds").insert({ auction_id: a.id, user_id: runner.id, stripe_payment_intent_id: runnerHold, amount: 500, status: "authorized" });
     expect((await bid(runner, a.id, o.runnerUp)).error).toBeNull();
   }
-  const holdPi = `pi_e2e_hold_${card}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const holdPi = `pi_e2e_hold_${card}_${o.fullHold ? `amt${premiumOf(winningBid)}_` : ""}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   // Customer ids are unique per member, as in Stripe.
   const { error: customerError } = await service().from("profiles").update({ stripe_customer_id: `cus_e2e${winner.id.replace(/-/g, "")}` }).eq("id", winner.id);
   expect(customerError).toBeNull();
   await service().from("bid_holds").insert({ auction_id: a.id, user_id: winner.id, stripe_payment_intent_id: holdPi, amount: 500, status: "authorized" });
   expect((await bid(winner, a.id, winningBid)).error).toBeNull();
+  if (!o.fullHold) await service().from("bid_holds").update({ amount: 500 }).eq("auction_id", a.id).eq("status", "authorized");
   await setAuction(a.id, { ends_at: iso(-1000) });
   // The job can briefly lag a parallel test's run of it: try again until the car is sold.
   await expect

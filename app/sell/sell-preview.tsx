@@ -67,11 +67,10 @@ export const SellPreview = forwardRef<
             bids={[]}
             comments={[]}
             userId={userId}
-            hasHold={false}
+            heldEur={null}
             canComment={false}
             watching={false}
             initialNow={initialNow}
-            holdEur={0} // the hold text isn't shown in a preview
             preview
             inspectionPending={inspectionPending}
             seller={seller}

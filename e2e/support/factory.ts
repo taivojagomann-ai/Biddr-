@@ -224,27 +224,52 @@ export async function createAuction(o: AuctionOptions): Promise<TestAuction> {
   return { id: data.id, title, vin };
 }
 
-/** Gives a bidder an authorized €500 hold on one auction (as after a successful card check). */
-export async function authorizeHold(user: TestUser, auctionId: string): Promise<string> {
+/**
+ * Gives a bidder an authorized hold on one auction (as after a successful card check): EUR 500
+ * unless `amount` says otherwise. `bid()` raises it when a bid needs more (see there).
+ */
+export async function authorizeHold(user: TestUser, auctionId: string, amount = 500): Promise<string> {
   const pi = `pi_e2e${unique().replace(/[^A-Za-z0-9]/g, "")}`;
   const { error } = await db
     .from("bid_holds")
-    .insert({ auction_id: auctionId, user_id: user.id, stripe_payment_intent_id: pi, amount: 500, status: "authorized" });
+    .insert({ auction_id: auctionId, user_id: user.id, stripe_payment_intent_id: pi, amount, status: "authorized" });
   if (error) throw error;
   await db.from("profiles").update({ is_verified_bidder: true }).eq("id", user.id);
   return pi;
 }
 
-/** Places a bid through place_bid as that user (RLS and every database rule apply). */
+/** The buyer fee on a bid (public.buyers_premium): 5%, at least 350, at most 3,500. */
+export const premiumOf = (amount: number) => Math.min(3500, Math.max(350, Math.round(amount * 0.05)));
+
+/**
+ * Places a bid through place_bid as that user (RLS and every database rule apply). A hold smaller
+ * than the buyer fee on the bid is first raised to that fee, as the bid dialog would do (0044);
+ * `bidWithoutTopUp` leaves the hold as it is.
+ */
 export async function bid(user: TestUser, auctionId: string, amount: number) {
+  await db
+    .from("bid_holds")
+    .update({ amount: premiumOf(amount) })
+    .eq("auction_id", auctionId)
+    .eq("user_id", user.id)
+    .eq("status", "authorized")
+    .lt("amount", premiumOf(amount));
+  return bidWithoutTopUp(user, auctionId, amount);
+}
+
+export async function bidWithoutTopUp(user: TestUser, auctionId: string, amount: number) {
   const client = await userDb(user.email);
   return client.rpc("place_bid", { p_auction_id: auctionId, p_amount: amount });
 }
 
-/** A bidder who is ready to bid on this auction: complete profile, terms, authorized hold. */
+/**
+ * A bidder who is ready to bid on this auction: complete profile, terms, authorized hold. The hold is
+ * EUR 3,500, the largest there is, so it covers a bid of any size (the bid dialog then doesn't ask
+ * for a bigger hold). Use `authorizeHold` for a hold of another size.
+ */
 export async function readyBidder(auctionId: string, o: UserOptions = {}): Promise<TestUser> {
   const user = await createUser({ ...o, verifiedBidder: true });
-  await authorizeHold(user, auctionId);
+  await authorizeHold(user, auctionId, 3_500);
   return user;
 }
 

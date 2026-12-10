@@ -9,8 +9,14 @@ import "server-only";
  *
  * Conventions:
  * - Hold PaymentIntents pi_e2e_…: "expired" in the id → canceled (the hold lapsed);
- *   otherwise requires_capture for €500. The saved card is pm_e2e_authreq when the
- *   id contains "authreq", pm_e2e_declined for "declined", else pm_e2e_ok.
+ *   otherwise requires_capture for €500, or for the amount in the id ("amt1500" = €1,500).
+ *   The saved card is pm_e2e_authreq when the id contains "authreq", pm_e2e_declined for
+ *   "declined", else pm_e2e_ok. Its charge says incremental authorisation is available,
+ *   unless the id contains "noincr", and that it can be captured until in 7 days ("expiring":
+ *   in 1 hour).
+ * - New bid holds (metadata kind bid_hold): with pm_e2e_ok authorised at once, pm_e2e_authreq and
+ *   pm_e2e_declined refused, without a card waiting for the browser (a test lists the id in
+ *   e2e/.state/stripe-sim-paid.json once the member "confirmed" it).
  * - Off-session charges with pm_e2e_ok succeed; pm_e2e_authreq fails with
  *   authentication_required; pm_e2e_declined fails with card_declined.
  * - Stripe Identity: a created VerificationSession (vs_e2e_…) sends the member straight
@@ -26,6 +32,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 let counter = 0;
+
+/** The amount a made-up hold PaymentIntent holds, in cents: "amt1500" in its id means EUR 1,500, else EUR 500. */
+function holdCents(id: string): number {
+  const m = /amt(\d+)/.exec(id);
+  return (m ? Number(m[1]) : 500) * 100;
+}
+/** Holds raised by an incremental authorisation: id to new amount in cents. */
+const raised = new Map<string, number>();
 
 /** PaymentIntents this simulator created: their metadata, amount and status, like Stripe keeps them. */
 const created = new Map<string, { amount: number; status: string; metadata: Record<string, string> }>();
@@ -56,13 +70,22 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "request-id": "req_e2e_sim" } });
 
 function receipt(piId: string) {
+  const captureBefore = Math.floor(Date.now() / 1000) + (piId.includes("expiring") ? 3600 : 7 * 86_400);
   return {
     id: `ch_${piId}`,
     object: "charge",
     payment_intent: piId,
     created: Math.floor(Date.now() / 1000),
     receipt_url: `https://pay.stripe.com/receipts/e2e/${piId}`,
-    payment_method_details: { type: "card", card: { brand: "visa", last4: "4242" } },
+    payment_method_details: {
+      type: "card",
+      card: {
+        brand: "visa",
+        last4: "4242",
+        capture_before: captureBefore,
+        incremental_authorization: { status: piId.includes("noincr") ? "unavailable" : "available" },
+      },
+    },
   };
 }
 
@@ -177,17 +200,44 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     const userId = hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : "";
     return json(identitySession(id, identitySessions.get(id) ?? { user_id: userId }));
   }
-  const piMatch = /^\/v1\/payment_intents\/(pi_e2e_[A-Za-z0-9_]+)(\/(capture|cancel|confirm))?$/.exec(path);
+  const piMatch = /^\/v1\/payment_intents\/(pi_e2e[A-Za-z0-9_]+)(\/(capture|cancel|confirm|increment_authorization))?$/.exec(path);
 
   if (piMatch) {
     const id = piMatch[1]!;
     const action = piMatch[3];
     const made = created.get(id);
+    const heldCents = made?.amount ?? holdCents(id);
     if (action === "capture") {
-      const cents = Number(body.get("amount_to_capture") ?? 50_000);
-      return json(paymentIntent(id, { status: "succeeded", amount: 50_000, amount_received: cents, amount_capturable: 0, latest_charge: receipt(id) }));
+      const cents = Number(body.get("amount_to_capture") ?? heldCents);
+      return json(paymentIntent(id, { status: "succeeded", amount: heldCents, amount_received: cents, amount_capturable: 0, latest_charge: receipt(id) }));
     }
-    if (action === "cancel") return json(paymentIntent(id, { status: "canceled", amount: 50_000, amount_capturable: 0 }));
+    if (action === "cancel") return json(paymentIntent(id, { status: "canceled", amount: heldCents, amount_capturable: 0 }));
+    if (action === "increment_authorization") {
+      if (id.includes("noincr")) {
+        return json({ error: { type: "invalid_request_error", code: "incremental_authorization_not_supported", message: "This card doesn't support incremental authorisation." } }, 400);
+      }
+      const cents = Number(body.get("amount") ?? heldCents);
+      if (made) made.amount = cents;
+      else raised.set(id, cents);
+      return json(paymentIntent(id, {
+        status: "requires_capture", amount: cents, amount_capturable: cents, payment_method: holdPaymentMethod(id),
+        capture_method: "manual", metadata: metadataOf(body), latest_charge: receipt(id),
+      }));
+    }
+    if (made && made.metadata.kind === "bid_hold") {
+      // A bid hold this simulator created: authorised at once with a saved card, or once the browser "confirmed" it.
+      const status = made.status === "requires_capture" || paidInBrowser(id) ? "requires_capture" : made.status;
+      const held = status === "requires_capture";
+      return json(paymentIntent(id, {
+        status,
+        amount: made.amount,
+        amount_capturable: held ? made.amount : 0,
+        payment_method: made.metadata.pm ?? "pm_e2e_ok",
+        capture_method: "manual",
+        metadata: made.metadata,
+        latest_charge: held ? receipt(id) : null,
+      }));
+    }
     if (made) {
       const status = paidInBrowser(id) ? "succeeded" : made.status;
       const paid = status === "succeeded";
@@ -203,17 +253,52 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     }
     // A bidder's card hold.
     const expired = id.includes("expired");
+    const cents = raised.get(id) ?? holdCents(id);
     return json(
       paymentIntent(id, {
         status: expired ? "canceled" : "requires_capture",
-        amount: 50_000,
-        amount_capturable: expired ? 0 : 50_000,
+        amount: cents,
+        amount_capturable: expired ? 0 : cents,
         payment_method: holdPaymentMethod(id),
         capture_method: "manual",
         // An authorised hold has a charge too (with the card's brand and last 4).
         latest_charge: expired ? null : receipt(id),
       }),
     );
+  }
+
+  // Customer ids are unique per member, as in Stripe (stripe-mock answers every request with the same id).
+  if (method === "POST" && path === "/v1/customers") {
+    const id = `cus_e2e_new_${Date.now().toString(36)}${counter++}`;
+    return json({ id, object: "customer", email: body.get("email"), name: body.get("name"), metadata: metadataOf(body) });
+  }
+
+  if (method === "POST" && path === "/v1/payment_intents" && body.get("metadata[kind]") === "bid_hold") {
+    const cents = Number(body.get("amount") ?? 0);
+    const pm = body.get("payment_method");
+    // No underscores after pi_: Stripe.js refuses a client secret whose id isn't letters and digits (the bid dialog mounts its card form with it).
+    const id = `pi_e2enewhold${pm === "pm_e2e_ok" ? "ok" : ""}amt${Math.round(cents / 100)}x${Date.now().toString(36)}${counter++}`;
+    const metadata = { ...metadataOf(body), ...(pm ? { pm } : {}) };
+    if (pm === "pm_e2e_authreq" || pm === "pm_e2e_declined") {
+      const authreq = pm === "pm_e2e_authreq";
+      return json(
+        {
+          error: {
+            type: "card_error",
+            code: authreq ? "authentication_required" : "card_declined",
+            message: authreq ? "This payment requires authentication." : "Your card was declined.",
+            payment_intent: paymentIntent(id, { status: "requires_payment_method", amount: cents, metadata }),
+          },
+        },
+        402,
+      );
+    }
+    const status = pm ? "requires_capture" : "requires_payment_method";
+    created.set(id, { amount: cents, status, metadata });
+    return json(paymentIntent(id, {
+      status, amount: cents, amount_capturable: pm ? cents : 0, metadata, capture_method: "manual",
+      payment_method: pm ?? null, latest_charge: pm ? receipt(id) : null,
+    }));
   }
 
   if (method === "POST" && path === "/v1/payment_intents" && ["buyer_premium", "premium_seat"].includes(body.get("metadata[kind]") ?? "")) {
@@ -262,12 +347,12 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     }
   }
 
-  if (method === "GET" && path === "/v1/refunds" && (url.searchParams.get("charge") ?? "").startsWith("ch_pi_e2e_")) {
+  if (method === "GET" && path === "/v1/refunds" && (url.searchParams.get("charge") ?? "").startsWith("ch_pi_e2e")) {
     const charge = url.searchParams.get("charge")!;
     const data = refundsOf(charge).map((r) => ({ id: r.id, object: "refund", amount: r.amount, charge, status: "succeeded", created: Math.floor(Date.now() / 1000) }));
     return json({ object: "list", data, has_more: false, url: "/v1/refunds" });
   }
-  if (method === "POST" && path === "/v1/refunds" && (body.get("payment_intent") ?? "").startsWith("pi_e2e_")) {
+  if (method === "POST" && path === "/v1/refunds" && (body.get("payment_intent") ?? "").startsWith("pi_e2e")) {
     return json({
       id: `re_e2e_${Date.now().toString(36)}${counter++}`,
       object: "refund",

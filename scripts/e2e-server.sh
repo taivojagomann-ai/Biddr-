@@ -19,7 +19,6 @@ export SMTP_PORT=${E2E_SMTP_PORT:-54325}
 export SMTP_SECURE=false
 export EMAIL_FROM="Biddr <noreply@biddr.test>"
 export ENABLE_DEMO_DATA=true
-export BID_HOLD_AMOUNT_EUR=500
 export NEXT_TELEMETRY_DISABLED=1
 # Fake-listing checks: the local mock of the Anthropic and Google Vision APIs (test-only keys).
 export ANTHROPIC_BASE_URL=http://127.0.0.1:54330

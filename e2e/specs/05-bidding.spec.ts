@@ -3,10 +3,9 @@
 import Stripe from "stripe";
 import type { Page } from "@playwright/test";
 import { test, expect, signIn, expectAccessible, realtimeReady } from "../support/fixtures";
-import { APP_URL, STRIPE_MOCK_PORT, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } from "../support/env";
+import { APP_URL, STRIPE_WEBHOOK_SECRET } from "../support/env";
 import { authorizeHold, bid, createAuction, createUser, getAuction, iso, DAY, HOUR, readyBidder, service, notificationsFor } from "../support/factory";
 import { userDb } from "../support/supabase";
-import { withStripeMockLock } from "../support/stripe";
 
 /** Opens the bid dialog from the bid box (desktop) or the sticky bar (phones). */
 async function openBidDialog(page: Page) {
@@ -32,69 +31,90 @@ test.describe("bid dialog", () => {
     await expect(page.getByRole("dialog", { name: "Finish your profile to bid" })).toBeVisible();
   });
 
-  test("terms (both boxes required, version stored), then the card check, then confirm", async ({ page, context }) => {
+  test("terms (both boxes required, version stored), then confirm, then the card check for this bid, then the bid", async ({ page, context }) => {
     const seller = await createUser({ role: "seller" });
     const a = await createAuction({ seller, startingBid: 15_000 });
     const user = await createUser({ terms: false });
     await signIn(context, user);
 
-    // stripe-mock returns the same PaymentIntent id every time: one card-check test at a time,
-    // and clear old holds that use it.
-    await withStripeMockLock(async () => {
-      const mock = new Stripe(STRIPE_SECRET_KEY, { host: "localhost", port: STRIPE_MOCK_PORT, protocol: "http" });
-      const probe = await mock.paymentIntents.create({ amount: 50_000, currency: "eur" });
-      await service().from("bid_holds").delete().eq("stripe_payment_intent_id", probe.id);
+    // The card check is placed when the bid is confirmed, because the hold follows the bid:
+    // a €15,000 bid has a €750 buyer's premium, so the hold is €900 (plus 20%).
+    await page.goto(`/auctions/${a.id}`);
+    await openBidDialog(page);
+    const terms = page.getByRole("dialog", { name: "Before your first bid" });
+    await terms.getByRole("button", { name: "Agree and continue" }).click();
+    await expect(terms.getByRole("alert")).toBeVisible();
+    await terms.getByRole("checkbox", { name: "I have read and agree to the bidding terms" }).check();
+    await terms.getByRole("button", { name: "Agree and continue" }).click();
+    await expect(terms.getByText("Confirm that you are 18 or older.")).toBeVisible();
+    await terms.getByRole("checkbox", { name: "I am 18 or older" }).check();
+    await expectAccessible(page, "Terms step", "[role=dialog]");
+    await terms.getByRole("button", { name: "Agree and continue" }).click();
 
-      await page.goto(`/auctions/${a.id}`);
-      await openBidDialog(page);
-      const terms = page.getByRole("dialog", { name: "Before your first bid" });
-      await terms.getByRole("button", { name: "Agree and continue" }).click();
-      await expect(terms.getByRole("alert")).toBeVisible();
-      await terms.getByRole("checkbox", { name: "I have read and agree to the bidding terms" }).check();
-      await terms.getByRole("button", { name: "Agree and continue" }).click();
-      await expect(terms.getByText("Confirm that you are 18 or older.")).toBeVisible();
-      await terms.getByRole("checkbox", { name: "I am 18 or older" }).check();
-      await expectAccessible(page, "Terms step", "[role=dialog]");
-      await terms.getByRole("button", { name: "Agree and continue" }).click();
+    const confirm = page.getByRole("dialog", { name: "Confirm your bid" });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText("We'll hold €900 on your card");
+    await expect(confirm).not.toContainText("briefly show both");
+    const { data: me } = await service().from("profiles").select("bidding_terms_version, bidding_terms_accepted_at").eq("id", user.id).single();
+    expect(me?.bidding_terms_version).toBeTruthy();
+    expect(me?.bidding_terms_accepted_at).toBeTruthy();
 
-      // Card check: the real card form is in MANUAL_TESTS.md; here the hold is authorised by a signed webhook.
-      await expect(page.getByRole("dialog", { name: "Confirm your card" })).toBeVisible();
-      const { data: me } = await service().from("profiles").select("bidding_terms_version, bidding_terms_accepted_at").eq("id", user.id).single();
-      expect(me?.bidding_terms_version).toBeTruthy();
-      expect(me?.bidding_terms_accepted_at).toBeTruthy();
-      const { data: hold } = await service().from("bid_holds").select("stripe_payment_intent_id, status").eq("auction_id", a.id).eq("user_id", user.id).single();
-      expect(hold?.status).toBe("pending");
+    // Card check: the real card form is in MANUAL_TESTS.md; here the hold is authorised by a signed webhook.
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 300)));
+    page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().slice(0, 300)); });
+    const holdResponse = page.waitForResponse((r) => r.url().includes("/api/stripe/hold") && !r.url().includes("/confirm"), { timeout: 15_000 });
+    await confirm.getByRole("button", { name: "Place bid of €15,000" }).click();
+    const sent = await holdResponse;
+    expect({ status: sent.status(), body: await sent.json().catch(() => null) }, "what /api/stripe/hold answered").toMatchObject({ status: 200, body: { status: "requires_payment", amountEur: 900 } });
+    const cardDialog = page.getByRole("dialog", { name: "Confirm your card" });
+    await page.waitForTimeout(3_000);
+    const seen = {
+      pageErrors,
+      consoleErrors,
+      dialogs: await page.getByRole("dialog").evaluateAll((els) => els.map((e) => ({ name: e.getAttribute("aria-label") ?? e.getAttribute("aria-labelledby"), text: (e.textContent ?? "").slice(0, 200) }))),
+      bodyStart: ((await page.locator("body").textContent()) ?? "").slice(0, 300),
+    };
+    expect(await cardDialog.count(), `the card step is missing; the page shows ${JSON.stringify(seen)}`).toBe(1);
+    const stopped = await page.getByRole("dialog").getByRole("alert").allTextContents();
+    expect(stopped, "no error in the dialog").toEqual([]);
+    await expect(cardDialog).toBeVisible();
+    await expect(cardDialog).toContainText("€900 hold");
+    const { data: hold } = await service().from("bid_holds").select("stripe_payment_intent_id, status, amount").eq("auction_id", a.id).eq("user_id", user.id).single();
+    expect(hold).toMatchObject({ status: "pending", amount: 900 });
 
-      const payload = JSON.stringify({
-        id: `evt_e2e_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
-        object: "event",
-        type: "payment_intent.amount_capturable_updated",
-        data: {
-          object: {
-            id: hold!.stripe_payment_intent_id,
-            object: "payment_intent",
-            status: "requires_capture",
-            amount_capturable: 50_000,
-            currency: "eur",
-            metadata: { kind: "bid_hold", auction_id: a.id, user_id: user.id },
-          },
+    const payload = JSON.stringify({
+      id: `evt_e2e_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      object: "event",
+      type: "payment_intent.amount_capturable_updated",
+      data: {
+        object: {
+          id: hold!.stripe_payment_intent_id,
+          object: "payment_intent",
+          status: "requires_capture",
+          amount_capturable: 90_000,
+          currency: "eur",
+          metadata: { kind: "bid_hold", auction_id: a.id, user_id: user.id, hold_eur: "900" },
         },
-      });
-      const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: STRIPE_WEBHOOK_SECRET });
-      const res = await page.request.post(`${APP_URL}/api/stripe/webhook`, { data: payload, headers: { "stripe-signature": signature, "content-type": "application/json" } });
-      expect(res.status()).toBe(200);
-      const bad = await page.request.post(`${APP_URL}/api/stripe/webhook`, { data: payload, headers: { "stripe-signature": "t=1,v1=bad" } });
-      expect(bad.status()).toBe(400);
-
-      // Steps already done are skipped: straight to confirm.
-      await page.reload();
-      await openBidDialog(page);
-      const confirm = page.getByRole("dialog", { name: "Confirm your bid" });
-      await expect(confirm).toBeVisible();
-      await confirm.getByRole("button", { name: "Place bid of €15,000" }).click();
-      await expect(page.getByRole("dialog", { name: "You have the high bid" })).toBeVisible();
-      expect((await getAuction<{ current_bid: number }>(a.id)).current_bid).toBe(15_000);
+      },
     });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: STRIPE_WEBHOOK_SECRET });
+    const res = await page.request.post(`${APP_URL}/api/stripe/webhook`, { data: payload, headers: { "stripe-signature": signature, "content-type": "application/json" } });
+    expect(res.status()).toBe(200);
+    const bad = await page.request.post(`${APP_URL}/api/stripe/webhook`, { data: payload, headers: { "stripe-signature": "t=1,v1=bad" } });
+    expect(bad.status()).toBe(400);
+    expect(await service().from("bid_holds").select("status, amount").eq("auction_id", a.id).eq("user_id", user.id).single()).toMatchObject({ data: { status: "authorized", amount: 900 } });
+
+    // Steps already done are skipped: straight to confirm, which says the hold covers the bid.
+    await page.reload();
+    await openBidDialog(page);
+    const again = page.getByRole("dialog", { name: "Confirm your bid" });
+    await expect(again).toBeVisible();
+    await expect(again).toContainText("Your card hold of €900 covers this bid.");
+    await again.getByRole("button", { name: "Place bid of €15,000" }).click();
+    await expect(page.getByRole("dialog", { name: "You have the high bid" })).toBeVisible();
+    expect((await getAuction<{ current_bid: number }>(a.id)).current_bid).toBe(15_000);
   });
 
   test("the confirm step shows the buyer's premium and total", async ({ page, context }) => {

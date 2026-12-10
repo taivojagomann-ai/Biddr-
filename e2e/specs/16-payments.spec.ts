@@ -21,7 +21,7 @@ test.describe("Stripe test mode", () => {
 
     // The bank said no (redirect_status=failed): nothing is confirmed, and the page says so.
     await page.goto(`/auctions/${a.id}?hold=return&payment_intent=pi_e2e_failed&payment_intent_client_secret=x&redirect_status=failed`);
-    await expect(page.getByRole("alert").filter({ hasText: "Your bank didn't approve the €500 hold, so nothing was held." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Your bank didn't approve the card hold, so nothing was held." })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/auctions/${a.id}$`));
 
     // Approved: the server confirms the hold (it re-reads the PaymentIntent from Stripe)
@@ -85,6 +85,7 @@ test.describe("admin: Payments section", () => {
     await page.goto(`/admin/auctions/${a.id}`);
     const section = page.getByRole("region", { name: "Payments" });
     const row = section.getByRole("row").filter({ hasText: bidder.username! });
+    // The hold was placed under the old rule (the simulator reports what Stripe holds for this id: €500).
     await expect(row).toContainText("€500");
     await expect(row).toContainText("Held");
     await expect(row.getByRole("link")).toHaveAttribute("href", `https://dashboard.stripe.com/test/payments/${pi}`);

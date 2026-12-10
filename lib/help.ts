@@ -61,11 +61,9 @@ export const HELP = {
   },
 } satisfies Record<string, HelpTopic>;
 
-/** The card hold amount comes from the environment (BID_HOLD_AMOUNT_EUR), like the hold itself. */
-export function holdHelp(holdEur: number): HelpTopic {
-  return {
-    label: "What is the card hold?",
-    text: `Before your first bid on a car we place a refundable ${formatEur(holdEur)} hold on your card. It isn't a charge. It's released when the auction ends unless you win.`,
-    href: "/how-it-works#card-hold",
-  };
-}
+/** The hold is the buyer's premium on the bid plus a 20% buffer, at most €3,500 (Bidding Terms section 4). */
+export const CARD_HOLD_HELP: HelpTopic = {
+  label: "What is the card hold?",
+  text: "Before your first bid on a car we place a refundable hold on your card for the buyer's premium on your bid (plus a small buffer, at most €3,500). It isn't a charge. If you bid higher, we increase it. It's released when the auction ends unless you win.",
+  href: "/how-it-works#card-hold",
+};

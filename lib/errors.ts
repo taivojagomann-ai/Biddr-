@@ -2,12 +2,14 @@
 export type BidErrorCode =
   | "NOT_AUTHENTICATED" | "NOT_VERIFIED" | "HOLD_REQUIRED" | "AUCTION_NOT_FOUND" | "AUCTION_NOT_LIVE"
   | "AUCTION_ENDED" | "OWN_AUCTION" | "ALREADY_LEADING" | "BID_TOO_LOW" | "INVALID_AMOUNT" | "DEMO_AUCTION"
-  | "PROFILE_INCOMPLETE" | "TERMS_NOT_ACCEPTED" | "TERMS_VERSION_MISMATCH" | "BIDDING_BLOCKED";
+  | "HOLD_TOO_SMALL" | "HOLD_RENEWAL_NEEDED" | "PROFILE_INCOMPLETE" | "TERMS_NOT_ACCEPTED" | "TERMS_VERSION_MISMATCH" | "BIDDING_BLOCKED";
 
 const MESSAGES: Record<BidErrorCode, string> = {
   NOT_AUTHENTICATED: "Sign in to place a bid.",
   NOT_VERIFIED: "Confirm your card to become a verified bidder.",
-  HOLD_REQUIRED: "Place the refundable security hold before your first bid on this car.",
+  HOLD_REQUIRED: "Place the refundable card hold before your first bid on this car.",
+  HOLD_TOO_SMALL: "Your card hold doesn't cover the buyer's premium on this bid. We'll increase it.",
+  HOLD_RENEWAL_NEEDED: "We couldn't renew your card hold. Add a card to keep bidding on this car.",
   AUCTION_NOT_FOUND: "This auction no longer exists.",
   AUCTION_NOT_LIVE: "Bidding hasn't opened on this car yet.",
   AUCTION_ENDED: "Bidding has closed on this car.",

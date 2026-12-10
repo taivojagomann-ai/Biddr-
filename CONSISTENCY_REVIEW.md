@@ -76,7 +76,7 @@ Checked and already consistent: the badges "Dealer inspected" / "Inspected by th
 
 ### Point 5: bidding numbers
 
-Every text takes the numbers from one place (`lib/pricing.ts`: 5%, €350, €3,500; `BID_HOLD_AMOUNT_EUR`, default €500; 2-minute extension; 7-day maximum). Binding bids, 18+, own-car and demo rules are worded the same in the bid dialog, How it works and the errors. One wording fix:
+Every text takes the numbers from one place (`lib/pricing.ts`: 5%, €350, €3,500; `(removed: hold is now sized from the bid)`, default €500; 2-minute extension; 7-day maximum). Binding bids, 18+, own-car and demo rules are worded the same in the bid dialog, How it works and the errors. One wording fix:
 
 | Where | Before | After |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Every text takes the numbers from one place (`lib/pricing.ts`: 5%, €350, €3,
 ## Needs a decision
 
 1. **Currency.** All prices, holds and premiums are in euros. The market is now all 27 EU countries, including ones that don't use the euro (e.g. Poland, Sweden, Czechia). Nothing contradicts the decisions as written, but say whether euros only is intended.
-2. **Hold amount comes from configuration.** The texts show the hold that is actually charged (`BID_HOLD_AMOUNT_EUR`, default €500). If that setting were changed, the site would show the new amount rather than €500. Keep it configurable, or fix it at €500?
+2. **Hold amount comes from configuration.** The texts show the hold that is actually charged (`(removed: hold is now sized from the bid)`, default €500). If that setting were changed, the site would show the new amount rather than €500. Keep it configurable, or fix it at €500?
 3. **What "stats" means on the seller card.** I used "N cars listed, M sold" (listed counts scheduled, live and finished auctions). Other possibilities: sell-through rate, total sold value, or ratings (which don't exist).
 4. **Default page title.** It is "Biddr: Cars worth chasing" (no mention of the Baltics, so it meets point 2). DECISIONS.md suggests "Biddr: enthusiast car auctions" as an example. Kept as is unless you prefer the example.
 5. **Internal names.** The database type is still called `baltic_country`, and old unused columns (`inspection_city`, `inspection_requested`, `inspection_preferred_dates`) remain because nothing may be dropped. None of this is shown to users; renaming the type would mean re-creating every function that uses it.

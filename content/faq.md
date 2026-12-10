@@ -20,7 +20,7 @@ The winner pays the car's price directly to the seller, outside Biddr. Prices fr
 Listing and selling are free: Biddr doesn't charge sellers anything. The only paid product for sellers is the optional premium seat (shown as "Featured" on the home page), which nobody has to buy.
 
 ## Why is there a hold on my card?
-Before your first bid on a car, a refundable €500 hold is placed on your card. It isn't a charge. It's released when the auction ends unless you win. See [The card hold](/how-it-works#card-hold).
+Before you bid on a car, a refundable hold for the buyer's premium on your bid (plus a small buffer, at most €3,500) is placed on your card. If you bid higher, it is increased. It isn't a charge. It's released when the auction ends unless you win. See [The card hold](/how-it-works#card-hold).
 
 ## Can I cancel a bid?
 No. Bids are binding: if you have the highest bid when the clock runs out and the reserve is met, you buy the car.

@@ -5,14 +5,14 @@ Rare finds. Brought back to life. Ready for a new story. Biddr runs online aucti
 ## How bidding works
 
 - Sign in. One account lets you bid, ask sellers questions and list a car.
-- Confirm your card. Before your first bid on a car we place a refundable €500 hold on it (see below).
+- Confirm your card. Before your first bid on a car we place a refundable hold on it for the buyer's premium on your bid (see below).
 - Bid at least the minimum. The first bid must be at least the starting bid. After that, each bid must beat the current bid by the increment shown, usually €250.
 - Watch the page. Bids, the clock and the high bidder update live. If someone outbids you, the auction page tells you.
 Bids are binding: if you have the highest bid when the clock runs out and the reserve is met, you buy the car. You can't bid on your own car, and you can't outbid yourself.
 
-## The refundable €500 card hold
-Before your first bid on each car, we ask your bank to hold €500 on your card. It is not a charge: the money stays in your account, but your bank reserves it. This keeps bidding serious.
-If you don't win, the hold is released when the auction ends. If you win, it goes toward the buyer's premium. Card holds expire after about 7 days, which is why auctions run for 7 days at most.
+## The refundable card hold
+Before you bid on a car, we ask your bank to hold the buyer's premium on your bid on your card, plus a small buffer of 20% (never more than €3,500). If you bid higher, we increase the hold, and your bank may briefly show both the old and the new hold. It is not a charge: the money stays in your account, but your bank reserves it. This keeps bidding serious.
+If you don't win, the hold is released when the auction ends. If you win, it pays the buyer's premium straight after the auction ends. Card holds expire after about 7 days, so we renew yours if the auction is still running. If we can't renew it, your bids stay, but you can't bid again on that car until you add a card.
 
 ## The buyer's premium
 The winner pays the winning bid to the seller, plus a 5% buyer's premium to Biddr. The premium is at least €350 and at most €3,500. Every bid box shows the total before you bid.
@@ -53,7 +53,7 @@ Sellers can add their own carVertical vehicle history report. Our team checks th
 Reports are optional. When a car has none, the auction page says so and links to carVertical with the car's VIN already filled in, so you can check its history yourself. For older cars, history databases often have little data, so restoration records and photos matter more.
 
 ## After you win
-When the clock runs out with your bid on top and the reserve met, the auction shows Sold. Biddr then charges the buyer's premium: up to €500 comes from your card hold, and any rest is charged to the same card. If your bank asks you to confirm the payment, you have 72 hours to do it on My purchases.
+When the clock runs out with your bid on top and the reserve met, the auction shows Sold. Biddr then charges the buyer's premium: it is taken from your card hold, and if the hold can't be used (for example an older, smaller hold or one that expired), the rest or the whole amount is charged to the same card. If your bank asks you to confirm the payment, you have 72 hours to do it on My purchases.
 Once the premium is paid, you and the seller see each other's name, phone and email. You pay for the car directly to the seller and arrange the handover with them.
 If the reserve isn't met, the car doesn't sell and your hold is released.
 
