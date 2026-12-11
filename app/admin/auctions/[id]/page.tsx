@@ -25,6 +25,8 @@ import { PricingForm } from "./pricing-form";
 import { ScheduleForm } from "./schedule-form";
 import { Section } from "./section";
 import { StatusActions, type ApprovalCheck } from "./status-actions";
+import { CancelBidForm, VoidResultForm } from "./integrity-panel";
+import { VOID_REASONS, type VoidReason } from "@/lib/integrity-shared";
 import { ChecksSection } from "./checks-section";
 import { SellerEdits } from "./seller-edits";
 import { PostAuctionAdmin } from "./post-auction-admin";
@@ -36,6 +38,7 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SellerProfile = { username: string | null; full_name: string | null; phone: string | null; country: Country | null };
+type VoidedBidRow = { id: string; amount: number; voided_at: string; reason: VoidReason; note: string; bidder: { username: string | null } | null };
 type BidRow = { id: string; amount: number; created_at: string; bidder: { username: string | null } | null };
 type ActionRow = { id: string; action: string; created_at: string; admin: { username: string | null } | null };
 
@@ -111,7 +114,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
   const { data: a } = await ctx.db.from("auctions").select("*").eq("id", params.id).maybeSingle<Auction>();
   if (!a) notFound();
 
-  const [privRes, sellerRes, authRes, bidsRes, commentsRes, holdsRes, logRes] = await Promise.all([
+  const [privRes, sellerRes, authRes, bidsRes, commentsRes, holdsRes, logRes, voidedRes] = await Promise.all([
     ctx.db.from("auction_private").select("*").eq("auction_id", a.id).maybeSingle<AuctionPrivate>(),
     ctx.db.from("profiles").select("username, full_name, phone, country").eq("id", a.seller_id).maybeSingle<SellerProfile>(),
     ctx.db.auth.admin.getUserById(a.seller_id),
@@ -130,9 +133,21 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
       .order("created_at", { ascending: false })
       .limit(20)
       .returns<ActionRow[]>(),
+    ctx.db
+      .from("voided_bids")
+      .select("id, amount, voided_at, reason, note, bidder_id")
+      .eq("auction_id", a.id)
+      .order("voided_at", { ascending: false })
+      .returns<(Omit<VoidedBidRow, "bidder"> & { bidder_id: string })[]>(),
   ]);
 
   const priv = privRes.data;
+  // Cancelled bids (Terms section 13) with the bidders' names.
+  const voidedRaw = voidedRes.data ?? [];
+  const voidedNames = voidedRaw.length
+    ? ((await ctx.db.from("profiles").select("id, username").in("id", Array.from(new Set(voidedRaw.map((v) => v.bidder_id)))).returns<{ id: string; username: string | null }[]>()).data ?? [])
+    : [];
+  const voidedBids: VoidedBidRow[] = voidedRaw.map((v) => ({ ...v, bidder: { username: voidedNames.find((n) => n.id === v.bidder_id)?.username ?? null } }));
 
   // Payments: the card holds and the Stripe events for them (0021).
   const { data: holdRows } = await ctx.db
@@ -293,6 +308,20 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
             rejectionReason={priv?.rejection_reason ?? null}
             waitingForSeller={priv?.seller_decision_required ? (priv.seller_decision_deadline ?? null) : null}
           />
+          {a.status === "sold" || a.status === "reserve_not_met" ? (
+            <div className="mt-6 border-t border-line pt-4" data-void-result>
+              <h3 className="text-sm font-bold">Declare the result void</h3>
+              <p className="mt-1 max-w-2xl text-xs text-mute">
+                Terms section 13: for a technical error, suspected manipulation or fraud, a material error in the listing, or when the law requires it. No sale contract arises, the auction goes to Withdrawn, card holds are released and the seller and every bidder are told. If the buyer has already paid the buyer fee, refund it under Payments first.
+              </p>
+              <VoidResultForm auctionId={a.id} />
+            </div>
+          ) : null}
+          {a.result_voided_at ? (
+            <p className="mt-4 text-sm" data-result-voided>
+              <span className="font-semibold">Result declared void</span> on <LocalDateTime iso={a.result_voided_at} />: {a.result_void_reason ? VOID_REASONS[a.result_void_reason as VoidReason] : ""}. {a.result_void_note}
+            </p>
+          ) : null}
         </Section>
 
         <Section
@@ -495,7 +524,10 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
             <ol className="divide-y divide-line text-sm">
               {bids.map((b, i) => (
                 <li key={b.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className={cn("min-w-0 truncate", i === 0 && "font-semibold text-signal")}>{b.bidder?.username ?? "Bidder"}</span>
+                  <div className="min-w-0">
+                    <span className={cn("block truncate", i === 0 && "font-semibold text-signal")}>{b.bidder?.username ?? "Bidder"}</span>
+                    {a.status === "live" ? <CancelBidForm bidId={b.id} bidder={b.bidder?.username ?? "Bidder"} amountLabel={formatEur(b.amount)} /> : null}
+                  </div>
                   <span className="flex shrink-0 items-baseline gap-4">
                     <time dateTime={b.created_at} className="text-xs text-mute tabular">
                       <LocalDateTime iso={b.created_at} />
@@ -506,6 +538,18 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
               ))}
             </ol>
           )}
+          {voidedBids.length > 0 ? (
+            <div className="mt-4" data-voided-bids>
+              <h3 className="text-sm font-bold">Cancelled bids ({voidedBids.length})</h3>
+              <ul className="mt-1 divide-y divide-line text-sm text-mute">
+                {voidedBids.map((v) => (
+                  <li key={v.id} className="py-2">
+                    {v.bidder?.username ?? "Bidder"}: {formatEur(v.amount)}, cancelled <LocalDateTime iso={v.voided_at} />. {VOID_REASONS[v.reason]}. {v.note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </Section>
 
         <Section id="payments" title="Payments" intro="Card holds on this auction and what Stripe reported. Links open the payment in Stripe's dashboard.">

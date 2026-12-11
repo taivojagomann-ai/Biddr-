@@ -52,6 +52,8 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
     case "cancellation_fee_reminder":
     case "cancellation_fee_overdue":
     case "cancellation_fee_paid":
+    case "bid_cancelled":
+    case "result_voided":
       return true;
     case "receipt_ready":
       // A payment receipt goes with the "premium paid" email; refund receipts get their own.
@@ -77,6 +79,7 @@ export const EMAIL_TYPES = [
   "auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay",
   "second_chance_offer", "receipt_ready", "hold_renewal_needed",
   "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
+  "bid_cancelled", "result_voided",
   ...POST_AUCTION_EMAIL_TYPES,
 ];
 
@@ -156,6 +159,36 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
           "Now the buyer pays Biddr's buyer's premium. Once it's paid, you'll get their contact details to arrange the payment for the car and the handover.",
         ],
         button: listings,
+      };
+      break;
+    }
+    case "bid_cancelled": {
+      content = {
+        subject: `Your bid on ${car} was cancelled`,
+        preview: str(n.data.reason_text) ?? "Biddr cancelled your bid.",
+        heading: "Biddr cancelled your bid",
+        paragraphs: [
+          `Under section 13 of the Terms and Conditions, we cancelled your bid${typeof n.data.amount === "number" ? ` of ${formatEur(n.data.amount)}` : ""} on ${car}.`,
+          `Reason: ${str(n.data.reason_text) ?? "see below"}.`,
+          ...(str(n.data.note) ? [str(n.data.note) as string] : []),
+          "The auction goes on. Your card hold stays in place until the auction ends and is then released unless you have another bid. If you think this is a mistake, write to support@biddr.org.",
+        ],
+        button: { label: "Open the car", href: `${base}/auctions/${n.auction_id}` },
+      };
+      break;
+    }
+    case "result_voided": {
+      content = {
+        subject: `The result of ${car} was declared void`,
+        preview: "No sale contract arises.",
+        heading: "The result of this auction is void",
+        paragraphs: [
+          `Under section 13 of the Terms and Conditions, we declared the result of ${car} void.`,
+          `Reason: ${str(n.data.reason_text) ?? "see below"}.`,
+          ...(str(n.data.note) ? [str(n.data.note) as string] : []),
+          "No sale contract arises from a voided result, and no buyer fee is payable. Card holds are released. Where possible, we will run the auction again. If you think this is a mistake, write to support@biddr.org.",
+        ],
+        button: { label: "Open the car", href: `${base}/auctions/${n.auction_id}` },
       };
       break;
     }

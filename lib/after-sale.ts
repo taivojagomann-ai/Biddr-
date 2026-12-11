@@ -204,7 +204,13 @@ export async function relistCar(admin: Admin, sellerId: string, auctionId: strin
   const { data: existing } = await admin.from("auctions").select("id").eq("relisted_from", auctionId).maybeSingle<{ id: string }>();
   if (existing) return { ok: true, message: "Already relisted.", href: `/auctions/${existing.id}` };
   if (!sellerOptions(sale, false).canRelist) return { ok: false, error: "The car can't be relisted right now. Reload the page." };
+  const r = await createRelistDraft(admin, auctionId);
+  if (!r.ok) return r;
+  return { ok: true, message: "Relisted. Biddr's team reviews it and schedules the new auction.", href: `/auctions/${r.draftId}` };
+}
 
+/** The copy itself: a new draft with the car's details and photos (no outcome, no schedule, reviews start again). */
+export async function createRelistDraft(admin: Admin, auctionId: string): Promise<{ ok: true; draftId: string } | { ok: false; error: string }> {
   const [{ data: original }, { data: priv }] = await Promise.all([
     admin.from("auctions").select("*").eq("id", auctionId).single<Record<string, unknown>>(),
     admin.from("auction_private").select(PRIVATE_COPIED.join(", ")).eq("auction_id", auctionId).maybeSingle<Record<string, unknown>>(),
@@ -230,7 +236,7 @@ export async function relistCar(admin: Admin, sellerId: string, auctionId: strin
     await admin.from("auctions").delete().eq("id", draft.id).eq("status", "draft");
     return { ok: false, error: "The car couldn't be relisted. Try again." };
   }
-  return { ok: true, message: "Relisted. Biddr's team reviews it and schedules the new auction.", href: `/auctions/${draft.id}` };
+  return { ok: true, draftId: draft.id };
 }
 
 /** The seller confirms the car was paid for and handed over. */

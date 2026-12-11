@@ -30,6 +30,7 @@ const TYPES: readonly NotificationType[] = [
   "business_submitted", "business_checked", "business_needs_changes",
   "hold_renewal_needed",
   "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
+  "bid_cancelled", "result_voided",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -251,6 +252,10 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       const reason = str(n.data.reason);
       return titled(`Your business profile needs changes${reason ? `: ${reason}` : ""}`);
     }
+    case "bid_cancelled":
+      return titled(`Biddr cancelled your bid${typeof n.data.amount === "number" ? ` of ${formatEur(n.data.amount)}` : ""} on ${car}: ${str(n.data.reason_text) ?? "see the email for the reason"}.`);
+    case "result_voided":
+      return titled(`The result of ${car} was declared void: ${str(n.data.reason_text) ?? "see the email for the reason"}. No sale contract arises.`);
     case "cancellation_fee_invoiced":
       return titled(`Cancellation fee invoice for ${car}: pay ${eur(n.data.fee_eur)} within 14 days. The invoice is on My listings.`);
     case "cancellation_fee_reminder":
@@ -409,6 +414,9 @@ export function notificationHref(n: NotificationRow): string {
     case "cancellation_fee_overdue":
     case "cancellation_fee_paid":
       return "/account/listings";
+    case "bid_cancelled":
+    case "result_voided":
+      return a ? `/auctions/${a}` : "/";
     case "conversation_reported":
       return str(n.data.conversation_id) ? `/admin/messages#conversation-${str(n.data.conversation_id)}` : "/admin/messages";
     case "premium_paid":
