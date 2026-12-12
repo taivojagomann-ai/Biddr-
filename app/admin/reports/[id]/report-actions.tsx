@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionMessage, FieldNote, useAdminAction } from "../../auctions/[id]/action-feedback";
 import { ConfirmButton } from "../../auctions/[id]/confirm-button";
+import { EMPTY_NOTICE, NoticeFields, noticeReady, type NoticeValue } from "../../notice-fields";
 import { blockParty, markInReview, resolveReport, sendSupportMessage } from "../actions";
 
 /** Mark in review, write as Biddr support, block a party, and resolve with a decision. */
@@ -15,7 +16,7 @@ export function ReportActions({ reportId, status, buyer, seller }: { reportId: s
   const [body, setBody] = useState("");
   const [outcome, setOutcome] = useState<"resolved" | "sale_failed" | "">("");
   const [resolution, setResolution] = useState("");
-  const [blockReason, setBlockReason] = useState("");
+  const [blockNotice, setBlockNotice] = useState<NoticeValue>(EMPTY_NOTICE);
   if (status === "resolved") return null;
   return (
     <div className="space-y-8">
@@ -52,35 +53,32 @@ export function ReportActions({ reportId, status, buyer, seller }: { reportId: s
 
       <div className="space-y-2">
         <h3 className="font-bold">Block a party</h3>
-        <label htmlFor="block-reason" className="block text-sm font-semibold">
-          Reason (shown to them and kept in the admin log)
-        </label>
-        <Textarea id="block-reason" value={blockReason} onChange={(e) => setBlockReason(e.target.value)} rows={2} maxLength={500} />
+        <NoticeFields idPrefix="block" value={blockNotice} onChange={setBlockNotice} hint="Shown to them in the statement of reasons and kept in the admin log." />
         <div className="flex flex-wrap gap-2">
           <ConfirmButton
             label="Block the buyer from bidding"
             ariaLabel={`Block the buyer from bidding: ${buyer}`}
             size="sm"
             destructive
-            disabled={block.pending || blockReason.trim().length < 10}
+            disabled={block.pending || !noticeReady(blockNotice)}
             title={`Block ${buyer} from bidding?`}
             description={<p>They can&apos;t place card holds or bids until an admin lifts it on Admin → Users. They&apos;re notified with the reason.</p>}
             confirmLabel="Block from bidding"
-            onConfirm={async () => (await block.run(blockParty, { reportId, kind: "bidding", reason: blockReason })).ok}
+            onConfirm={async () => (await block.run(blockParty, { reportId, kind: "bidding", category: blockNotice.category, note: blockNotice.note })).ok}
           />
           <ConfirmButton
             label="Block the seller from selling"
             ariaLabel={`Block the seller from selling: ${seller}`}
             size="sm"
             destructive
-            disabled={block.pending || blockReason.trim().length < 10}
+            disabled={block.pending || !noticeReady(blockNotice)}
             title={`Block ${seller} from selling?`}
             description={<p>They can&apos;t submit new cars until an admin lifts it on Admin → Users. They&apos;re notified with the reason.</p>}
             confirmLabel="Block from selling"
-            onConfirm={async () => (await block.run(blockParty, { reportId, kind: "selling", reason: blockReason })).ok}
+            onConfirm={async () => (await block.run(blockParty, { reportId, kind: "selling", category: blockNotice.category, note: blockNotice.note })).ok}
           />
         </div>
-        <p className="text-xs text-mute">Write a reason of at least 10 characters first. To refund the premium, use Admin → Payments.</p>
+        <p className="text-xs text-mute">Choose a reason first. To refund the premium, use Admin → Payments.</p>
         <ActionMessage result={block.result} />
       </div>
 

@@ -38,6 +38,7 @@ export interface BidUiState {
 export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasOutbid, justExtended, flash, initialNow, userId, watching, preview = false }: BidUiState) {
   // Demo listings look live but never take bids (place_bid refuses them too).
   const live = auction.status === "live" && !auction.is_demo && !preview;
+  const paused = live && Boolean(auction.paused_at);
   const minNext = minNextBid(auction);
   const tooLow = amount < minNext;
 
@@ -62,7 +63,7 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           {auction.price_hidden ? (
             // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
             <>
-              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via, auction.result_voided_at)}</p>
               <PriceLocked blurClassName="text-2xl font-black" />
             </>
           ) : (
@@ -85,11 +86,16 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
         </div>
         <div className="border-l border-line p-4">
           <p className="flex items-center gap-1 text-xs text-mute">
-            {auction.status === "upcoming" ? "Opens" : "Time left"}
+            {auction.status === "upcoming" ? "Opens" : paused ? "Clock" : "Time left"}
             {auction.status === "live" || auction.status === "upcoming" ? <InfoTip topic={HELP.extension} /> : null}
           </p>
-          <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
-            initialNow={initialNow} className="font-wide text-2xl font-black" />
+          {paused ? (
+            <p className="font-wide text-2xl font-black">Paused</p>
+          ) : (
+            <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
+              voided={auction.result_voided_at}
+              initialNow={initialNow} className="font-wide text-2xl font-black" />
+          )}
           <span className="mt-1 flex items-center gap-1">
             <ReserveBadge hasReserve={auction.has_reserve} reserveMet={auction.reserve_met} className="inline-block" />
             <InfoTip topic={auction.has_reserve ? HELP.reserve : HELP.noReserve} />
@@ -118,6 +124,17 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           <Button size="lg" disabled aria-describedby="bid-preview-note">
             <Gavel aria-hidden />
             Place bid
+          </Button>
+        </div>
+      ) : paused ? (
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <p id="bid-paused-note" className="rounded-md bg-signal/10 px-3 py-2 text-sm font-semibold text-signal">
+            Auction paused
+            <span className="block text-xs font-normal text-mute">No bids are accepted right now. The end time moves forward by the length of the pause.</span>
+          </p>
+          <Button size="lg" disabled aria-describedby="bid-paused-note">
+            <Gavel aria-hidden />
+            Bidding paused
           </Button>
         </div>
       ) : live ? (
@@ -174,7 +191,9 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
             : auction.status === "upcoming"
             ? "Bidding opens when the timer runs out. Ask the seller questions below in the meantime."
             : auction.status === "withdrawn"
-              ? "This auction was withdrawn. No one won the car, and all bids were cancelled."
+              ? auction.result_voided_at
+              ? "The result of this auction was declared void. No one won the car."
+              : "This auction was withdrawn. No one won the car, and all bids were cancelled."
               : "This auction has closed."}
         </p>
       )}

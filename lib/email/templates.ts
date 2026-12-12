@@ -11,6 +11,7 @@ import { siteUrl } from "@/lib/site";
 import { formatDateTime, formatDate } from "@/lib/zoned-time";
 import { renderEmail, type EmailContent } from "./layout";
 import { notificationCopy } from "@/lib/notifications";
+import { noticeContent, noticeParagraphs, type NoticeCategory, type NoticeData } from "@/lib/notice-shared";
 import { POST_AUCTION_RULE } from "@/lib/post-auction-shared";
 import type { NotificationRow } from "@/lib/types";
 
@@ -54,7 +55,12 @@ export function isEmailed(type: string, data: Record<string, unknown>): boolean 
     case "cancellation_fee_paid":
     case "bid_cancelled":
     case "result_voided":
+    case "account_blocked":
+    case "business_needs_changes":
       return true;
+    case "admin_notice":
+      // The reporter of a listing report gets their own email from resolveListingReport.
+      return data.kind !== "listing_report_decision";
     case "receipt_ready":
       // A payment receipt goes with the "premium paid" email; refund receipts get their own.
       return data.receipt_type === "refund";
@@ -79,7 +85,7 @@ export const EMAIL_TYPES = [
   "auction_won", "auction_ended", "premium_due", "premium_reminder", "premium_paid", "premium_unpaid", "buyer_did_not_pay",
   "second_chance_offer", "receipt_ready", "hold_renewal_needed",
   "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
-  "bid_cancelled", "result_voided",
+  "bid_cancelled", "result_voided", "admin_notice", "account_blocked", "business_needs_changes",
   ...POST_AUCTION_EMAIL_TYPES,
 ];
 
@@ -174,6 +180,26 @@ export async function buildEmail(admin: SupabaseClient, n: EmailNotification, co
           "The auction goes on. Your card hold stays in place until the auction ends and is then released unless you have another bid. If you think this is a mistake, write to support@biddr.org.",
         ],
         button: { label: "Open the car", href: `${base}/auctions/${n.auction_id}` },
+      };
+      break;
+    }
+    case "admin_notice":
+    case "account_blocked":
+    case "business_needs_changes": {
+      // One statement-of-reasons template (lib/notice-shared.ts) for every notice about a decision.
+      const d: NoticeData =
+        n.type === "admin_notice"
+          ? (n.data as unknown as NoticeData)
+          : n.type === "account_blocked"
+            ? { kind: n.data.kind === "selling" ? "block_selling" : n.data.kind === "messaging" ? "block_messaging" : "block_bidding", category: (str(n.data.category) as NoticeCategory | null), note: str(n.data.reason) }
+            : { kind: "business_rejected", category: (str(n.data.category) as NoticeCategory | null), note: str(n.data.reason) };
+      const c = noticeContent(d, car);
+      content = {
+        subject: c.heading + (n.auction_id ? `: ${car}` : ""),
+        preview: c.summary,
+        heading: c.heading,
+        paragraphs: noticeParagraphs(d, car),
+        button: n.auction_id ? { label: "Open the car", href: `${base}/auctions/${n.auction_id}` } : { label: "Open your profile", href: `${base}/account/setup` },
       };
       break;
     }

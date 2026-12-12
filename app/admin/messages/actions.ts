@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
-import type { AdminResult } from "@/lib/admin-schemas";
+import { noticeRefine, noticeShape, type AdminResult } from "@/lib/admin-schemas";
+import { NOTICE_CATEGORIES } from "@/lib/notice-shared";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You don't have access to do this. Sign in as an admin." };
 const reason = z.string().trim().min(10, "Give a reason (at least 10 characters).").max(500, "Keep the reason under 500 characters.");
@@ -48,7 +49,7 @@ export async function closeConversation(input: unknown): Promise<AdminResult> {
   return { ok: true, message: "Closed. Neither party can write in it any more." };
 }
 
-const blockSchema = z.object({ conversationId: z.string().uuid(), userId: z.string().uuid(), reason });
+const blockSchema = z.object({ conversationId: z.string().uuid(), userId: z.string().uuid(), ...noticeShape }).superRefine(noticeRefine);
 
 /** Block user from messaging: they can't contact sellers or send messages anywhere until an admin lifts it (Admin → Users). */
 export async function blockMessaging(input: unknown): Promise<AdminResult> {
@@ -62,7 +63,7 @@ export async function blockMessaging(input: unknown): Promise<AdminResult> {
   }
   const { data } = await ctx.db
     .from("profiles")
-    .update({ messaging_blocked_at: new Date().toISOString(), messaging_block_reason: parsed.data.reason })
+    .update({ messaging_blocked_at: new Date().toISOString(), messaging_block_reason: parsed.data.note || NOTICE_CATEGORIES[parsed.data.category] })
     .eq("id", parsed.data.userId)
     .is("messaging_blocked_at", null)
     .select("id");
@@ -71,12 +72,13 @@ export async function blockMessaging(input: unknown): Promise<AdminResult> {
     user_id: parsed.data.userId,
     type: "account_blocked",
     auction_id: conv.auction_id,
-    data: { kind: "messaging", reason: parsed.data.reason },
+    data: { kind: "messaging", reason: parsed.data.note || null, category: parsed.data.category, category_text: NOTICE_CATEGORIES[parsed.data.category] },
   });
   await logAdminAction(ctx, conv.auction_id, "user.block_messaging", {
     user_id: parsed.data.userId,
     conversation_id: conv.id,
-    reason: parsed.data.reason,
+    category: parsed.data.category,
+    reason: parsed.data.note || null,
   });
   revalidatePath("/admin/messages");
   revalidatePath("/admin/users");

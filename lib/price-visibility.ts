@@ -54,14 +54,15 @@ export function soldPrice(a: { current_bid: number | null; final_price?: number 
  * "Sold", "Sold after the auction", "Reserve not met", "Ended without bids", "Withdrawn": the
  * result without an amount.
  */
-export function resultLabel(status: AuctionStatus | string, bidCount: number, soldVia?: string | null): string {
+export function resultLabel(status: AuctionStatus | string, bidCount: number, soldVia?: string | null, voided?: string | null): string {
   switch (status) {
     case "sold":
       return soldVia === "post_auction" ? "Sold after the auction" : "Sold";
     case "reserve_not_met":
       return "Reserve not met";
     case "withdrawn":
-      return "Withdrawn";
+      // An admin declared the result void after the auction ended: a different thing from a withdrawn listing.
+      return voided ? "Result void" : "Withdrawn";
     default:
       return bidCount > 0 ? "Ended" : "Ended without bids";
   }
@@ -75,7 +76,7 @@ export function resultDate(iso: string | null): string | null {
 }
 
 /** Link-preview result for a closed auction, never with an amount: "Sold on Biddr, 21 Nov 2026." */
-export function shareResult(status: AuctionStatus | string, bidCount: number, endsAt: string | null, soldVia?: string | null): string {
+export function shareResult(status: AuctionStatus | string, bidCount: number, endsAt: string | null, soldVia?: string | null, voided?: string | null): string {
   const day = resultDate(endsAt);
   const when = day ? `, ${day}` : "";
   switch (status) {
@@ -84,7 +85,7 @@ export function shareResult(status: AuctionStatus | string, bidCount: number, en
     case "reserve_not_met":
       return `Auction ended${when}: reserve not met.`;
     case "withdrawn":
-      return "Auction withdrawn.";
+      return voided ? "Result of the auction declared void." : "Auction withdrawn.";
     default:
       return bidCount > 0 ? `Auction ended${when}.` : `Auction ended${when} with no bids.`;
   }

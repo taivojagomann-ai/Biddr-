@@ -7,6 +7,7 @@ import { renderEmail } from "@/lib/email/layout";
 import { emailConfigured, sendEmail } from "@/lib/email/send";
 import { LISTING_REPORT_DECISION_LABELS, type ListingReportRow } from "@/lib/listing-reports";
 import { siteUrl } from "@/lib/site";
+import { sendNotice } from "@/lib/notices";
 
 const Input = z.object({
   reportId: z.string().uuid(),
@@ -37,6 +38,16 @@ export async function resolveListingReport(input: unknown): Promise<AdminResult>
     .select("id");
   if (error || !updated?.length) return { ok: false, error: "Couldn't save. Reload the page and try again." };
   await logAdminAction(ctx, report.auction_id, "listing_report.resolve", { report_id: v.reportId, decision: v.decision, note: v.note });
+
+  // A signed-in reporter also gets it in their notifications (the email below is the formal reply).
+  if (report.reporter_id) {
+    await sendNotice(ctx.db, report.reporter_id, report.auction_id, {
+      kind: "listing_report_decision",
+      audience: "bidder",
+      decision_text: LISTING_REPORT_DECISION_LABELS[v.decision],
+      note: v.note,
+    });
+  }
 
   let informed = false;
   if (emailConfigured()) {

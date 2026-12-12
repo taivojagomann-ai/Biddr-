@@ -140,7 +140,7 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
             </p>
             {business ? (
               <div className="mt-3">
-                <BusinessStatusBlock status={business.status} company={business.company_name} checkedAt={business.checked_at} reason={business.status_reason} />
+                <BusinessStatusBlock status={business.status} company={business.company_name} checkedAt={business.checked_at} reason={business.status_reason} terminatesAt={business.terminates_at} />
               </div>
             ) : null}
             <details open={Boolean(business)} className="mt-3">

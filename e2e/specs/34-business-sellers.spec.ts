@@ -178,7 +178,8 @@ test.describe("the check before scheduling", () => {
 
     // Needs changes (with a reason) first, then checked.
     await card.getByRole("button", { name: "Needs changes: Demo Motors OÜ" }).click();
-    await page.getByRole("dialog").getByLabel("Reason (shown to the seller)").fill("Please upload the authorisation.");
+    await page.getByRole("dialog").getByLabel("Reason", { exact: true }).selectOption("other");
+    await page.getByRole("dialog").getByLabel(/^Message/).fill("Please upload the authorisation.");
     await page.getByRole("dialog").getByRole("button", { name: "Send" }).click();
     await expect.poll(async () => (await profileOf(seller.id))?.status).toBe("needs_changes");
     expect((await profileOf(seller.id))?.status_reason).toBe("Please upload the authorisation.");

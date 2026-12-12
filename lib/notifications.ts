@@ -3,6 +3,7 @@
 // Shared by the header bell and /account/notifications.
 import { formatDateTime } from "@/lib/zoned-time";
 import { formatEur } from "@/lib/format";
+import { NOTICE_CATEGORIES, noticeContent, type NoticeData } from "@/lib/notice-shared";
 import type { NotificationRow, NotificationType } from "@/lib/types";
 
 export const NOTIFICATION_COLUMNS =
@@ -30,7 +31,7 @@ const TYPES: readonly NotificationType[] = [
   "business_submitted", "business_checked", "business_needs_changes",
   "hold_renewal_needed",
   "cancellation_fee_invoiced", "cancellation_fee_reminder", "cancellation_fee_overdue", "cancellation_fee_paid",
-  "bid_cancelled", "result_voided",
+  "bid_cancelled", "result_voided", "admin_notice",
 ];
 
 export function isNotificationType(v: unknown): v is NotificationType {
@@ -252,6 +253,10 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       const reason = str(n.data.reason);
       return titled(`Your business profile needs changes${reason ? `: ${reason}` : ""}`);
     }
+    case "admin_notice": {
+      const d = n.data as unknown as NoticeData;
+      return titled(noticeContent(d, car).summary + (d.category && NOTICE_CATEGORIES[d.category] ? ` Reason: ${NOTICE_CATEGORIES[d.category]}.` : ""));
+    }
     case "bid_cancelled":
       return titled(`Biddr cancelled your bid${typeof n.data.amount === "number" ? ` of ${formatEur(n.data.amount)}` : ""} on ${car}: ${str(n.data.reason_text) ?? "see the email for the reason"}.`);
     case "result_voided":
@@ -417,6 +422,8 @@ export function notificationHref(n: NotificationRow): string {
     case "bid_cancelled":
     case "result_voided":
       return a ? `/auctions/${a}` : "/";
+    case "admin_notice":
+      return a ? `/auctions/${a}` : String(n.data.kind ?? "").startsWith("business_") ? "/account/setup#business" : "/account/setup";
     case "conversation_reported":
       return str(n.data.conversation_id) ? `/admin/messages#conversation-${str(n.data.conversation_id)}` : "/admin/messages";
     case "premium_paid":

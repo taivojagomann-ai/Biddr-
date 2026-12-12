@@ -1,6 +1,6 @@
 /** Maps stable error codes raised by place_bid / API routes to user-facing copy. */
 export type BidErrorCode =
-  | "NOT_AUTHENTICATED" | "NOT_VERIFIED" | "HOLD_REQUIRED" | "AUCTION_NOT_FOUND" | "AUCTION_NOT_LIVE"
+  | "NOT_AUTHENTICATED" | "NOT_VERIFIED" | "HOLD_REQUIRED" | "AUCTION_NOT_FOUND" | "AUCTION_NOT_LIVE" | "AUCTION_PAUSED"
   | "AUCTION_ENDED" | "OWN_AUCTION" | "ALREADY_LEADING" | "BID_TOO_LOW" | "INVALID_AMOUNT" | "DEMO_AUCTION"
   | "HOLD_TOO_SMALL" | "HOLD_RENEWAL_NEEDED" | "PROFILE_INCOMPLETE" | "TERMS_NOT_ACCEPTED" | "TERMS_VERSION_MISMATCH" | "BIDDING_BLOCKED" | "WITHDRAWAL_ACK_REQUIRED" | "FEE_BLOCKED";
 
@@ -13,6 +13,7 @@ const MESSAGES: Record<BidErrorCode, string> = {
   AUCTION_NOT_FOUND: "This auction no longer exists.",
   AUCTION_NOT_LIVE: "Bidding hasn't opened on this car yet.",
   AUCTION_ENDED: "Bidding has closed on this car.",
+  AUCTION_PAUSED: "Auction paused. Bidding is turned off until it is resumed.",
   OWN_AUCTION: "You can't bid on your own car.",
   ALREADY_LEADING: "You already have the high bid.",
   BID_TOO_LOW: "Someone bid first. Raise your bid to at least the new minimum.",

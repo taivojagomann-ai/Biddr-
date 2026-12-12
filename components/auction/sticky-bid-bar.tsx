@@ -17,6 +17,7 @@ import { isClosedStatus, resultLabel, soldPrice } from "@/lib/price-visibility";
 /** Below the lg breakpoint (no sidebar), this bar pinned to the bottom of the viewport on the auction page. */
 export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, preview = false, contact = null }: BidUiState) {
   const live = auction.status === "live" && !auction.is_demo && !preview;
+  const paused = live && Boolean(auction.paused_at);
   // Only while the auction is upcoming or live (the status updates live on this page).
   const showContact = Boolean(contact) && (auction.status === "upcoming" || auction.status === "live");
   return (
@@ -25,7 +26,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
         <div className={cn("min-w-0 flex-1 rounded-md", flash && "animate-bid-flash")}>
           {auction.price_hidden ? (
             <>
-              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
+              <p className="text-xs text-mute">{resultLabel(auction.status, auction.bid_count, auction.sold_via, auction.result_voided_at)}</p>
               <PriceLocked blurClassName="text-lg font-black leading-tight" />
             </>
           ) : (
@@ -61,9 +62,14 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
                 <InfoTip topic={HELP.extension} className="[@media(pointer:coarse)]:-mx-2.5" />
               ) : null}
             </p>
-            <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
-              initialNow={initialNow}
-              className={cn("font-wide font-black leading-tight", isClosedStatus(auction.status) ? "text-sm" : "text-lg")} />
+            {paused ? (
+              <p className="font-wide text-lg font-black leading-tight">Paused</p>
+            ) : (
+              <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
+                voided={auction.result_voided_at}
+                initialNow={initialNow}
+                className={cn("font-wide font-black leading-tight", isClosedStatus(auction.status) ? "text-sm" : "text-lg")} />
+            )}
           </div>
         )}
         {showContact && contact ? (
@@ -73,10 +79,10 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
             </Link>
           </Button>
         ) : null}
-        <Button size="lg" className="shrink-0" disabled={!live || isLeading}
+        <Button size="lg" className="shrink-0" disabled={!live || paused || isLeading}
           aria-describedby={preview ? "sticky-bid-preview-note" : undefined}
           onClick={() => { setAmount(minNextBid(auction)); onPlaceBid(); }}>
-          {auction.is_demo ? "Demo only" : isClosedStatus(auction.status) ? "Closed" : isLeading ? "Leading" : "Place bid"}
+          {auction.is_demo ? "Demo only" : paused ? "Paused" : isClosedStatus(auction.status) ? "Closed" : isLeading ? "Leading" : "Place bid"}
         </Button>
       </div>
     </div>

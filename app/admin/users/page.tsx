@@ -100,7 +100,7 @@ export default async function AdminUsersPage() {
                   </h3>
                   <p className="mt-1 text-sm">
                     <BusinessStatusLine status={b.status} />
-                    {b.status === "needs_changes" && b.status_reason ? <span className="ml-2">{b.status_reason}</span> : null}
+                    {(b.status === "needs_changes" || b.status === "suspended" || b.status === "terminated") && b.status_reason ? <span className="ml-2">{b.status_reason}</span> : null}
                   </p>
                   <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     <div>
@@ -165,7 +165,7 @@ export default async function AdminUsersPage() {
                       </dd>
                     </div>
                   </dl>
-                  <BusinessDecision userId={b.user_id} company={b.company_name} initial={b.checklist ?? {}} />
+                  <BusinessDecision userId={b.user_id} company={b.company_name} initial={b.checklist ?? {}} status={b.status} terminatesAt={b.terminates_at} />
                 </article>
               </li>
             );

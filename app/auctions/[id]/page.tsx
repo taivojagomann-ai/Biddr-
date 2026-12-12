@@ -62,7 +62,7 @@ function shareDescription(a: Auction): string {
       : a.status === "upcoming"
         ? "Upcoming auction on Biddr."
         : isClosedStatus(a.status)
-          ? shareResult(a.status, a.bid_count, a.ends_at, a.sold_via)
+          ? shareResult(a.status, a.bid_count, a.ends_at, a.sold_via, a.result_voided_at)
           : "On Biddr.";
   return `${a.is_demo ? "Demo listing. " : ""}${facts} ${result}`;
 }
