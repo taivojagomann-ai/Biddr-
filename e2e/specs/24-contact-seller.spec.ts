@@ -265,7 +265,8 @@ test.describe("reports and admins", () => {
     // Block the buyer from messaging, then close the conversation.
     await item.getByRole("button", { name: /^Block buyer from messaging: / }).click();
     let dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Reason (kept in the admin log)").fill("Sent a payment link before the sale.");
+    await dialog.getByLabel("Reason", { exact: true }).selectOption("breach_of_terms");
+    await dialog.getByLabel(/^Message/).fill("Sent a payment link before the sale.");
     await dialog.getByRole("button", { name: "Block from messaging" }).click();
     await expect(item.getByRole("button", { name: /^Block buyer from messaging: / })).toHaveCount(0);
     await item.getByRole("button", { name: "Close conversation" }).click();

@@ -167,7 +167,9 @@ test.describe("premium seat", () => {
     await asAdmin(context, seed.admin);
     await page.goto(`/admin/auctions/${live.id}`);
     await page.getByRole("button", { name: "Withdraw auction", exact: true }).click();
-    await page.getByRole("dialog").or(page.getByRole("alertdialog")).last().getByRole("button", { name: /^Withdraw/ }).click();
+    const withdrawDialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
+    await withdrawDialog.getByLabel("Reason", { exact: true }).selectOption("seller_request");
+    await withdrawDialog.getByRole("button", { name: /^Withdraw/ }).click();
     await expect.poll(async () => (await getAuction<{ status: string }>(live.id)).status).toBe("withdrawn");
     expect((await purchaseOf(live.id)).status).toBe("paid");
 

@@ -114,6 +114,7 @@ const PUBLIC_PAGES = [
   ["About", "/about"],
   ["Terms", "/terms"],
   ["Privacy", "/privacy"],
+  ["Cookie Policy", "/cookies"],
   ["Bidding terms", "/terms/bidding"],
   ["Not found", "/no-such-page"],
 ] as const;
@@ -156,6 +157,21 @@ test.describe("public pages", () => {
       await expectNoSeriousViolations(page, label);
     });
   }
+
+  test("cookie banner (first visit, and reopened with Cookie settings) has no serious axe violations and no sideways scroll", async ({ page, context }) => {
+    await context.clearCookies();
+    await page.goto("/");
+    const banner = page.locator("[data-cookie-banner]");
+    await expect(banner).toBeVisible();
+    await expectNoSeriousViolations(page, "Cookie banner");
+    await banner.getByRole("button", { name: "Reject" }).click();
+    await expect(banner).toBeHidden();
+    await page.getByRole("button", { name: "Cookie settings" }).click();
+    await expect(banner).toBeVisible();
+    await expect(banner.getByText("analytics rejected")).toBeVisible();
+    await expectNoSeriousViolations(page, "Cookie settings");
+    await noHorizontalScroll(page, "Cookie banner");
+  });
 
   test("bid dialog (signed out) has no serious axe violations", async ({ page }) => {
     await page.goto(`/auctions/${LIVE}`);
@@ -1571,7 +1587,7 @@ test.describe("Help button and the footer", () => {
 
   for (const [pageName, path] of PAGES) {
     for (const [sizeName, width, height] of SIZES) {
-      test(`${pageName} at ${sizeName}: scrolled to the bottom, every footer link and the company line are visible, clickable and not covered by Help`, async ({ page }) => {
+      test(`${pageName} at ${sizeName}: scrolled to the bottom, every footer link is visible, clickable and not covered by Help`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.goto(path);
         const help = page.getByRole("button", { name: "Help", exact: true });
@@ -1593,7 +1609,7 @@ test.describe("Help button and the footer", () => {
           expect(h.x + h.width).toBeLessThanOrEqual(width);
         }).toPass();
         const h = (await help.boundingBox())!;
-        const targets = [...(await footer.getByRole("link").all()), footer.locator("p").first()];
+        const targets = await footer.getByRole("link").all();
         for (const t of targets) {
           const box = (await t.boundingBox())!;
           expect(box, "a footer item is on the page").toBeTruthy();

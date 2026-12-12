@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
-import type { AdminResult } from "@/lib/admin-schemas";
+import { noticeRefine, noticeShape, type AdminResult } from "@/lib/admin-schemas";
+import { NOTICE_CATEGORIES } from "@/lib/notice-shared";
 import { MESSAGE_MAX } from "@/lib/messages";
 import type { ReportRow } from "@/lib/reports";
 
@@ -109,10 +110,12 @@ export async function resolveReport(input: unknown): Promise<AdminResult> {
   return { ok: true, message: "Resolved. The reporter has been told, and the decision is in the conversation." };
 }
 
-const blockSchema = reportId.extend({
-  kind: z.enum(["bidding", "selling"]),
-  reason: z.string().trim().min(10, "Give a reason (at least 10 characters).").max(500, "Keep the reason under 500 characters."),
-});
+const blockSchema = reportId
+  .extend({
+    kind: z.enum(["bidding", "selling"]),
+    ...noticeShape,
+  })
+  .superRefine(noticeRefine);
 
 /** Blocks the buyer from bidding or the seller from selling, from a report. */
 export async function blockParty(input: unknown): Promise<AdminResult> {
@@ -128,17 +131,20 @@ export async function blockParty(input: unknown): Promise<AdminResult> {
   const { data: payment } = await ctx.db.from("buyer_payments").select("winner_id, seller_id").eq("id", report.buyer_payment_id).maybeSingle<{ winner_id: string; seller_id: string }>();
   if (!payment) return { ok: false, error: "This sale no longer exists." };
   const userId = parsed.data.kind === "bidding" ? payment.winner_id : payment.seller_id;
+  // What is stored and shown to the member: their message, or the category when there is none.
+  const reasonText = parsed.data.note || NOTICE_CATEGORIES[parsed.data.category];
   const values =
     parsed.data.kind === "bidding"
-      ? { bidding_blocked_at: new Date().toISOString(), bidding_block_reason: parsed.data.reason }
-      : { selling_blocked_at: new Date().toISOString(), selling_block_reason: parsed.data.reason };
+      ? { bidding_blocked_at: new Date().toISOString(), bidding_block_reason: reasonText }
+      : { selling_blocked_at: new Date().toISOString(), selling_block_reason: reasonText };
   const { error } = await ctx.db.from("profiles").update(values).eq("id", userId);
   if (error) return { ok: false, error: "That didn't save. Try again." };
-  await ctx.db.from("notifications").insert({ user_id: userId, type: "account_blocked", data: { kind: parsed.data.kind, reason: parsed.data.reason } });
+  await ctx.db.from("notifications").insert({ user_id: userId, type: "account_blocked", data: { kind: parsed.data.kind, reason: parsed.data.note || null, category: parsed.data.category, category_text: NOTICE_CATEGORIES[parsed.data.category] } });
   await logAdminAction(ctx, report.auction_id, parsed.data.kind === "bidding" ? "user.block_bidding" : "user.block_selling", {
     report_id: report.id,
     user_id: userId,
-    reason: parsed.data.reason,
+    category: parsed.data.category,
+    reason: parsed.data.note || null,
   });
   refresh(report.id);
   revalidatePath("/admin/users");

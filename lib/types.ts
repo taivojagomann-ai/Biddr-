@@ -55,6 +55,10 @@ export interface Auction {
   withdrawn_before_review: boolean;
   /** 'authorised_dealer' once an admin accepted the dealer's report (0014); the badge shows only then. */
   inspection_type: InspectionType | null;
+  /** Set when the seller's inspection report files were deleted 12 months after the auction (0052). */
+  inspection_report_purged_at?: string | null;
+  /** Same for the history report files. */
+  history_report_purged_at?: string | null;
   /** The selling dealer inspected the car itself (0017): shown as "Inspected by the selling dealer". */
   inspected_by_seller: boolean;
   /** An admin accepted the seller's carVertical vehicle history report (0020): "History report" badge and summary. */
@@ -108,6 +112,9 @@ export interface Auction {
   /** 0039: the window to agree a sale after the auction (reserve not met), and how it ended. */
   post_auction_until?: string | null;
   result_voided_at?: string | null;
+  /** Set while an admin has paused a live auction: no bids are accepted. */
+  paused_at?: string | null;
+  pause_category?: string | null;
   result_void_reason?: string | null;
   result_void_note?: string | null;
   post_auction_closed_at?: string | null;
@@ -170,6 +177,8 @@ export interface AuctionPrivate {
   history_report_provided: boolean | null;
   /** Files in the private inspection-uploads bucket, under the seller's folder. */
   history_report_paths: string[];
+  /** When the seller's report files were deleted, 12 months after the auction (0052). */
+  reports_purged_at?: string | null;
   /** The report's carVertical share link (https, carvertical.com). */
   history_report_link: string | null;
   /** The seller allowed buyers to open the report itself. */
@@ -201,14 +210,14 @@ export interface AdminActionRow {
 
 /** Columns the feed needs; keeps list queries light. */
 export const AUCTION_CARD_COLUMNS =
-  "id,title,make,model,year,mileage_km,location_city,location_country,condition_type,inspection_partner_name,gallery_urls,starting_bid,has_reserve,reserve_met,current_bid,bid_count,ends_at,starts_at,status,is_demo,watch_count,inspection_type,sold_via,final_price" as const;
+  "id,title,make,model,year,mileage_km,location_city,location_country,condition_type,inspection_partner_name,gallery_urls,starting_bid,has_reserve,reserve_met,current_bid,bid_count,ends_at,starts_at,status,is_demo,watch_count,inspection_type,sold_via,final_price,result_voided_at,paused_at" as const;
 
 export type AuctionCard = Pick<
   Auction,
   | "id" | "title" | "make" | "model" | "year" | "mileage_km" | "location_city" | "location_country"
   | "condition_type" | "inspection_partner_name" | "gallery_urls" | "starting_bid" | "has_reserve"
   | "reserve_met" | "current_bid" | "bid_count" | "ends_at" | "starts_at" | "status" | "is_demo" | "watch_count" | "inspection_type"
-  | "price_hidden" | "sold_via" | "final_price"
+  | "price_hidden" | "sold_via" | "final_price" | "result_voided_at" | "paused_at"
 >;
 
 /**
@@ -282,7 +291,7 @@ export type NotificationType =
   | "support_handover" | "support_message" | "support_reply" | "chatbot_budget"
   | "business_submitted" | "business_checked" | "business_needs_changes"
   | "hold_renewal_needed"
-  | "bid_cancelled" | "result_voided"
+  | "bid_cancelled" | "result_voided" | "admin_notice"
   | "cancellation_fee_invoiced" | "cancellation_fee_reminder" | "cancellation_fee_overdue" | "cancellation_fee_paid";
 
 /** A row of public.notifications (0009) with the car title joined in. */

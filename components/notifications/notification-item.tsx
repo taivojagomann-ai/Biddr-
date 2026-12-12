@@ -94,6 +94,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   hold_renewal_needed: CreditCard,
   bid_cancelled: CircleX,
   result_voided: CircleX,
+  admin_notice: Gavel,
   cancellation_fee_invoiced: Receipt,
   cancellation_fee_reminder: Receipt,
   cancellation_fee_overdue: Receipt,

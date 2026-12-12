@@ -13,6 +13,8 @@ import { SetupForm } from "./setup-form";
 import { BusinessForm } from "./business-form";
 import { getBusinessProfile } from "@/lib/business-profile";
 import { hasAcceptedTerms } from "@/lib/legal";
+import { CloseAccount } from "./close-account";
+import { closureBlockers } from "@/lib/account-closure";
 
 export const metadata: Metadata = { title: "Your profile" };
 export const dynamic = "force-dynamic";
@@ -50,6 +52,8 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
 
   const business = isNew ? null : await getBusinessProfile(user.id);
   const needsLegal = !(await hasAcceptedTerms(supabase, user.id));
+  // The list is only advice: close_account() checks again in the same transaction that closes.
+  const blockers = isNew ? [] : await closureBlockers(getAdminSupabase(), user.id).catch(() => []);
 
   // Read separately, so the profile form still works if 0008 hasn't been run yet.
   const [{ data: terms }, { data: currentVersion }] = await Promise.all([
@@ -136,7 +140,7 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
             </p>
             {business ? (
               <div className="mt-3">
-                <BusinessStatusBlock status={business.status} company={business.company_name} checkedAt={business.checked_at} reason={business.status_reason} />
+                <BusinessStatusBlock status={business.status} company={business.company_name} checkedAt={business.checked_at} reason={business.status_reason} terminatesAt={business.terminates_at} />
               </div>
             ) : null}
             <details open={Boolean(business)} className="mt-3">
@@ -188,6 +192,8 @@ export default async function AccountSetupPage({ searchParams }: { searchParams:
             </a>
           </p>
         </section>
+
+        {isNew || !profile?.username ? null : <CloseAccount username={profile.username} blockers={blockers} />}
       </div>
     </main>
   );

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import type { SeedState } from "../global-setup";
+import { APP_URL } from "./env";
 import { sessionCookies } from "./supabase";
 import type { TestUser } from "./factory";
 
@@ -17,6 +18,8 @@ export async function signIn(
 ): Promise<void> {
   await context.clearCookies();
   await context.addCookies(await sessionCookies(user.email, { totpSecret: twoFactor ? user.totpSecret : undefined }));
+  // clearCookies() also removed the saved cookie choice; put "Reject" back so the banner doesn't cover buttons.
+  await context.addCookies([{ name: "biddr_consent", value: "denied", url: APP_URL }]);
 }
 
 // Embedded YouTube/Vimeo players are third-party code we can't change (YouTube's

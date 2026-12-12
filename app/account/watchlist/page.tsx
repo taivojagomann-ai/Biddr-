@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 type Watched = Pick<
   Auction,
   "id" | "title" | "status" | "current_bid" | "starting_bid" | "bid_count" | "ends_at" | "starts_at" | "gallery_urls" | "leading_bidder_id"
-  | "sold_via" | "final_price"
+  | "sold_via" | "final_price" | "result_voided_at" | "paused_at"
 >;
 type Row = { created_at: string; auction: Watched | null };
 
@@ -33,7 +33,7 @@ function result(a: Watched): string {
     case "ended":
       return "Ended with no bids";
     case "withdrawn":
-      return "Withdrawn";
+      return a.result_voided_at ? "Result void" : "Withdrawn";
     default:
       return "Ended";
   }
@@ -47,7 +47,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
   // RLS: own watchlist rows only; auctions the user can no longer see come back as null.
   const { data } = await supabase
     .from("watchlist")
-    .select("created_at, auction:auctions(id,title,status,current_bid,starting_bid,bid_count,ends_at,starts_at,gallery_urls,leading_bidder_id,sold_via,final_price)")
+    .select("created_at, auction:auctions(id,title,status,current_bid,starting_bid,bid_count,ends_at,starts_at,gallery_urls,leading_bidder_id,sold_via,final_price,result_voided_at,paused_at)")
     .order("created_at", { ascending: false })
     .returns<Row[]>();
   const all = (data ?? []).flatMap((r) => (r.auction ? [r.auction] : []));
@@ -132,7 +132,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
                           <span className="text-mute">{a.current_bid ? "Current bid " : "Starting bid "}</span>
                           <span className="font-semibold tabular">{formatEur(price)}</span>
                         </span>
-                        <Countdown endsAt={a.ends_at} startsAt={a.starts_at} status={a.status} initialNow={now} className="text-mute" />
+                        <Countdown endsAt={a.ends_at} startsAt={a.starts_at} status={a.status} voided={a.result_voided_at} pausedAt={a.paused_at} initialNow={now} className="text-mute" />
                       </>
                     ) : (
                       <span className="text-mute">{result(a)}</span>

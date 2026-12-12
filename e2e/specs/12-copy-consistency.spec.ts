@@ -244,30 +244,30 @@ test.describe("copy consistency", () => {
     }
   });
 
-  test("footer: wordmark and company line, then the links in order; About is marked on the About page", async ({ page, isMobile }) => {
+  test("footer: wordmark, then the links in order; About is marked on the About page", async ({ page, isMobile }) => {
     await page.goto("/about");
     await expect(page.getByRole("heading", { level: 1, name: "About Biddr" })).toBeVisible();
     const footer = page.getByRole("contentinfo");
     const home = footer.getByRole("link", { name: /^Biddr\. ?, home$/ });
     await expect(home).toHaveAttribute("href", "/");
     await expect(home.locator("span.text-signal")).toHaveText(".");
-    const company = footer.getByText("[Company name, registry code, address]");
+    await expect(footer.getByText("[Company name, registry code, address]")).toHaveCount(0);
     const nav = footer.getByRole("navigation", { name: "Help and information" });
     const links = nav.getByRole("link");
-    await expect(links).toHaveText(["About", "Help and contact", "Terms", "Bidding terms", "Privacy"]);
+    await expect(links).toHaveText(["About", "Help and contact", "Terms", "Bidding terms", "Privacy", "Cookie Policy"]);
+    // "Cookie settings" is a button after the links (it reopens the consent panel).
+    await expect(nav.getByRole("button", { name: "Cookie settings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "About" })).toHaveCSS("color", "rgb(255, 85, 0)");
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 
-    const [h, c, n] = [await home.boundingBox(), await company.boundingBox(), await nav.boundingBox()];
-    // About 6 px between the wordmark and the company line.
-    expect(Math.abs(c!.y - (h!.y + h!.height) - 6)).toBeLessThanOrEqual(2);
+    const [h, n] = [await home.boundingBox(), await nav.boundingBox()];
     for (const box of await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) {
       expect(box).toBeGreaterThanOrEqual(44);
     }
     if (isMobile) {
-      // Phones: logo and company line first, then the links below, left-aligned with them.
-      expect(n!.y).toBeGreaterThanOrEqual(c!.y + c!.height);
+      // Phones: the logo first, then the links below, left-aligned with them.
+      expect(n!.y).toBeGreaterThanOrEqual(h!.y + h!.height);
       const firstText = await links.first().evaluate((a) => {
         const r = document.createRange();
         r.selectNodeContents(a);
@@ -278,12 +278,12 @@ test.describe("copy consistency", () => {
       // Desktop: one row, right-aligned, both sides vertically centred against each other.
       const tops = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(tops).size).toBe(1);
-      const left = { top: h!.y, bottom: c!.y + c!.height };
+      const left = { top: h!.y, bottom: h!.y + h!.height };
       expect(Math.abs((left.top + left.bottom) / 2 - (n!.y + n!.height / 2))).toBeLessThanOrEqual(2);
       // Right-aligned: the last link's text ends at the footer's right content edge.
       const gap = await footer.locator("> div").evaluate((div) => {
         const right = div.getBoundingClientRect().right - parseFloat(getComputedStyle(div).paddingRight);
-        const last = Array.from(div.querySelectorAll("nav a")).pop()!;
+        const last = Array.from(div.querySelectorAll("nav a, nav button")).pop()!;
         const r = document.createRange();
         r.selectNodeContents(last);
         return right - r.getBoundingClientRect().right;

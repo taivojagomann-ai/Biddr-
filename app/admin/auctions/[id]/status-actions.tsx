@@ -13,9 +13,12 @@ import {
   approveAuction,
   extendAuction,
   moveBackToReview,
+  pauseAuction,
   rejectAuction,
+  resumeAuction,
   withdrawAuction,
 } from "../../actions";
+import { EMPTY_NOTICE, NoticeFields, noticeReady, type NoticeValue } from "../../notice-fields";
 import { ActionMessage, useAdminAction } from "./action-feedback";
 import { ConfirmButton } from "./confirm-button";
 
@@ -34,6 +37,7 @@ export function StatusActions({
   currentBid,
   holdCount,
   rejectionReason,
+  pausedAt = null,
   waitingForSeller = null,
 }: {
   auctionId: string;
@@ -45,11 +49,18 @@ export function StatusActions({
   currentBid: number | null;
   holdCount: number;
   rejectionReason: string | null;
+  /** When a live auction was paused (ISO), else null. */
+  pausedAt?: string | null;
   /** Deadline (ISO) while the seller chooses after a rejected inspection report; null otherwise. */
   waitingForSeller?: string | null;
 }) {
   const { run, pending, result } = useAdminAction();
   const [reason, setReason] = useState("");
+  const [fraud, setFraud] = useState(false);
+  // The reason for the decision people are told about (extend, pause, withdraw). One dialog is open at a time.
+  const [notice, setNotice] = useState<NoticeValue>(EMPTY_NOTICE);
+  const noticeInput = { category: notice.category, note: notice.note };
+  const noticeFields = (id: string) => <NoticeFields idPrefix={id} value={notice} onChange={setNotice} />;
   // The admin's own time zone ("UTC" until the page has loaded in the browser).
   const tz = useTimeZone();
   const at = (iso: string | null) => formatDateTime(iso, tz);
@@ -152,7 +163,7 @@ export function StatusActions({
               confirmLabel="Reject listing"
               destructive
               confirmDisabled={reason.trim().length < 10}
-              onConfirm={() => ok(run(rejectAuction, { auctionId, reason }))}
+              onConfirm={() => ok(run(rejectAuction, { auctionId, reason, fraud }))}
             >
               <label htmlFor="reject-reason" className="mb-1.5 block text-sm font-semibold">
                 Reason (the seller sees this)
@@ -166,6 +177,13 @@ export function StatusActions({
                 placeholder="e.g. The photos don't show the car's underside. Add them and submit again."
               />
               <p className="mt-1 text-xs text-mute">At least 10 characters.</p>
+              <label className="mt-3 flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" checked={fraud} onChange={(e) => setFraud(e.target.checked)} className="mt-1 h-4 w-4" />
+                <span>
+                  Rejected for suspected fraud or a failed fake-listing check
+                  <span className="block text-xs text-mute">The listing and its files are then kept for 12 months, also if the seller closes the account.</span>
+                </span>
+              </label>
               {dialogError}
             </ConfirmButton>
           </div>
@@ -211,8 +229,10 @@ export function StatusActions({
               }
               confirmLabel="Withdraw auction"
               destructive
-              onConfirm={() => ok(run(withdrawAuction, { auctionId }))}
+              confirmDisabled={!noticeReady(notice)}
+              onConfirm={() => ok(run(withdrawAuction, { auctionId, ...noticeInput }))}
             >
+              {noticeFields("withdraw-upcoming")}
               {dialogError}
             </ConfirmButton>
           </div>
@@ -225,6 +245,46 @@ export function StatusActions({
             Ends {at(endsAt)}. {bidCount} {bidCount === 1 ? "bid" : "bids"}
             {currentBid ? `, high bid ${formatEur(currentBid)}` : ""}.
           </p>
+          <div>
+            <h3 className="text-sm font-semibold">{pausedAt ? "Auction paused" : "Pause bidding"}</h3>
+            {pausedAt ? (
+              <>
+                <p className="mt-1 text-sm text-mute">
+                  Paused since {at(pausedAt)}. No bids are accepted. When you resume, the end time moves forward by the length of the pause (at least 15 minutes remain).
+                </p>
+                <div className="mt-2">
+                  <ConfirmButton
+                    label="Resume auction"
+                    variant="default"
+                    size="sm"
+                    disabled={pending}
+                    title="Resume this auction?"
+                    description={<p>Bidding opens again and everyone involved is told the new end time.</p>}
+                    confirmLabel="Resume auction"
+                    onConfirm={() => ok(run(resumeAuction, { auctionId }))}
+                  >
+                    {dialogError}
+                  </ConfirmButton>
+                </div>
+              </>
+            ) : (
+              <div className="mt-2">
+                <ConfirmButton
+                  label="Pause auction"
+                  size="sm"
+                  disabled={pending}
+                  title="Pause this auction?"
+                  description={<p>No bids are accepted until you resume. The bid box shows “Auction paused”. The seller and everyone who bid are told, with your reason.</p>}
+                  confirmLabel="Pause auction"
+                  confirmDisabled={!noticeReady(notice)}
+                  onConfirm={() => ok(run(pauseAuction, { auctionId, ...noticeInput }))}
+                >
+                  {noticeFields("pause")}
+                  {dialogError}
+                </ConfirmButton>
+              </div>
+            )}
+          </div>
           <div>
             <h3 className="text-sm font-semibold">Extend end time</h3>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -242,8 +302,10 @@ export function StatusActions({
                   title={`Extend by ${label.slice(1)}?`}
                   description={extendTo(endMs ? endMs + add : null)}
                   confirmLabel="Extend"
-                  onConfirm={() => ok(run(extendAuction, { auctionId, mode, tz }))}
+                  confirmDisabled={!noticeReady(notice)}
+                  onConfirm={() => ok(run(extendAuction, { auctionId, mode, tz, ...noticeInput }))}
                 >
+                  {noticeFields(`extend-${mode}`)}
                   {dialogError}
                 </ConfirmButton>
               ))}
@@ -266,8 +328,10 @@ export function StatusActions({
                 title="Change the end time?"
                 description={extendTo(customIso ? Date.parse(customIso) : null)}
                 confirmLabel="Change end time"
-                onConfirm={() => ok(run(extendAuction, { auctionId, mode: "custom", date: customDate, time: customTime, tz }))}
+                confirmDisabled={!noticeReady(notice)}
+                onConfirm={() => ok(run(extendAuction, { auctionId, mode: "custom", date: customDate, time: customTime, tz, ...noticeInput }))}
               >
+                {noticeFields("extend-custom")}
                 {dialogError}
               </ConfirmButton>
             </div>
@@ -298,8 +362,10 @@ export function StatusActions({
               }
               confirmLabel="Withdraw and cancel bids"
               destructive
-              onConfirm={() => ok(run(withdrawAuction, { auctionId }))}
+              confirmDisabled={!noticeReady(notice)}
+              onConfirm={() => ok(run(withdrawAuction, { auctionId, ...noticeInput }))}
             >
+              {noticeFields("withdraw-live")}
               {dialogError}
             </ConfirmButton>
           </div>

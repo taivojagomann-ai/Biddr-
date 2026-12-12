@@ -306,6 +306,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
             currentBid={a.current_bid}
             holdCount={holdsRes.count ?? 0}
             rejectionReason={priv?.rejection_reason ?? null}
+            pausedAt={a.paused_at ?? null}
             waitingForSeller={priv?.seller_decision_required ? (priv.seller_decision_deadline ?? null) : null}
           />
           {a.status === "sold" || a.status === "reserve_not_met" ? (
@@ -438,6 +439,11 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
           title="Inspection"
           intro="Only reports from an authorised dealer of the car's brand, in an EU country, are accepted. Accepting adds the Dealer inspected badge."
         >
+          {priv?.reports_purged_at ? (
+            <p data-reports-purged className="mb-3 rounded-md border border-line px-3 py-2 text-sm text-mute">
+              The seller&apos;s report files (inspection and history) were deleted on <LocalDateTime iso={priv.reports_purged_at} dateOnly />, 12 months after the auction. The listing shows a note that a report was provided.
+            </p>
+          ) : null}
           <InspectionPanel
             auctionId={a.id}
             reviewable={a.status === "draft" || a.status === "upcoming"}

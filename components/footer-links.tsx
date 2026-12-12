@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { CookieSettingsButton } from "@/components/cookies/cookie-settings-button";
 import { FOOTER_LINKS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,9 @@ export function FooterLinks() {
             </li>
           );
         })}
+        <li>
+          <CookieSettingsButton className={cn(base, "text-chalk hover:underline")} />
+        </li>
       </ul>
     </nav>
   );
