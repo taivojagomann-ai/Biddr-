@@ -705,16 +705,30 @@ export async function rejectAuction(input: unknown): Promise<AdminResult> {
   if (!a) return NOT_FOUND;
   if (a.status !== "draft") return STALE;
 
-  const { error: reasonError } = await ctx.db
-    .from("auction_private")
-    .upsert({ auction_id: v.auctionId, rejection_reason: v.reason }, { onConflict: "auction_id" });
+  // A listing rejected for suspected fraud, or whose fake-listing check ended red and wasn't
+  // overridden, is kept for 12 months, also if the seller closes the account.
+  const { data: check } = await ctx.db
+    .from("listing_verifications")
+    .select("outcome, override_outcome")
+    .eq("auction_id", v.auctionId)
+    .maybeSingle<{ outcome: string | null; override_outcome: string | null }>();
+  const failedCheck = (check?.override_outcome ?? check?.outcome) === "red";
+  const { error: reasonError } = await ctx.db.from("auction_private").upsert(
+    {
+      auction_id: v.auctionId,
+      rejection_reason: v.reason,
+      rejection_category: v.fraud || failedCheck ? "fraud_suspected" : "standard",
+      rejected_at: new Date().toISOString(),
+    },
+    { onConflict: "auction_id" },
+  );
   if (reasonError) return { ok: false, error: dbMessage(reasonError) };
 
   const changed = await changeStatus(ctx, v.auctionId, ["draft"], "rejected");
   if (changed === "stale") return STALE;
   if (changed !== "ok") return { ok: false, error: changed.error };
 
-  await logAdminAction(ctx, v.auctionId, "status.reject", { reason: v.reason });
+  await logAdminAction(ctx, v.auctionId, "status.reject", { reason: v.reason, fraud: Boolean(v.fraud || failedCheck) });
   refresh(v.auctionId);
   return { ok: true, message: "Listing rejected. The seller sees your reason under My listings." };
 }

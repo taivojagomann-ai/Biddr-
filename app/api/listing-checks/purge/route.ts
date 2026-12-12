@@ -37,8 +37,18 @@ export async function GET(req: Request): Promise<Response> {
     .returns<Row[]>();
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
+  // Listings rejected for suspected fraud keep their check files for 12 months
+  // (/api/account-closure/purge removes them then).
+  const { data: fraud } = await db
+    .from("auction_private")
+    .select("auction_id")
+    .eq("rejection_category", "fraud_suspected")
+    .in("auction_id", (data ?? []).map((r) => r.auction_id));
+  const retained = new Set((fraud ?? []).map((f: { auction_id: string }) => f.auction_id));
+
   let purged = 0;
   for (const r of data ?? []) {
+    if (retained.has(r.auction_id)) continue;
     // Ended auctions: from the end time; rejected or withdrawn listings: from that change.
     const endedAt = Date.parse(r.auction.ends_at && r.auction.status !== "rejected" && r.auction.status !== "withdrawn" ? r.auction.ends_at : r.auction.updated_at);
     if (!(endedAt < cutoff)) continue;
