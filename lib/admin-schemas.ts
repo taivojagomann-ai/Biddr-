@@ -12,6 +12,7 @@ import {
   type DetailsInput,
 } from "@/lib/listing-details";
 import { DRIVETRAINS, MAX_PRICE, MIN_STARTING_BID, normalizeVideoUrl } from "@/lib/sell";
+import { NOTICE_CATEGORY_KEYS } from "@/lib/notice-shared";
 import type { AuctionStatus } from "@/lib/types";
 
 export const INSPECTION_BUCKET = "inspection-reports";
@@ -274,9 +275,24 @@ export const scheduleSchema = z
   });
 export type ScheduleInput = z.input<typeof scheduleSchema>;
 
+/** The reason an admin gives for a decision people are told about (statement of reasons): a category and a message. */
+export const noticeShape = {
+  category: z.enum(NOTICE_CATEGORY_KEYS, { errorMap: () => ({ message: "Choose a reason." }) }),
+  note: z.string().trim().max(1000, "Keep the message under 1,000 characters."),
+};
+/** "Other" needs a message that says what the reason is. */
+export function noticeRefine(v: { category: string; note: string }, ctx: z.RefinementCtx): void {
+  if (v.category === "other" && v.note.trim().length < 5) {
+    ctx.addIssue({ code: "custom", path: ["note"], message: "Explain the reason in a sentence." });
+  }
+}
+export const noticeSchema = z.object({ ...noticeShape }).superRefine(noticeRefine);
+export const auctionNoticeSchema = z.object({ auctionId: id, ...noticeShape }).superRefine(noticeRefine);
+
 export const extendSchema = z
   .object({
     auctionId: id,
+    ...noticeShape,
     mode: z.enum(["1h", "1d", "custom"]),
     date: z.string().optional(),
     time: z.string().optional(),
@@ -284,6 +300,7 @@ export const extendSchema = z
     tz: timeZone,
   })
   .superRefine((v, ctx) => {
+    noticeRefine(v, ctx);
     if (v.mode === "custom" && !fromZonedInputs(v.date ?? "", v.time ?? "", v.tz)) {
       ctx.addIssue({ code: "custom", path: ["custom"], message: "Enter a valid new end date and time." });
     }

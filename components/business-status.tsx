@@ -12,6 +12,8 @@ export const BUSINESS_STATUS_KIND: Record<BusinessStatus, StatusKind> = {
   checked: "passed",
   not_checked: "waiting",
   needs_changes: "attention",
+  suspended: "failed",
+  terminated: "failed",
 };
 
 /** Icon and coloured status text on one line (the same line as Identity's "Verified"). */
@@ -30,8 +32,8 @@ export function BusinessStatusLine({ status, className, plain = false }: { statu
 
 /** The profile block: the status line and a plain sentence under it, laid out like Identity. */
 export function BusinessStatusBlock({
-  status, company, checkedAt, reason,
-}: { status: BusinessStatus; company: string; checkedAt: string | null; reason: string | null }) {
+  status, company, checkedAt, reason, terminatesAt = null,
+}: { status: BusinessStatus; company: string; checkedAt: string | null; reason: string | null; terminatesAt?: string | null }) {
   return (
     <div className="space-y-1 text-sm">
       <p>
@@ -46,6 +48,16 @@ export function BusinessStatusBlock({
             </>
           ) : null}
           . Buyers see your company name on your listings.
+          {terminatesAt ? (
+            <>
+              {" "}Biddr has given notice that the account ends on <LocalDateTime iso={terminatesAt} dateOnly />. You can contact support@biddr.org to challenge this.
+            </>
+          ) : null}
+        </p>
+      ) : status === "suspended" || status === "terminated" ? (
+        <p>
+          {status === "suspended" ? "Biddr has suspended your business account." : "Biddr has ended your business account."}
+          {reason ? <> Reason: {reason}{/[.!?]$/.test(reason) ? "" : "."}</> : null} You can challenge this decision within 6 months by contacting support@biddr.org.
         </p>
       ) : status === "not_checked" ? (
         <p>We usually check business details within one working day.</p>

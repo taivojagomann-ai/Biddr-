@@ -5,12 +5,14 @@ import { EU_CODES } from "./countries";
  * Business sellers (DECISIONS.md point 20). Pure module (no server imports) shared by the profile
  * form, its server action, the sell form and the admin panel.
  */
-export type BusinessStatus = "not_checked" | "checked" | "needs_changes";
+export type BusinessStatus = "not_checked" | "checked" | "needs_changes" | "suspended" | "terminated";
 
 export const BUSINESS_STATUS_LABEL: Record<BusinessStatus, string> = {
   not_checked: "Waiting for Biddr's check",
   checked: "Checked by Biddr",
   needs_changes: "Needs changes",
+  suspended: "Suspended",
+  terminated: "Account ended",
 };
 
 /** Buyers on Biddr are always private persons (DECISIONS.md point 20). */
@@ -51,10 +53,12 @@ export interface BusinessProfile {
   checklist: Record<string, boolean>;
   authorisation_path: string | null;
   submitted_at: string;
+  /** Set when Biddr has given 30 days' notice to end the account (status stays "checked" until then). */
+  terminates_at: string | null;
 }
 
 export const BUSINESS_COLUMNS =
-  "user_id, company_name, registry_code, country, address, email, phone, vat_number, vat_status, vat_name, vat_checked_at, eu_law_confirmed_at, consumer_notice_confirmed_at, status, status_reason, checked_at, checklist, authorisation_path, submitted_at";
+  "user_id, company_name, registry_code, country, address, email, phone, vat_number, vat_status, vat_name, vat_checked_at, eu_law_confirmed_at, consumer_notice_confirmed_at, status, status_reason, checked_at, checklist, authorisation_path, submitted_at, terminates_at";
 
 export type BusinessField =
   | "company_name" | "registry_code" | "country" | "address" | "email" | "phone"

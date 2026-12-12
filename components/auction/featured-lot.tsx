@@ -64,6 +64,8 @@ export function FeaturedLot({
           <Countdown
             endsAt={auction.ends_at}
             status={auction.status}
+            voided={auction.result_voided_at}
+            pausedAt={auction.paused_at}
             initialNow={initialNow}
             className="block font-wide text-5xl font-black leading-none tracking-tight md:text-6xl"
           />

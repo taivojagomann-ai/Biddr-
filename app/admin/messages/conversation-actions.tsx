@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionMessage, useAdminAction } from "../auctions/[id]/action-feedback";
 import { ConfirmButton } from "../auctions/[id]/confirm-button";
+import { EMPTY_NOTICE, NoticeFields, noticeReady, type NoticeValue } from "../notice-fields";
 import { blockMessaging, closeConversation, resolveConversationReports } from "./actions";
 
 /** Close conversation, Block user from messaging (buyer or seller) and Mark as handled. Each asks for confirmation and is logged. */
@@ -17,6 +18,7 @@ export function ConversationActions({
 }) {
   const { run, pending, result } = useAdminAction();
   const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState<NoticeValue>(EMPTY_NOTICE);
   const id = useId();
   const reasonField = (key: string) => (
     <>
@@ -58,10 +60,11 @@ export function ConversationActions({
               title={`Block ${p.name} from messaging?`}
               description={<p>They can&apos;t contact sellers or send messages anywhere on Biddr until an admin lifts it on Admin → Users. They get a notification with the reason.</p>}
               confirmLabel="Block from messaging"
-              confirmDisabled={reason.trim().length < 10}
-              onConfirm={async () => (await run(blockMessaging, { conversationId, userId: p.id, reason })).ok}
+              confirmDisabled={!noticeReady(notice)}
+              onConfirm={async () => (await run(blockMessaging, { conversationId, userId: p.id, category: notice.category, note: notice.note })).ok}
             >
-              {reasonField(`block-${p.id}`)}
+              <NoticeFields idPrefix={`block-${p.id}`} value={notice} onChange={setNotice} hint="They get this in a statement of reasons." />
+              {result && !result.ok ? <ActionMessage result={result} /> : null}
             </ConfirmButton>
           ))}
         <ConfirmButton

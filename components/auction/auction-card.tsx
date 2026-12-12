@@ -97,7 +97,7 @@ export function AuctionCard({
             {auction.price_hidden ? (
               // Signed out, closed auction: the result, never the amount (DECISIONS.md point 9).
               <>
-                <p className="text-[11px] leading-tight text-mute sm:text-xs">{resultLabel(auction.status, auction.bid_count, auction.sold_via)}</p>
+                <p className="text-[11px] leading-tight text-mute sm:text-xs">{resultLabel(auction.status, auction.bid_count, auction.sold_via, auction.result_voided_at)}</p>
                 <PriceLocked blurClassName="text-base sm:text-lg" />
               </>
             ) : (
@@ -123,6 +123,8 @@ export function AuctionCard({
                 endsAt={auction.ends_at}
                 startsAt={auction.starts_at}
                 status={auction.status}
+                voided={auction.result_voided_at}
+                pausedAt={auction.paused_at}
                 initialNow={initialNow}
                 className="break-words"
               />

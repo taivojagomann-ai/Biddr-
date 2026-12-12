@@ -253,7 +253,9 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
               ? "Set up your business profile"
               : business.status === "needs_changes"
                 ? "Your business profile needs changes"
-                : "Biddr is checking your business profile"}
+                : business.status === "suspended" || business.status === "terminated"
+                  ? business.status === "suspended" ? "Your business account is suspended" : "Your business account has ended"
+                  : "Biddr is checking your business profile"}
           </h2>
           {business ? (
             <p className="mt-2 text-sm">
@@ -265,6 +267,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
               ? "Your business listings can be scheduled once your business profile is set up and checked."
               : business.status === "needs_changes"
                 ? `Your business listings wait until the profile is checked.${business.status_reason ? ` Biddr asks: ${business.status_reason}` : ""}`
+                : business.status === "suspended" || business.status === "terminated"
+                  ? `Your business listings can't be scheduled.${business.status_reason ? ` Reason: ${business.status_reason}.` : ""} You can challenge this decision within 6 months by contacting support@biddr.org.`
                 : "Your business listings can be scheduled once Biddr has checked it."}{" "}
             <Link href="/account/setup#business" className="text-chalk underline underline-offset-4 hover:text-signal">
               Open your business profile

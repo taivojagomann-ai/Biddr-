@@ -11,6 +11,7 @@ import {
   adminDetailsSchema,
   commentDeleteSchema,
   extendSchema,
+  auctionNoticeSchema,
   fieldErrorsOf,
   acceptReportSchema,
   approveSchema,
@@ -33,6 +34,7 @@ import { formatDateTime, fromZonedInputs } from "@/lib/zoned-time";
 import { acceptHistorySchema, rejectHistorySchema } from "@/lib/history-report";
 import { isFeeBlocked, openCase } from "@/lib/cancellation";
 import { releaseAuctionHolds } from "@/lib/holds";
+import { noticeAuctionParties } from "@/lib/notices";
 import { detailsColumns } from "@/lib/listing-details";
 import { PHOTO_BUCKET, publicBucketPrefix } from "@/lib/sell";
 import type { Auction, AuctionStatus, GalleryUrls } from "@/lib/types";
@@ -635,7 +637,19 @@ export async function extendAuction(input: unknown): Promise<AdminResult> {
   });
   if (error) return { ok: false, error: dbMessage(error) };
 
-  await logAdminAction(ctx, v.auctionId, "schedule.extend", { from: auction.ends_at, to: newEnd, mode: v.mode });
+  await logAdminAction(ctx, v.auctionId, "schedule.extend", {
+    from: auction.ends_at,
+    to: newEnd,
+    mode: v.mode,
+    category: v.category,
+    note: v.note || null,
+  });
+  await noticeAuctionParties(ctx.db, v.auctionId, {
+    kind: "auction_extended",
+    category: v.category,
+    note: v.note || undefined,
+    ends_at: newEnd,
+  });
   refresh(v.auctionId);
   const longRun = Date.parse(newEnd) - Date.parse(auction.starts_at) > MAX_AUCTION_MS;
   return {
@@ -644,6 +658,38 @@ export async function extendAuction(input: unknown): Promise<AdminResult> {
       longRun ? " It now runs longer than 7 days, so some card holds may expire before it closes." : ""
     }`,
   };
+}
+
+export async function pauseAuction(input: unknown): Promise<AdminResult> {
+  const g = await guard(auctionNoticeSchema, input);
+  if ("result" in g) return g.result;
+  const { ctx, data: v } = g;
+  const { error } = await ctx.db.rpc("admin_pause_auction", { p_auction: v.auctionId, p_category: v.category });
+  if (error) {
+    if (error.message === "AUCTION_NOT_LIVE") return { ok: false, error: "Only live auctions can be paused." };
+    if (error.message === "ALREADY_PAUSED") return { ok: false, error: "This auction is already paused." };
+    return { ok: false, error: dbMessage(error) };
+  }
+  await logAdminAction(ctx, v.auctionId, "auction.pause", { category: v.category, note: v.note || null });
+  await noticeAuctionParties(ctx.db, v.auctionId, { kind: "auction_paused", category: v.category, note: v.note || undefined });
+  refresh(v.auctionId);
+  return { ok: true, message: "Auction paused. No bids are accepted until you resume it; the end time moves forward by the length of the pause." };
+}
+
+export async function resumeAuction(input: unknown): Promise<AdminResult> {
+  const g = await guard(auctionIdSchema, input);
+  if ("result" in g) return g.result;
+  const { ctx, data: v } = g;
+  const { data, error } = await ctx.db.rpc("admin_resume_auction", { p_auction: v.auctionId });
+  if (error) {
+    if (error.message === "NOT_PAUSED") return { ok: false, error: "This auction isn't paused." };
+    return { ok: false, error: dbMessage(error) };
+  }
+  const endsAt = (data as { ends_at?: string } | null)?.ends_at;
+  await logAdminAction(ctx, v.auctionId, "auction.resume", { ends_at: endsAt ?? null });
+  await noticeAuctionParties(ctx.db, v.auctionId, { kind: "auction_resumed", ends_at: endsAt });
+  refresh(v.auctionId);
+  return { ok: true, message: "Auction resumed. Bidding is open again." };
 }
 
 // -----------------------------------------------------------------------------
@@ -797,6 +843,7 @@ export async function approveWithdrawalRequest(input: unknown): Promise<AdminRes
 
   const holds = await releaseAuctionHolds(ctx.db, v.auctionId);
   await notifySeller(ctx, a.seller_id, v.auctionId, "withdrawal_approved");
+  await noticeAuctionParties(ctx.db, v.auctionId, { kind: "auction_withdrawn", category: "seller_request" }, { skipSeller: true });
   await logAdminAction(ctx, v.auctionId, "withdraw_request.approve", { reason: request.reason, bid_count: a.bid_count, holds });
   const feeNote = await openFeeDraft(ctx, v.auctionId, "The seller asked to withdraw a live auction and Biddr approved it.");
   refresh(v.auctionId);
@@ -833,7 +880,7 @@ export async function declineWithdrawalRequest(input: unknown): Promise<AdminRes
 }
 
 export async function withdrawAuction(input: unknown): Promise<AdminResult> {
-  const g = await guard(auctionIdSchema, input);
+  const g = await guard(auctionNoticeSchema, input);
   if ("result" in g) return g.result;
   const { ctx, data: v } = g;
   const a = await loadAuction(ctx, v.auctionId);
@@ -848,7 +895,14 @@ export async function withdrawAuction(input: unknown): Promise<AdminResult> {
   const holds = await releaseAuctionHolds(ctx.db, v.auctionId);
   // Withdrawn before it went live: a paid premium seat is refunded automatically.
   await refundSeatOnWithdrawal(ctx.db, v.auctionId, a.status);
-  await logAdminAction(ctx, v.auctionId, "status.withdraw", { from: a.status, bid_count: a.bid_count, holds });
+  await logAdminAction(ctx, v.auctionId, "status.withdraw", {
+    from: a.status,
+    bid_count: a.bid_count,
+    holds,
+    category: v.category,
+    note: v.note || null,
+  });
+  await noticeAuctionParties(ctx.db, v.auctionId, { kind: "auction_withdrawn", category: v.category, note: v.note || undefined });
   const feeNote = a.status === "live" ? await openFeeDraft(ctx, v.auctionId, "An admin withdrew a live auction.") : "";
   refresh(v.auctionId);
 

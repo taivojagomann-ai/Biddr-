@@ -306,6 +306,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
             currentBid={a.current_bid}
             holdCount={holdsRes.count ?? 0}
             rejectionReason={priv?.rejection_reason ?? null}
+            pausedAt={a.paused_at ?? null}
             waitingForSeller={priv?.seller_decision_required ? (priv.seller_decision_deadline ?? null) : null}
           />
           {a.status === "sold" || a.status === "reserve_not_met" ? (
