@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   analyticsConfigured,
   clearAnalyticsCookies,
+  GA_COOKIE_EXPIRES_SECONDS,
   GA_MEASUREMENT_ID,
   OPEN_COOKIE_SETTINGS_EVENT,
   readConsent,
@@ -46,7 +47,7 @@ function enableAnalytics() {
   gtag("consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
   if (document.getElementById(GA_SCRIPT_ID)) return;
   gtag("js", new Date());
-  gtag("config", GA_MEASUREMENT_ID);
+  gtag("config", GA_MEASUREMENT_ID, { cookie_expires: GA_COOKIE_EXPIRES_SECONDS });
   const s = document.createElement("script");
   s.id = GA_SCRIPT_ID;
   s.async = true;

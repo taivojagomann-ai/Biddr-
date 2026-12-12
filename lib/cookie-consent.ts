@@ -6,8 +6,10 @@
  */
 export const CONSENT_COOKIE = "biddr_consent";
 export type ConsentChoice = "granted" | "denied";
-/** Six months: after that the visitor is asked again. */
-export const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 183;
+/** 12 months (Cookie Policy section 1): after that the visitor is asked again. */
+export const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+/** Google Analytics cookies last up to 13 months (Cookie Policy section 2), GA's default is 2 years. */
+export const GA_COOKIE_EXPIRES_SECONDS = 60 * 60 * 24 * 395;
 /** Fired on window to open the settings panel again (the footer's "Cookie settings"). */
 export const OPEN_COOKIE_SETTINGS_EVENT = "biddr:cookie-settings";
 /** GA4 measurement ID, e.g. G-XXXXXXXXXX. Empty: no analytics are loaded and there is nothing to choose. */
