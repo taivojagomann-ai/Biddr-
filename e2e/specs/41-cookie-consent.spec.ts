@@ -74,6 +74,8 @@ test.describe("cookie consent", () => {
 
   test("the footer links to the Cookie Policy", async ({ page }) => {
     await page.goto("/");
+    // The banner sits over the bottom of the page until a choice is made.
+    await page.locator("[data-cookie-banner]").getByRole("button", { name: "Reject" }).click();
     await page.locator("footer").getByRole("link", { name: "Cookie Policy" }).click();
     await expect(page).toHaveURL(/\/cookies$/);
     await expect(page.getByRole("heading", { level: 1, name: "Cookie Policy" })).toBeVisible();
