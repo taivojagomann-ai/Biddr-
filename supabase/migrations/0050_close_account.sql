@@ -64,7 +64,7 @@ begin
   end if;
 
   if v_p.role = 'admin' then
-    v_out := v_out || 'admin';
+    v_out := array_append(v_out, 'admin');
   end if;
 
   -- 1. Active listings (seller) and live bids (bidder).
@@ -76,7 +76,7 @@ begin
             or (a.status in ('ended', 'sold') and a.leading_bidder_id is not null
                 and not exists (select 1 from public.buyer_payments bp where bp.auction_id = a.id)))
   ) then
-    v_out := v_out || 'active_listing';
+    v_out := array_append(v_out, 'active_listing');
   end if;
 
   if exists (
@@ -96,7 +96,7 @@ begin
      where t.bidder_id = p_user and t.status in ('waiting', 'active')
        and a.post_auction_until is not null and a.post_auction_closed_at is null
   ) then
-    v_out := v_out || 'active_bid';
+    v_out := array_append(v_out, 'active_bid');
   end if;
 
   -- 2. Buyer-fee payments that are not settled, and open transactions: until "Sale
@@ -106,7 +106,7 @@ begin
      where (bp.winner_id = p_user or bp.seller_id = p_user)
        and bp.status in ('pending', 'action_required', 'failed')
   ) then
-    v_out := v_out || 'payment_pending';
+    v_out := array_append(v_out, 'payment_pending');
   end if;
   if exists (
     select 1 from public.buyer_payments bp
@@ -114,7 +114,7 @@ begin
        and bp.status = 'paid' and bp.sale_completed_at is null
        and coalesce(bp.paid_at, bp.created_at) + interval '60 days' > now()
   ) then
-    v_out := v_out || 'open_transaction';
+    v_out := array_append(v_out, 'open_transaction');
   end if;
 
   -- 3. Unpaid cancellation fee.
@@ -122,13 +122,13 @@ begin
     select 1 from public.cancellation_cases c
      where c.seller_id = p_user and c.status in ('draft', 'invoiced')
   ) then
-    v_out := v_out || 'cancellation_fee';
+    v_out := array_append(v_out, 'cancellation_fee');
   end if;
 
   -- 4. An admin block (closing must not be a way around a suspension, Terms 3).
   if v_p.bidding_blocked_at is not null or v_p.selling_blocked_at is not null
      or v_p.messaging_blocked_at is not null then
-    v_out := v_out || 'blocked';
+    v_out := array_append(v_out, 'blocked');
   end if;
 
   return v_out;
