@@ -1587,7 +1587,7 @@ test.describe("Help button and the footer", () => {
 
   for (const [pageName, path] of PAGES) {
     for (const [sizeName, width, height] of SIZES) {
-      test(`${pageName} at ${sizeName}: scrolled to the bottom, every footer link and the company line are visible, clickable and not covered by Help`, async ({ page }) => {
+      test(`${pageName} at ${sizeName}: scrolled to the bottom, every footer link is visible, clickable and not covered by Help`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.goto(path);
         const help = page.getByRole("button", { name: "Help", exact: true });
@@ -1609,7 +1609,7 @@ test.describe("Help button and the footer", () => {
           expect(h.x + h.width).toBeLessThanOrEqual(width);
         }).toPass();
         const h = (await help.boundingBox())!;
-        const targets = [...(await footer.getByRole("link").all()), footer.locator("p").first()];
+        const targets = await footer.getByRole("link").all();
         for (const t of targets) {
           const box = (await t.boundingBox())!;
           expect(box, "a footer item is on the page").toBeTruthy();

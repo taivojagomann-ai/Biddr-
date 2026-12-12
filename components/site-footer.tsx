@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { FooterLinks } from "@/components/footer-links";
-import { COMPANY_DETAILS } from "@/lib/site";
 
 /**
- * Left: the Biddr wordmark (as in the header) linking home, with the company line
- * under it. Right: the footer links. Side by side and vertically centred on wider
- * screens; stacked on phones (logo and company line first, then the links).
+ * Left: the Biddr wordmark (as in the header) linking home. Right: the footer links.
+ * Side by side and vertically centred on wider screens; stacked on phones (logo first,
+ * then the links). The company details are on the About page, not in the footer.
  */
 export function SiteFooter() {
   return (
@@ -16,7 +15,6 @@ export function SiteFooter() {
             Biddr<span className="text-signal">.</span>
             <span className="sr-only">, home</span>
           </Link>
-          <p className="mt-1.5 text-mute">{COMPANY_DETAILS}</p>
         </div>
         <FooterLinks />
       </div>
