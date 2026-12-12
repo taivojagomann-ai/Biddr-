@@ -50,6 +50,7 @@ export function StatusActions({
 }) {
   const { run, pending, result } = useAdminAction();
   const [reason, setReason] = useState("");
+  const [fraud, setFraud] = useState(false);
   // The admin's own time zone ("UTC" until the page has loaded in the browser).
   const tz = useTimeZone();
   const at = (iso: string | null) => formatDateTime(iso, tz);
@@ -152,7 +153,7 @@ export function StatusActions({
               confirmLabel="Reject listing"
               destructive
               confirmDisabled={reason.trim().length < 10}
-              onConfirm={() => ok(run(rejectAuction, { auctionId, reason }))}
+              onConfirm={() => ok(run(rejectAuction, { auctionId, reason, fraud }))}
             >
               <label htmlFor="reject-reason" className="mb-1.5 block text-sm font-semibold">
                 Reason (the seller sees this)
@@ -166,6 +167,13 @@ export function StatusActions({
                 placeholder="e.g. The photos don't show the car's underside. Add them and submit again."
               />
               <p className="mt-1 text-xs text-mute">At least 10 characters.</p>
+              <label className="mt-3 flex min-h-11 items-start gap-2 text-sm">
+                <input type="checkbox" checked={fraud} onChange={(e) => setFraud(e.target.checked)} className="mt-1 h-4 w-4" />
+                <span>
+                  Rejected for suspected fraud or a failed fake-listing check
+                  <span className="block text-xs text-mute">The listing and its files are then kept for 12 months, also if the seller closes the account.</span>
+                </span>
+              </label>
               {dialogError}
             </ConfirmButton>
           </div>

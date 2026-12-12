@@ -303,6 +303,8 @@ export const rejectSchema = z.object({
     .trim()
     .min(10, "Explain in a sentence why the listing isn't accepted. The seller sees this.")
     .max(1000, "Keep the reason under 1,000 characters."),
+  /** Rejected for suspected fraud or a failed fake-listing check: kept 12 months (Privacy Policy). */
+  fraud: z.boolean().optional(),
 });
 
 export const commentDeleteSchema = z.object({ auctionId: id, commentId: id });
