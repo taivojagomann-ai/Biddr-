@@ -285,7 +285,7 @@ test.describe("copy consistency", () => {
       // Right-aligned: the last link's text ends at the footer's right content edge.
       const gap = await footer.locator("> div").evaluate((div) => {
         const right = div.getBoundingClientRect().right - parseFloat(getComputedStyle(div).paddingRight);
-        const last = Array.from(div.querySelectorAll("nav a")).pop()!;
+        const last = Array.from(div.querySelectorAll("nav a, nav button")).pop()!;
         const r = document.createRange();
         r.selectNodeContents(last);
         return right - r.getBoundingClientRect().right;
