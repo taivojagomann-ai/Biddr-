@@ -2,6 +2,7 @@ import { Check, ClipboardCheck, Download, Info, ShieldCheck } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { DEALER_INSPECTED, INSPECTED_BY_SELLING_DEALER, isDealerInspected } from "@/lib/inspection";
 import { PREVIEW_TEXT } from "@/lib/listing-preview";
+import { REPORT_PURGED_NOTE } from "@/lib/report-purge-shared";
 import type { Auction } from "@/lib/types";
 
 /** The accident-repaired car's repair story, shown here when there's no inspection card to carry it. */
@@ -98,6 +99,10 @@ export function InspectionCard({
           ))}
         </ul>
       )}
+
+      {auction.inspection_report_purged_at && !auction.inspection_report_url ? (
+        <p data-report-purged="inspection" className="p-4 pt-0 text-sm text-mute">{REPORT_PURGED_NOTE}</p>
+      ) : null}
 
       {auction.inspection_report_url && (
         <div className="p-4 pt-0">

@@ -6,6 +6,7 @@ import { finishWithPaymentIntent } from "@/lib/settlement";
 import { handleIdentityEvent } from "@/lib/identity";
 import { receiptForRefundedCharge } from "@/lib/receipts/issue";
 import { finishSeatPayment } from "@/lib/premium-seat";
+import { recordDispute } from "@/lib/disputes";
 
 export const runtime = "nodejs";
 
@@ -97,6 +98,12 @@ async function handle(admin: ReturnType<typeof getAdminSupabase>, event: Stripe.
     case "charge.refunded":
       // A refund on a premium (e.g. a partial refund in Stripe's dashboard): a refund receipt.
       await receiptForRefundedCharge(admin, event.data.object);
+      break;
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed":
+      // A chargeback: the auction's report files are kept until it is closed (migration 0052).
+      await recordDispute(admin, event.data.object);
       break;
     case "identity.verification_session.processing":
     case "identity.verification_session.requires_input":
