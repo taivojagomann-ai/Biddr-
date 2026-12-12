@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { REPORT_PURGED_NOTE } from "@/lib/report-purge-shared";
 import { ExternalLink } from "lucide-react";
 import { carVerticalCheckUrl, type CarVerticalAffiliate } from "@/lib/carvertical-link";
 import { HISTORY_TEXT, OLD_CAR_YEAR } from "@/lib/history-report";
@@ -42,7 +43,7 @@ export function HistoryReportSection({
   auction,
   affiliate = null,
 }: {
-  auction: Pick<Auction, "vin" | "year" | "history_report_verified" | "history_summary" | "history_report_public_link">;
+  auction: Pick<Auction, "vin" | "year" | "history_report_verified" | "history_summary" | "history_report_public_link" | "history_report_purged_at">;
   affiliate?: CarVerticalAffiliate | null;
 }) {
   const verified = auction.history_report_verified;
@@ -91,6 +92,9 @@ export function HistoryReportSection({
           </div>
         </>
       )}
+      {auction.history_report_purged_at ? (
+        <p data-report-purged="history" className="mt-3 text-sm text-mute">{REPORT_PURGED_NOTE}</p>
+      ) : null}
       {auction.year < OLD_CAR_YEAR ? <p className="mt-3 text-sm text-mute">{HISTORY_TEXT.oldCar}</p> : null}
     </section>
   );

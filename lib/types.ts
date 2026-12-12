@@ -55,6 +55,10 @@ export interface Auction {
   withdrawn_before_review: boolean;
   /** 'authorised_dealer' once an admin accepted the dealer's report (0014); the badge shows only then. */
   inspection_type: InspectionType | null;
+  /** Set when the seller's inspection report files were deleted 12 months after the auction (0052). */
+  inspection_report_purged_at?: string | null;
+  /** Same for the history report files. */
+  history_report_purged_at?: string | null;
   /** The selling dealer inspected the car itself (0017): shown as "Inspected by the selling dealer". */
   inspected_by_seller: boolean;
   /** An admin accepted the seller's carVertical vehicle history report (0020): "History report" badge and summary. */
@@ -173,6 +177,8 @@ export interface AuctionPrivate {
   history_report_provided: boolean | null;
   /** Files in the private inspection-uploads bucket, under the seller's folder. */
   history_report_paths: string[];
+  /** When the seller's report files were deleted, 12 months after the auction (0052). */
+  reports_purged_at?: string | null;
   /** The report's carVertical share link (https, carvertical.com). */
   history_report_link: string | null;
   /** The seller allowed buyers to open the report itself. */
