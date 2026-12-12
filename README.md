@@ -265,6 +265,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0047_cancellation_fee.sql` | Seller cancellation fee (Terms 5.6): `cancellation_cases`, `cancellation_events`, `cancellation_exceptions`, `cancellation_fee_for()`, `seller_fee_blocked()` with `FEE_BLOCKED` triggers on listings and bids, VAT settings, four notification types, daily job `cancellation-fee-job` (needs the app URL and `CRON_SECRET` in Vault, like the other jobs) | Run before deploying this version |
 | `0048_listing_reports.sql` | `listing_reports` (Report this listing, Terms 14; service role writes, reporters read their own) and `profiles.identity_selfie_consent_at` (Privacy 3) | Run before deploying this version |
 | `0049_void_bids.sql` | Auction integrity (Terms 13): `voided_bids`, `admin_cancel_bid()` (service role), `auctions.result_voided_*`, notification types `bid_cancelled` and `result_voided` | Run before deploying this version |
+| `0050_close_account.sql` | Close account (Terms 19): `profiles.closed_at`, `account_closures`, `account_closure_blockers()` and `close_account()` (service role), `auction_private.rejection_category` and `rejected_at`, daily job `purge-closed-account-listings` | Run before deploying this version |
 
 ## Vehicle history reports (carVertical)
 
@@ -412,6 +413,10 @@ Terms section 5.6, DECISIONS.md point 23. **Admin → Cancellations** lists the 
 
 ### Cancelling a bid, voiding a result
 Terms section 13, DECISIONS.md point 25. On **Admin → auction**: under **Bids**, "Cancel this bid" (live auctions) with a reason and a message to the bidder; under **Status**, "Declare the result void" (sold or reserve not met) with a reason and message, optionally creating a new draft. Both are logged. Cancelled bids are listed under Bids and kept in `voided_bids`. A result can't be voided after the buyer fee was paid: refund it in Payments first.
+
+### Closing an account
+
+Members close their account on Profile → "Close your account" (Terms 19, `DECISIONS.md` 27). Open obligations block it and are listed; otherwise personal data is removed and invoices, bids and ended listings stay under `deleted_xxxxxx`. Listings rejected for suspected fraud are kept 12 months (a checkbox in the admin's reject dialog); the daily job `/api/account-closure/purge` removes them. Data copy requests are handled by hand: `docs/DATA_REQUESTS.md`.
 
 ## Notifications
 
