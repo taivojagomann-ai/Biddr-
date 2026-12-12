@@ -313,7 +313,7 @@ test.describe("admin: reports", () => {
 
     // Block both parties.
     await page.getByLabel("Reason", { exact: true }).selectOption("breach_of_terms");
-    await page.getByLabel(/^Message/).fill("Didn't keep to the deal, see report.");
+    await page.locator("#block-note").fill("Didn't keep to the deal, see report.");
     await page.getByRole("button", { name: /^Block the seller from selling/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Block from selling", exact: true }).click();
     await expect(page.getByText("The seller is blocked from selling.")).toBeVisible();

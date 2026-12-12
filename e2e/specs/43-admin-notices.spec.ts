@@ -141,7 +141,7 @@ test.describe("extending and withdrawing with a reason", () => {
     expect((await notificationsFor(bidder, "admin_notice"))[0]!.data).toMatchObject({ kind: "auction_withdrawn", audience: "bidder" });
     await request.get(`${APP_URL}/api/email/send`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
     const mail = await latestEmail(seller.email, since);
-    expect(mail.text).toContain("Reason: Other.");
+    expect(mail.text).toContain("Reason: another reason, explained below.");
     expect(mail.text).toContain("The car was sold elsewhere.");
     expect(mail.text).toContain("A person at Biddr made this decision.");
     expect(mail.text).toContain(CHALLENGE);
