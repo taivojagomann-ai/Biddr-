@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
+import { CookieConsent } from "@/components/cookies/cookie-consent";
 import { ChatLauncher } from "@/components/chatbot/chat-launcher";
 import { ReacceptGate } from "@/components/legal/reaccept-gate";
 import { SiteFooter } from "@/components/site-footer";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteFooter />
         <ChatLauncher />
         <ReacceptGate />
+        <CookieConsent />
       </body>
     </html>
   );

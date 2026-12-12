@@ -21,6 +21,11 @@ export function readLegalText(slug: LegalSlug): string {
   return readFileSync(join(process.cwd(), "content", "legal", `${slug}.md`), "utf8");
 }
 
+/** The Cookie Policy (content/legal/cookies.md). Not versioned like the three documents above. */
+export function readCookiePolicyText(): string {
+  return readFileSync(join(process.cwd(), "content", "legal", "cookies.md"), "utf8");
+}
+
 /**
  * Lines of the text become blocks: "5. Sellers" a section heading, "5.2 Seller warranties" a
  * sub-heading, "* item" list items, everything else a paragraph. The wording is never changed.
