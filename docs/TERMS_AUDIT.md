@@ -1,6 +1,6 @@
 # Terms audit: what the legal texts say and what the code does
 
-Checked on 2026-12-11 against `main` (after PR #99). Sources: `content/legal/terms.md` (Terms and Conditions, "T"), `content/legal/bidding-terms.md` (Bidding Terms, "B"), `content/legal/privacy.md` (Privacy Policy, "P").
+Checked on 2026-12-11 against `main` (after PR #99); updated on 2026-12-12 for PRs #100–#105 (cookies and analytics, close account, admin notices and reasons, report purge). Rows changed by those PRs say so. Sources: `content/legal/terms.md` (Terms and Conditions, "T"), `content/legal/bidding-terms.md` (Bidding Terms, "B"), `content/legal/privacy.md` (Privacy Policy, "P").
 
 Legend: ✅ the code does what the text says · ⚠️ partly, or the text and the code differ in a detail · ❌ the text promises something the code does not do · ❓ could not be verified from the code (depends on operations, Stripe settings or an admin's manual work).
 
@@ -36,14 +36,14 @@ The legal wording was not changed. Where text and code differ, the last column s
 | T10 | Chargeback: may suspend and recover costs | Manual (admin Payments, block) | ❓ |
 | T11 | VAT included; reverse charge for EU business sellers with valid VAT number on Featured listings | `lib/invoice/vat.ts`; reverse-charge on premium seats (PR "Business sellers") | ✅ |
 | T12 | Ordering by status and end time and chosen filters; Featured is labelled, shown in a separate area, and does not change default order | Carousel only on Live without filters; "Featured" label; PR #99 test `40-auction-integrity` proves a premium seat does not change search or list order | ✅ |
-| T13 | Cancel bid, pause, extend, restart, cancel an auction, void a result; inform users; re-run where possible | Cancel bid and void result with notifications and optional relist draft (PR #99). Pause/extend/restart/cancel use older admin tools (withdraw, edit end time) that are not labelled with these reasons and do not notify bidders | ⚠️ cancel bid and void ✅; pause/extend/restart: partial, no notice to bidders |
+| T13 | Cancel bid, pause, extend, restart, cancel an auction, void a result; inform users; re-run where possible | Cancel bid and void result with notifications and optional relist draft (PR #99). PR #104 (migration 0051, DECISIONS 28) added pause/resume with the end time moved forward, extend and withdraw with reason categories and notices to the seller and every bidder | ✅ since PR #104: pause/resume (`admin_pause_auction`), extend and withdraw have reason categories and notify the seller and bidders (`lib/notices.ts`). "Restart" is done as a relist draft (also on void) |
 | T13 | System records are decisive evidence | Bids, admin actions and notifications are stored; `admin_actions` log | ✅ |
-| T14 | Statement of reasons when restricting content or accounts | Block reasons are stored and shown to the user for bidding/selling blocks (`bidding_block_reason`, `selling_block_reason`); rejection reasons for listings; no standard message for listing removal or account suspension | ⚠️ owner decision: add a reasons message to every restriction action |
-| T14 | Report function; reporter is told the decision | "Report this listing" (PR #98, `lib/listing-reports.ts`, Admin → Listing reports with decision and note) | ✅ for the report; informing the reporter by notification/email is not wired ❓ verify |
+| T14 | Statement of reasons when restricting content or accounts | One statement-of-reasons template (`lib/notice-shared.ts`) used by pause, extend, withdraw, blocks (bidding, selling, messaging), Business Seller decisions and the listing-report reporter, with the closing line about challenging within 6 months (PR #104) | ✅ |
+| T14 | Report function; reporter is told the decision | "Report this listing" (PR #98, `lib/listing-reports.ts`, Admin → Listing reports with decision and note) | ✅ for the report; the reporter is told by an in-app notice with the reasons (PR #104; signed-in reporters), the email is the existing reply ✅ |
 | T14 | 6-month appeal by email or by replying | Email only; no in-app appeal form | ⚠️ acceptable as written |
-| T14 | 30 days' notice before ending a Business Seller account | Not enforced; admin has no "notice period" step | ❌ recommend an admin checklist note, or a timer later |
+| T14 | 30 days' notice before ending a Business Seller account | "End account" starts a 30-day notice (`terminates_at`, daily job `business-terminate-due`); immediate only for legal requirement, breach of the terms or manipulation/fraud; "Mark as checked" reverses it (PR #104) | ✅ |
 | T18 | 15 days' notice before changes take effect; changes do not apply to auctions in progress | PR #96: admin publish with 15-day notice and per-auction terms version (`auction terms`, migration 0045) | ✅ |
-| T19 | Close account if no active auctions, open transactions or unpaid fees | **No "close my account" feature exists** (no UI, no function) | ❌ users cannot close or delete their account except by emailing; see Privacy rights below |
+| T19 | Close account if no active auctions, open transactions or unpaid fees | Profile → "Close your account" (PR #102, migration 0050, DECISIONS 27): refused with the reasons listed while a listing is active, a bid is live, a fee or cancellation case is open or a block is in force; otherwise anonymises the profile, ends sessions, keeps invoices, bids and ended listings | ✅ |
 | T20–22 | Governing law, contact | Footer and text carry the addresses (hello@, support@, privacy@biddr.org) | ✅ |
 
 ### Bidding Terms
@@ -80,12 +80,12 @@ The legal wording was not changed. Where text and code differ, the last column s
 | P3 | AI helps check documents; a person reviews before a listing is rejected or an account restricted | AI results go to an admin panel; rejection is an admin action | ✅ |
 | P3 | Marketing messages | **No marketing messages, newsletters or unsubscribe links exist** | ✅ (nothing sent); add an unsubscribe before any is |
 | P4 | Contact details shared after a sale | Hidden until the buyer fee is paid, then shared | ✅ |
-| P4 | Providers: hosting, payments, identity, AI, email, analytics | Supabase, Vercel, Stripe, Anthropic, Google Vision, email SMTP provider. No analytics | ✅ (analytics: none today) |
+| P4 | Providers: hosting, payments, identity, AI, email, analytics | Supabase, Vercel, Stripe, Anthropic, Google Vision, email SMTP provider, Google Analytics (with consent, once the ID is set) | ✅ |
 | P5 | Transfers outside the EEA with safeguards | Depends on contracts with Anthropic, Google, Vercel, Stripe | ❓ operational |
-| P6 | Account data up to 3 years after closing; accounting records 7 years | No deletion or closing flow, no 3-year purge job; invoices kept | ❌ no retention job for account data; see "Retention" below |
+| P6 | Account data up to 3 years after closing; accounting records 7 years | Closing clears personal data at once (PR #102), which is shorter than "as a rule up to 3 years"; invoices kept; fraud-rejected listings 12 months; report uploads 12 months after the auction (PR #105) | ✅ (the text allows up to 3 years, the code keeps less) |
 | P6 | Archive of completed auctions with usernames and bids | Ended auctions stay public (amounts for signed-in users only) | ✅ |
-| P7 | Necessary cookies; analytics only with consent; "Cookie settings"; "Cookie Policy" | No analytics. **No Cookie Policy page and no "Cookie settings" link exist** (`docs/COOKIES.md`) | ❌ owner decision: write a Cookie Policy page (your text) and add a footer link, or change the sentence |
-| P8 | Rights: access, correction, deletion, restriction, objection, portability, withdraw consent; contact privacy@ | Email only; users can edit their profile; **no export, no deletion tool**. Handled manually by admin | ⚠️ acceptable if handled by email within one month; document the manual procedure |
+| P7 | Necessary cookies; analytics only with consent; "Cookie settings"; "Cookie Policy" | PR #100/#101: Google Analytics 4 with consent (script not requested before Accept), Reject and Accept equal, footer "Cookie settings" and "Cookie Policy" (`/cookies`), click-to-load videos | ✅; analytics is off until `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set in Vercel; the Cookie Policy still shows "Last updated: [Date]" |
+| P8 | Rights: access, correction, deletion, restriction, objection, portability, withdraw consent; contact privacy@ | Users edit their profile and can close the account themselves (PR #102); access, export, restriction and objection are handled by email (`docs/DATA_REQUESTS.md`) | ⚠️ no self-service export; acceptable if answered within one month |
 | P9 | Security | RLS on all tables, admin two-step verification (aal2), private storage for documents | ✅ |
 | P10 | 18+ | See T3 | ⚠️ |
 
@@ -97,8 +97,10 @@ The legal wording was not changed. Where text and code differ, the last column s
 | Conversations / messages | read-only 30 days after "Sale completed" (else 60 days after payment), then purged | migrations 0026, 0029 |
 | Support assistant chats | 90 days | migration 0040 |
 | Challenge photos and registration documents | 30 days after the auction ends | migration 0030 purge job |
-| Dealer inspection and history report uploads | not purged | ❓ |
-| Account, bids, invoices | no job (invoices must stay 7 years) | |
+| Dealer inspection and history report uploads | 12 months after the auction ends; skipped while a dispute is open (PR #105, migration 0052) | daily job `purge-old-reports` |
+| Fraud-rejected listings and their files | 12 months after the rejection | migration 0050 |
+| Closed account personal data | cleared at closing (PR #102) | `close_account` |
+| Bids, invoices | invoices 7 years; bids kept under the anonymous name | |
 
 The Privacy Policy does not mention the support-chat retention or that chat text goes to an AI provider (Anthropic) and photos to Google Vision. "AI services" in section 4 covers it in general terms.
 
@@ -109,24 +111,25 @@ The Privacy Policy does not mention the support-chat retention or that chat text
 3. Support chat for signed-out visitors uses a 90-day cookie (documented in `docs/COOKIES.md`, not in the Privacy Policy).
 4. Second-chance offers (48 h) to other bidders after an unpaid win, with their own payments, and a bidding block for the unpaid buyer (migration 0025). B8 and B10 describe the post-auction sale but not the block or the 72-hour window; B6 mentions only "restrict your account".
 5. Admin can set a premium seat by hand with a logged reason (no charge).
-6. Voided results show as "withdrawn" publicly (no "result void" label).
-7. YouTube embed loads a Google frame on page open (`docs/COOKIES.md`, point 3).
+6. ~~Voided results show as "withdrawn"~~ Fixed in PR #104: they read "Result void".
+7. ~~YouTube embed loads a Google frame on page open~~ Fixed in PR #100: videos load only after "Play video".
+8. Chargebacks are recorded (`payment_disputes`, PR #105) and delay the deletion of an auction's report uploads; the Stripe events `charge.dispute.created`, `.updated` and `.closed` must be enabled on the webhook endpoint.
 
 ## 4. Recommendations, in the order I would do them
 
-| Priority | Item | Suggested action | Who |
-|---|---|---|---|
-| 1 | Hold is buyer fee + 20% (B4) | Pick (a) exact hold or (b) text change to "up to 120%" | Owner |
-| 2 | Cookie settings / Cookie Policy (P7) | Provide a short Cookie Policy text and I add the page and a footer link, or change the Privacy sentence | Owner (text) |
-| 3 | Close my account and data rights (T19, P6, P8) | Build "Close account" (blocked while active auctions/open transactions/unpaid fees) that anonymises the profile and keeps invoices and archive bids; and a manual export procedure | Code PR after your ok |
-| 4 | Off-platform sale (T6) | Keep notice only for launch; later an admin case type | Later |
-| 5 | Pause/extend/restart notices (T13) | Add reason and bidder notification to the existing admin pause/extend/withdraw actions | Code PR |
-| 6 | Statement of reasons for every restriction (T14) | One message template used by block, removal and suspension actions | Code PR |
-| 7 | Business Seller 30-day notice (T14) | Admin warning on the "end account" action | Small change |
-| 8 | Public label for a voided result | Show "Result void" instead of "Withdrawn" on cards and the auction page | Small change |
-| 9 | Company details, IBAN, VAT rate table | Fill the placeholders; have the accountant confirm `lib/invoice/vat.ts` | Owner |
-| 10 | Retention of dealer reports and history reports | Decide period, add purge job | Owner + code |
-| 11 | Privacy Policy gaps (chat retention, Google Vision) | Add one sentence each; needs your text | Owner (text) |
+| Priority | Item | Status |
+|---|---|---|
+| 1 | Hold is buyer fee + 20% (B4) | **Open, owner decision**: (a) exact hold (more card re-holds) or (b) text change to "up to 120% of the buyer fee" |
+| 2 | Cookie settings / Cookie Policy (P7) | Done (PRs #100, #101). Left: real date in `content/legal/cookies.md`; set `NEXT_PUBLIC_GA_MEASUREMENT_ID` in Vercel Production |
+| 3 | Close my account (T19, P6) | Done (PR #102). Self-service data export is still by email |
+| 4 | Off-platform sale (T6) | Open, later: keep the notice for launch; an admin case type reusing the cancellation cases |
+| 5 | Pause/extend/restart notices (T13) | Done (PR #104) |
+| 6 | Statement of reasons for every restriction (T14) | Done (PR #104) |
+| 7 | Business Seller 30-day notice (T14) | Done (PR #104) |
+| 8 | Public label for a voided result | Done (PR #104) |
+| 9 | Company details, IBAN, VAT rate table | Open, owner: fill the placeholders; accountant confirms `lib/invoice/vat.ts` |
+| 10 | Retention of dealer and history report uploads | Done (PR #105): 12 months. Enable the three Stripe dispute events |
+| 11 | Privacy Policy gaps (chat retention, Google Vision) | Open, owner (text) |
 
 ## 5. What was not checked
 
