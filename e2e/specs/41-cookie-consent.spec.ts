@@ -79,6 +79,11 @@ test.describe("cookie consent", () => {
     await page.locator("footer").getByRole("link", { name: "Cookie Policy" }).click();
     await expect(page).toHaveURL(/\/cookies$/);
     await expect(page.getByRole("heading", { level: 1, name: "Cookie Policy" })).toBeVisible();
+    for (const h of ["1. Necessary cookies", "2. Analytics cookies", "3. Third-party content", "4. Your choice", "5. Contact"]) {
+      await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
+    }
+    await expect(page.getByText(/the support assistant cookie lasts up to 90 days and the cookie choice up to 12 months/)).toBeVisible();
+    await expect(page.getByText(/last up to 13 months/)).toBeVisible();
   });
 
   test("a YouTube video loads nothing until Play video is pressed", async ({ page, context }) => {
