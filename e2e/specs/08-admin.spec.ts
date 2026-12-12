@@ -30,6 +30,11 @@ async function confirmAction(page: Page, label: string, confirmLabel: string, fi
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }
 
+/** The reason every admin decision about an auction now needs (DECISIONS.md point 28). */
+async function giveReason(dialog: ReturnType<Page["getByRole"]>) {
+  await dialog.getByLabel("Reason", { exact: true }).selectOption("technical_error");
+}
+
 async function adminActions(auctionId: string) {
   const { data } = await service().from("admin_actions").select("action").eq("auction_id", auctionId);
   return (data ?? []).map((r) => r.action as string);
@@ -202,10 +207,10 @@ test.describe("admin", () => {
     const before = Date.parse((await getAuction<{ ends_at: string }>(a.id)).ends_at);
     await signIn(context, seed.admin);
     await page.goto(`/admin/auctions/${a.id}`);
-    await confirmAction(page, "+1 hour", "Extend");
+    await confirmAction(page, "+1 hour", "Extend", giveReason);
     await expect.poll(async () => Date.parse((await getAuction<{ ends_at: string }>(a.id)).ends_at) - before).toBe(HOUR);
     await page.reload();
-    await confirmAction(page, "Withdraw auction", "Withdraw and cancel bids");
+    await confirmAction(page, "Withdraw auction", "Withdraw and cancel bids", giveReason);
     await expect.poll(async () => (await getAuction<{ status: string }>(a.id)).status).toBe("withdrawn");
     await expect.poll(() => adminActions(a.id)).toEqual(expect.arrayContaining(["schedule.extend", "status.withdraw"]));
   });
@@ -214,7 +219,7 @@ test.describe("admin", () => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), status: "upcoming", startsAt: iso(DAY), endsAt: iso(3 * DAY) });
     await signIn(context, seed.admin);
     await page.goto(`/admin/auctions/${a.id}`);
-    await confirmAction(page, "Withdraw", "Withdraw auction");
+    await confirmAction(page, "Withdraw", "Withdraw auction", giveReason);
     await expect.poll(async () => (await getAuction<{ status: string }>(a.id)).status).toBe("withdrawn");
   });
 

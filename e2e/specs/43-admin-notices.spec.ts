@@ -8,6 +8,7 @@ import { test, expect, signIn } from "../support/fixtures";
 import { bid, createAuction, createBusinessProfile, createUser, getAuction, iso, notificationsFor, readyBidder, runJob, service, setAuction } from "../support/factory";
 import { soldAuction } from "../support/premium";
 import { latestEmail } from "../support/mail";
+import { APP_URL, CRON_SECRET } from "../support/env";
 
 const CHALLENGE = "You can challenge this decision within 6 months by replying to this email or contacting support@biddr.org.";
 
@@ -51,7 +52,7 @@ test.describe("pausing an auction", () => {
     await signIn(context, second);
     await page.goto(`/auctions/${a.id}`);
     const box = page.locator("#bid");
-    await expect(box.getByText("Auction paused", { exact: true })).toBeVisible();
+    await expect(box.locator("#bid-paused-note")).toContainText("Auction paused");
     await expect(box.getByRole("button", { name: "Bidding paused" })).toBeDisabled();
 
     // Resume: the end moves forward by the pause, and at least 15 minutes are left.
@@ -118,7 +119,7 @@ test.describe("extending and withdrawing with a reason", () => {
     expect(log?.[0]?.details).toMatchObject({ category: "listing_error" });
   });
 
-  test("withdraw: the reason goes to the seller (with how to challenge it) and to every bidder", async ({ page, context, seed }) => {
+  test("withdraw: the reason goes to the seller (with how to challenge it) and to every bidder", async ({ page, context, seed, request }) => {
     const seller = await createUser({ role: "seller" });
     const a = await createAuction({ seller, status: "live", startingBid: 5_000 });
     const bidder = await readyBidder(a.id);
@@ -138,6 +139,7 @@ test.describe("extending and withdrawing with a reason", () => {
 
     expect((await notificationsFor(seller, "admin_notice"))[0]!.data).toMatchObject({ kind: "auction_withdrawn", category: "other", audience: "subject" });
     expect((await notificationsFor(bidder, "admin_notice"))[0]!.data).toMatchObject({ kind: "auction_withdrawn", audience: "bidder" });
+    await request.get(`${APP_URL}/api/email/send`, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
     const mail = await latestEmail(seller.email, since);
     expect(mail.text).toContain("Reason: Other.");
     expect(mail.text).toContain("The car was sold elsewhere.");
@@ -164,7 +166,7 @@ test.describe("Business Sellers", () => {
     const endCard = page.locator(`#business-${ending.id}`);
     await endCard.getByRole("button", { name: "End account: Ending Motors OÜ" }).click();
     const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog")).last();
-    await expect(dialog.getByText("30 days' notice")).toBeVisible();
+    await expect(dialog.getByText("The seller gets 30 days' notice")).toBeVisible();
     await chooseReason(dialog, "breach_of_terms", "Repeated misleading listings.");
     await dialog.getByRole("button", { name: "Give 30 days' notice" }).click();
     await expect.poll(async () => ((await service().from("business_profiles").select("terminates_at, status").eq("user_id", ending.id).single()).data as { terminates_at: string | null; status: string })?.terminates_at).not.toBeNull();
@@ -205,7 +207,7 @@ test.describe("a void result", () => {
     const s = await soldAuction(5_000, "declined");
     await setAuction(s.auctionId, { status: "withdrawn", result_voided_at: new Date().toISOString(), result_void_reason: "listing_error" });
     await page.goto(`/auctions/${s.auctionId}`);
-    await expect(page.getByText("Result void").first()).toBeVisible();
+    await expect(page.getByText("Result void").first()).toBeAttached(); // the bid box is hidden on phones: the sticky bar shows it there
     await expect(page.getByText("Withdrawn", { exact: true })).toHaveCount(0);
   });
 });
