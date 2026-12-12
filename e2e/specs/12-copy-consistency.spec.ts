@@ -254,7 +254,9 @@ test.describe("copy consistency", () => {
     const company = footer.getByText("[Company name, registry code, address]");
     const nav = footer.getByRole("navigation", { name: "Help and information" });
     const links = nav.getByRole("link");
-    await expect(links).toHaveText(["About", "Help and contact", "Terms", "Bidding terms", "Privacy"]);
+    await expect(links).toHaveText(["About", "Help and contact", "Terms", "Bidding terms", "Privacy", "Cookie Policy"]);
+    // "Cookie settings" is a button after the links (it reopens the consent panel).
+    await expect(nav.getByRole("button", { name: "Cookie settings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "About" })).toHaveCSS("color", "rgb(255, 85, 0)");
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
@@ -283,7 +285,7 @@ test.describe("copy consistency", () => {
       // Right-aligned: the last link's text ends at the footer's right content edge.
       const gap = await footer.locator("> div").evaluate((div) => {
         const right = div.getBoundingClientRect().right - parseFloat(getComputedStyle(div).paddingRight);
-        const last = Array.from(div.querySelectorAll("nav a")).pop()!;
+        const last = Array.from(div.querySelectorAll("nav a, nav button")).pop()!;
         const r = document.createRange();
         r.selectNodeContents(last);
         return right - r.getBoundingClientRect().right;

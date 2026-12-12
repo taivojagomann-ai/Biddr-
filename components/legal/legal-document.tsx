@@ -37,6 +37,19 @@ function Block({ block }: { block: LegalBlock }) {
   }
 }
 
+/** A text kept in content/legal that is not one of the three versioned documents (the Cookie Policy). */
+export function StaticLegalPage({ title, text, doc }: { title: string; text: string; doc: string }) {
+  const blocks = parseLegalText(text);
+  return (
+    <main className="container max-w-2xl py-12 sm:py-16" data-legal={doc}>
+      <h1 className="font-wide text-3xl font-extrabold tracking-tight">{title}</h1>
+      <div className="mt-6 text-[15px] leading-relaxed">
+        {blocks.map((b, n) => <Block key={n} block={b} />)}
+      </div>
+    </main>
+  );
+}
+
 /** One of the three legal documents, as published. The date is when the current text was published. */
 export async function LegalDocument({ slug, title }: { slug: LegalSlug; title: string }) {
   const [blocks, published] = await Promise.all([Promise.resolve(parseLegalText(readLegalText(slug))), lastPublished(slug)]);

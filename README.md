@@ -204,7 +204,7 @@ The site targets WCAG 2.2 AA. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for what 
 
 ## Environment variables
 
-See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GOOGLE_VISION_API_KEY` and the `CHATBOT_*` settings are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.org`) must be set in Vercel for share links and link previews.
+See `.env.example`. `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GOOGLE_VISION_API_KEY` and the `CHATBOT_*` settings are server-only. `ENABLE_DEMO_DATA=true` turns on the admin demo-data tools; keep it `false` in production. `NEXT_PUBLIC_SITE_URL` (e.g. `https://biddr.org`) must be set in Vercel for share links and link previews. `NEXT_PUBLIC_GA_MEASUREMENT_ID` (a GA4 ID such as `G-XXXXXXXXXX`) turns on analytics with the cookie banner; leave it empty and no analytics load (see `docs/COOKIES.md`).
 
 ## Setup
 

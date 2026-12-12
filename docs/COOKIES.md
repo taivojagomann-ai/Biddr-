@@ -1,6 +1,6 @@
 # Cookies and similar storage: what the site really uses
 
-Checked against the code on 2026-12-10. Privacy Policy section 7 says: "We use cookies that are necessary to run the Platform and, with your consent, analytics cookies. You can change your choice at any time through Cookie settings. Details are in our Cookie Policy."
+Updated on 2026-12-12 (Google Analytics, banner, Cookie Policy page, click-to-load videos). Privacy Policy section 7 says: "We use cookies that are necessary to run the Platform and, with your consent, analytics cookies. You can change your choice at any time through Cookie settings. Details are in our Cookie Policy."
 
 ## What is set
 
@@ -10,15 +10,21 @@ Checked against the code on 2026-12-10. Privacy Policy section 7 says: "We use c
 | Support assistant visitor cookie (`VISITOR_COOKIE` in `lib/chatbot`, set in `app/api/chat/route.ts`) | Biddr | Lets a signed-out visitor continue a conversation with the assistant and be rate limited (stored as a hash) | 90 days, HttpOnly, SameSite=Lax | Only set when a signed-out visitor sends a message to the assistant, at their request: necessary for that function |
 | `localStorage` key per user for the sell form draft (`app/sell/sell-form.tsx`) | Biddr | Saves a half-finished listing on this device | Until the listing is sent or cleared | No: stays on the device, strictly necessary for the draft the member started |
 | Stripe (`js.stripe.com`, loaded by `lib/stripe-client.ts` on card and payment steps) | Stripe | Payment and fraud prevention (`__stripe_mid`, `__stripe_sid`) | Stripe's own | No: payment security |
-| YouTube (`youtube-nocookie.com` embed on a listing with a video) | Google | Plays the seller's video; cookies are set only once the video is played | Google's own | Third-party content: see "Open points" |
+| `biddr_consent` | Biddr (`components/cookies/cookie-consent.tsx`) | Remembers the visitor's cookie choice (`granted`/`denied`); only read by the browser | 6 months | No: needed to remember the choice |
+| Google Analytics (`_ga`, `_ga_<ID>`) | Google | Counts visits | Google's own (up to 2 years) | **Yes**: set only after Accept, and only when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set |
+| YouTube (`youtube-nocookie.com`) or Vimeo embed on a listing with a video | Google / Vimeo | Plays the seller's video. Loads **only after the visitor presses Play video** (nothing before) | Provider's own | Loaded at the visitor's request |
 
-## What is NOT used
+## Analytics
 
-No analytics, advertising or marketing scripts or cookies: there is no Google Analytics, no Vercel Analytics or Speed Insights, no Plausible, PostHog or similar (checked in `package.json` and all of `app/`, `components/`, `lib/`). So there is nothing that needs a consent banner today.
+Google Analytics 4 with Consent Mode v2 (DECISIONS point 26). Without `NEXT_PUBLIC_GA_MEASUREMENT_ID` there is no analytics code, no banner to answer and Cookie settings only says that nothing optional is used. With it: the first visit shows the banner (Reject and Accept equal); consent defaults to denied for all four signals; the Google script is requested only after Accept; Accept grants `analytics_storage` only (advertising stays denied); Reject, or changing to Reject in **Cookie settings** (footer), sends `denied` and deletes the `_ga*` cookies. The choice lasts six months.
 
-## Open points (the Privacy Policy and the code differ)
+## No other tracking
 
-1. **"Cookie settings" and "Cookie Policy" do not exist on the site.** The Privacy Policy points to both. With no optional cookies, a settings page would have nothing to switch. Options: (a) add a Cookie Policy page and a "Cookie settings" link in the footer that lists the cookies above and says there are no optional ones; (b) change the Privacy Policy sentence. Option (a) needs new legal text from you. **Not done in this PR.**
-2. **"With your consent, analytics cookies"**: true only if analytics are added later. When they are, they must load only after a consent choice, and "Cookie settings" must be able to withdraw it.
-3. **YouTube embeds** load a Google frame as soon as a listing page with a video opens. `youtube-nocookie.com` avoids cookies until the video is played, but Google still gets the visitor's IP address. Consider loading the frame only after a click ("Play video") and naming Google in the Cookie Policy.
-4. **Stripe** is loaded on payment steps only; keep it that way and name it in the Cookie Policy.
+No advertising or marketing scripts or cookies, and no other analytics (Vercel Analytics, Plausible, PostHog and similar are not installed; checked in `package.json`, `app/`, `components/`, `lib/`).
+
+## Open points
+
+1. **The Cookie Policy page (`/cookies`) shows an interim text** (`content/legal/cookies.md`). Replace it with the final text before launch.
+2. **Set `NEXT_PUBLIC_GA_MEASUREMENT_ID` in Vercel** (Production) when analytics should start; it is a build-time variable, so redeploy after setting it.
+3. **Stripe** is loaded on payment steps only; keep it that way and name it in the Cookie Policy.
+4. **Vimeo** embeds follow the same click-to-load rule as YouTube.

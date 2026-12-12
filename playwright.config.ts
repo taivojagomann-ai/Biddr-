@@ -17,6 +17,8 @@ export default defineConfig({
     trace: "off",
     timezoneId: "Europe/Tallinn",
     locale: "en-GB",
+    // "Reject" saved, so the cookie banner doesn't cover the pages. The banner itself is scanned in its own test.
+    storageState: { cookies: [{ name: "biddr_consent", value: "denied", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
@@ -53,6 +55,7 @@ export default defineConfig({
         CHATBOT_ANTHROPIC_BASE_URL: "http://127.0.0.1:54331",
         CHATBOT_ANTHROPIC_API_KEY: "sk-ant-e2e-chat",
         SUPPORT_EMAIL: "support@biddr.test",
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-A11YTEST12",
       },
     },
   ],

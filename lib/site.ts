@@ -21,6 +21,7 @@ export const FOOTER_LINKS = [
   { label: "Terms", href: "/terms" },
   { label: "Bidding terms", href: "/terms/bidding" },
   { label: "Privacy", href: "/privacy" },
+  { label: "Cookie Policy", href: "/cookies" },
 ] as const;
 
 /**
