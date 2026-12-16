@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
     url: "/about",
-    images: [{ url: "/images/about/hero-workshop.jpg", width: 1254, height: 1254, alt: HERO_ALT }],
+    images: [{ url: "/images/about/hero-workshop.jpg", width: 1920, height: 823, alt: HERO_ALT }],
   },
   twitter: {
     card: "summary_large_image",
@@ -35,12 +35,12 @@ const MYTHS = [
   {
     myth: "A crashed car is a ruined car.",
     answer:
-      "A properly repaired car can be just as good to drive as before the accident. What matters is who repaired it, how, and whether you can see the proof. That's what every Biddr listing shows.",
+      "A properly repaired car can be just as good to drive as before the accident. What matters is who repaired it, how, and whether you can see the proof. Biddr listings are built to show exactly that.",
   },
   {
     myth: "Sellers always hide something.",
     answer:
-      "On Biddr, sellers describe flaws and repairs, every question is answered in public and a person checks each listing before it goes live.",
+      "On Biddr, sellers describe flaws and repairs, questions and answers are public and a person checks each listing before it goes live.",
   },
   {
     myth: "Auctions are for dealers and insiders.",
@@ -97,7 +97,7 @@ export default function AboutPage() {
             fill
             priority
             sizes="(min-width: 1280px) 1200px, 100vw"
-            className="object-cover object-[50%_20%]"
+            className="object-cover object-center"
           />
         </div>
       </section>
