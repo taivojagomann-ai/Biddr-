@@ -54,6 +54,25 @@ const MYTHS = [
   },
 ];
 
+const CHECKS = [
+  {
+    label: "From the seller",
+    text: "The description, known flaws and the repair story. The seller is responsible for it being accurate.",
+  },
+  {
+    label: "Evidence",
+    text: "Photos, documents and receipts the seller uploads, so you can see for yourself.",
+  },
+  {
+    label: "Checked by Biddr",
+    text: "A person reviews every listing before it goes live, and we check that the car, its registration document and the seller match.",
+  },
+  {
+    label: "Independent reports",
+    text: "Where the seller adds them: an inspection by an authorised dealer and a carVertical history report.",
+  },
+];
+
 export default function AboutPage() {
   return (
     <main>
@@ -125,6 +144,29 @@ export default function AboutPage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      {/* 3b. What we check, and what we don't */}
+      <section aria-labelledby="checks-heading" className="container pb-12 sm:pb-16 lg:pb-20">
+        <p className={eyebrow}>What we check, and what we don&apos;t</p>
+        <h2 id="checks-heading" className="mt-3 font-wide text-3xl font-extrabold tracking-tight md:text-4xl">
+          Honest about cars. Honest about our limits.
+        </h2>
+        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-mute">
+          A listing is made of different kinds of information. We think you should know which is which.
+        </p>
+        <dl className="mt-8 border-t border-line">
+          {CHECKS.map((row) => (
+            <div key={row.label} className="grid gap-2 border-b border-line py-6 md:grid-cols-2 md:gap-12 md:py-8">
+              <dt className="font-wide text-xl font-extrabold leading-tight tracking-tight md:text-2xl">{row.label}</dt>
+              <dd className="leading-relaxed md:text-lg">{row.text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-8 max-w-3xl font-bold leading-relaxed md:text-lg">
+          What we can&apos;t do: inspect every car in person or know everything about its past. So ask the seller, read the
+          reports, and if you&apos;re unsure, arrange your own inspection before you bid.
+        </p>
       </section>
 
       {/* 4. Founder story */}
