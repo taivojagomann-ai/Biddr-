@@ -244,9 +244,26 @@ test.describe("copy consistency", () => {
     }
   });
 
+  test("About page: title, myths and facts, both photos with alt text, buttons go to the right pages", async ({ page }) => {
+    await page.goto("/about");
+    await expect(page).toHaveTitle("About Biddr");
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /hero-workshop\.jpg/);
+    await expect(page.getByRole("heading", { level: 2, name: "Let's clear a few things up" })).toBeVisible();
+    await expect(page.locator("dl dt")).toHaveCount(4);
+    await expect(page.getByRole("img", { name: /repaired black Audi A3 Sportback in a workshop/ })).toBeVisible();
+    await expect(page.getByRole("img", { name: /Taivo Jagomann leaning on the repaired black Audi A3/ })).toBeVisible();
+    const main = page.locator("main");
+    await expect(main.getByRole("link", { name: "See live auctions" })).toHaveAttribute("href", "/");
+    await expect(main.getByRole("link", { name: "Find your car" })).toHaveAttribute("href", "/");
+    await expect(main.getByRole("link", { name: "Sell your car" })).toHaveAttribute("href", "/sell");
+    await expect(main.getByRole("link", { name: "List your car" })).toHaveAttribute("href", "/sell");
+    // No horizontal scroll on any width.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("footer: wordmark, then the links in order; About is marked on the About page", async ({ page, isMobile }) => {
     await page.goto("/about");
-    await expect(page.getByRole("heading", { level: 1, name: "About Biddr" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Every car has a past/ })).toBeVisible();
     const footer = page.getByRole("contentinfo");
     const home = footer.getByRole("link", { name: /^Biddr\. ?, home$/ });
     await expect(home).toHaveAttribute("href", "/");
