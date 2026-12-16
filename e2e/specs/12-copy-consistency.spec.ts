@@ -249,7 +249,11 @@ test.describe("copy consistency", () => {
     await expect(page).toHaveTitle("About Biddr");
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /hero-workshop\.jpg/);
     await expect(page.getByRole("heading", { level: 2, name: "Let's clear a few things up" })).toBeVisible();
-    await expect(page.locator("dl dt")).toHaveCount(4);
+    await expect(page.locator("dl").first().locator("dt")).toHaveCount(4);
+    // "What we check, and what we don't": four rows, in the page between the myths and the founder story.
+    const checks = page.getByRole("region", { name: "Honest about cars. Honest about our limits." });
+    await expect(checks.locator("dt")).toHaveText(["From the seller", "Evidence", "Checked by Biddr", "Independent reports"]);
+    await expect(checks.getByText("What we can't do: inspect every car in person")).toBeVisible();
     await expect(page.getByRole("img", { name: /repaired black Audi A3 Sportback in a workshop/ })).toBeVisible();
     await expect(page.getByRole("img", { name: /Taivo Jagomann leaning on the repaired black Audi A3/ })).toBeVisible();
     const main = page.locator("main");
