@@ -34,7 +34,7 @@ flowchart TD
     O --> P["Upcoming ja seejärel LIVE"]
 ```
 
-Sources: `DECISIONS.md` 3 (inspections), 12 (business sellers), 16 (fake-listing checks), 17 (seller edits).
+Sources: `DECISIONS.md` 3 (inspections), 16 (fake-listing checks), 17 (seller edits), 20 (business sellers).
 
 ## 2. Auction, payment and handover
 
@@ -64,4 +64,4 @@ flowchart TD
     Q["Müüja loobub aktiivsest oksjonist ilma Biddri nõusolekuta"] -.-> R["Tühistamistasu arve müüjale<br/>14 päeva, pärast tähtaega blokk"]
 ```
 
-Sources: `DECISIONS.md` 5 (bidding and the hold), 12a (sale after the auction), 13 and 15 (payment, unpaid buyer), 14 (messages and reports), 23 (cancellation fee), 25 (cancel a bid, void a result), 28 (pause and extend).
+Sources: `DECISIONS.md` 5 (bidding and the hold), 12 (paying for a won car, unpaid buyer), 12a (sale after the auction), 14 (messages and reports), 15 (emails), 23 (cancellation fee), 25 (cancel a bid, void a result), 28 (pause and extend).
