@@ -1,309 +1,204 @@
-import Image from "next/image";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Car, ChevronRight } from "lucide-react";
-import { DemoBadge } from "@/components/auction/badges";
-import { Countdown } from "@/components/auction/countdown";
+import { notFound, redirect } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
+import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/admin";
-import { isDemoDataEnabled } from "@/lib/demo/config";
-import { countDemoAuctions } from "@/lib/demo/seed";
-import { DemoDataPanel } from "./demo-data-panel";
-import { ADMIN_STATUS_LABELS, ADMIN_TABS, type AdminTab } from "@/lib/admin-schemas";
-import { chatSettings, monthCost } from "@/lib/chatbot/server";
-
-const cents = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const formatCents = (n: number) => cents.format(n);
+import { recentActivity } from "@/lib/admin-activity";
+import { getAdminCounts, type ActionCount } from "@/lib/admin-counts";
+import { getAdminUsage } from "@/lib/admin-usage";
+import { INVOICE_TZ } from "@/lib/invoice/list";
 import { formatEur } from "@/lib/format";
 import { formatUsd } from "@/lib/listing-checks/costs";
-import type { Auction, Country } from "@/lib/types";
+import { fromZonedInputs } from "@/lib/zoned-time";
 import { cn } from "@/lib/utils";
 
-type Row = Pick<
-  Auction,
-  | "id" | "title" | "status" | "condition_type" | "location_country" | "created_at" | "gallery_urls"
-  | "current_bid" | "bid_count" | "ends_at" | "starts_at" | "is_demo"
-> & { seller: { username: string | null; country: Country | null } | null };
+export const metadata: Metadata = { title: "Dashboard" };
+export const dynamic = "force-dynamic";
 
-// Loading demo data uploads ~75 files; give the server action time to finish.
-export const maxDuration = 60;
+const eur2 = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const ROW_COLUMNS =
-  "id,title,status,is_demo,condition_type,location_country,created_at,gallery_urls,current_bid,bid_count,ends_at,starts_at,seller:profiles!auctions_seller_id_fkey(username,country)";
+/** "2 h ago", "35 min ago", "3 days ago". */
+function ago(iso: string | null): string | null {
+  if (!iso) return null;
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (mins < 60) return `${Math.max(1, mins)} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
 
+type Row = { key: string; count: number; oldest: string | null; text: (n: number) => string; action: string; href: string };
 
-export default async function AdminPage({ searchParams }: { searchParams: { tab?: string; requests?: string; post?: string } }) {
+const ROWS: Omit<Row, "count" | "oldest">[] = [
+  { key: "review", text: (n) => `${n} ${n === 1 ? "listing" : "listings"} waiting for review`, action: "Review", href: "/admin/auctions?tab=review" },
+  { key: "checks", text: (n) => `${n} ${n === 1 ? "listing needs" : "listings need"} a fake-listing check`, action: "Check", href: "/admin/auctions?tab=checks" },
+  { key: "withdrawals", text: (n) => `${n} withdrawal ${n === 1 ? "request" : "requests"} from sellers of live auctions`, action: "Open", href: "/admin/auctions?tab=live&requests=1" },
+  { key: "listingReports", text: (n) => `${n} open ${n === 1 ? "report" : "reports"} about a listing`, action: "Open", href: "/admin/listing-reports" },
+  { key: "business", text: (n) => `${n} business ${n === 1 ? "profile" : "profiles"} to check`, action: "Check", href: "/admin/users#business" },
+  { key: "support", text: (n) => `${n} support ${n === 1 ? "chat" : "chats"} handed over to the team`, action: "Reply", href: "/admin/messages?tab=support" },
+  { key: "cancellations", text: (n) => `${n} cancellation ${n === 1 ? "case needs" : "cases need"} a decision`, action: "Open", href: "/admin/cancellations" },
+];
+
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+  // The auction lists used to be the tabs of this page: old links keep working.
+  if (searchParams.tab || searchParams.requests || searchParams.post) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(searchParams)) if (typeof v === "string") params.set(k, v);
+    redirect(`/admin/auctions?${params.toString()}`);
+  }
   const ctx = await requireAdmin();
   if (!ctx) notFound();
 
-  const active = ADMIN_TABS.find((t) => t.key === searchParams.tab) ?? ADMIN_TABS[0];
+  const now = new Date();
+  const tallinnMonth = new Intl.DateTimeFormat("en-CA", { timeZone: INVOICE_TZ }).format(now).slice(0, 7);
+  const monthStart = fromZonedInputs(`${tallinnMonth}-01`, "00:00", INVOICE_TZ) ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const endOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();
 
-  // Fake-listing checks that need an admin (DECISIONS.md point 16).
-  const { data: needsRows } = await ctx.db
-    .from("listing_verifications")
-    .select("auction_id, auction:auctions!inner(status)")
-    .eq("needs_admin", true)
-    .eq("auction.status", "draft")
-    .returns<{ auction_id: string }[]>();
-  const needsIds = (needsRows ?? []).map((r) => r.auction_id);
-  const { data: costRows } = await ctx.db
-    .from("listing_check_costs")
-    .select("auction_id, cost_usd")
-    .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
-    .returns<{ auction_id: string | null; cost_usd: number }[]>();
-  const checkCost = (costRows ?? []).reduce((sum, r) => sum + Number(r.cost_usd), 0);
-  const checkedListings = new Set((costRows ?? []).map((r) => r.auction_id).filter(Boolean)).size;
-  // The support assistant this month (DECISIONS.md point 19).
-  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
-  const [{ count: chatCount }, { count: handoverCount }, cost] = await Promise.all([
-    ctx.db.from("support_chats").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
-    ctx.db.from("support_threads").select("id", { count: "exact", head: true }).gte("created_at", monthStart),
-    monthCost(ctx.db),
+  const [counts, usage, activity, live, endingToday, paid, newUsers, authPending] = await Promise.all([
+    getAdminCounts(ctx.db),
+    getAdminUsage(ctx.db),
+    recentActivity(ctx.db, 10),
+    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live"),
+    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live").lte("ends_at", endOfDay),
+    ctx.db.from("buyer_payments").select("premium_amount").eq("status", "paid").gte("paid_at", monthStart).limit(5000).returns<{ premium_amount: number }[]>(),
+    ctx.db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
+    ctx.db.from("buyer_payments").select("id", { count: "exact", head: true }).eq("status", "action_required"),
   ]);
-  const assistant = { chats: chatCount ?? 0, handovers: handoverCount ?? 0, cost, budget: chatSettings().budgetEur };
-
-  const counts = await Promise.all(
-    ADMIN_TABS.map(async (t) => {
-      if (t.key === "checks") return [t.key, needsIds.length] as const;
-      const { count } = await ctx.db.from("auctions").select("id", { count: "exact", head: true }).in("status", [...t.statuses]);
-      return [t.key, count ?? 0] as const;
-    }),
-  );
-  const countOf = Object.fromEntries(counts) as Record<AdminTab, number>;
-
-  // Live auctions whose seller asked to withdraw them (0015).
-  const { data: requestRows } = await ctx.db
-    .from("auction_private")
-    .select("auction_id, auction:auctions!inner(status)")
-    .eq("withdraw_request_status", "pending")
-    .eq("auction.status", "live")
-    .returns<{ auction_id: string }[]>();
-  const requestIds = new Set((requestRows ?? []).map((r) => r.auction_id));
-  const onlyRequests = active.key === "live" && searchParams.requests === "1";
-
-  let query = ctx.db.from("auctions").select(ROW_COLUMNS).in("status", [...active.statuses]).limit(200);
-  if (onlyRequests) query = query.in("id", requestIds.size ? [...requestIds] : ["00000000-0000-0000-0000-000000000000"]);
-  if (active.key === "checks") query = query.in("id", needsIds.length ? needsIds : ["00000000-0000-0000-0000-000000000000"]);
-  // Finished → "Post-auction sales" (0039): every auction that had the 7-day window.
-  const onlyPostAuction = active.key === "finished" && searchParams.post === "1";
-  if (onlyPostAuction) query = query.not("post_auction_until", "is", null);
-  query =
-    active.key === "live"
-      ? query.order("ends_at", { ascending: true })
-      : query.order("created_at", { ascending: false });
-  const { data, error } = await query.returns<Row[]>();
-  const rows = data ?? [];
-  const now = Date.now();
-  const demoEnabled = isDemoDataEnabled();
-  const demoAuctions = demoEnabled ? await countDemoAuctions(ctx.db) : 0;
+  const fees = (paid.data ?? []).reduce((sum, r) => sum + r.premium_amount, 0);
+  const rows = ROWS.map((r) => ({ ...r, ...(counts[r.key as keyof typeof counts] as ActionCount) })).filter((r) => r.count > 0);
+  const waitingForBank = authPending.count ?? 0;
+  const { assistant, checks } = usage;
+  const share = Math.min(1, assistant.budget > 0 ? assistant.cost / assistant.budget : 0);
 
   return (
-    <main className="container py-8 sm:py-12">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Admin</h1>
-      <p className="mt-1 text-sm text-mute">
-        Review submitted cars, schedule auctions and manage live ones.{" "}
-        <Link href="/admin/payments" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Payments
-        </Link>
-        {" · "}
-        <Link href="/admin/invoices" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Invoices
-        </Link>
-        {" · "}
-        <Link href="/admin/finance" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Finance
-        </Link>
-        {" · "}
-        <Link href="/admin/users" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Users
-        </Link>
-        {" · "}
-        <Link href="/admin/reports" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Reports
-        </Link>
-        {" · "}
-        <Link href="/admin/messages" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Reported conversations
-        </Link>
-        {" · "}
-        <Link href="/admin/messages?tab=support" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Support
-        </Link>
-        {" · "}
-        <Link href="/admin/premium-seats" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Premium seats
-        </Link>
-        {" · "}
-        <Link href="/admin/legal" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Legal
-        </Link>
-        {" · "}
-        <Link href="/admin/listing-reports" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Listing reports
-        </Link>
-        {" · "}
-        <Link href="/admin/cancellations" className="font-semibold text-chalk underline underline-offset-4 hover:text-signal">
-          Cancellations
-        </Link>
-      </p>
-      <p className="mt-1 text-xs text-mute">
-        Fake-listing checks, last 30 days: {checkedListings} {checkedListings === 1 ? "listing" : "listings"}, estimated API cost{" "}
-        {formatUsd(checkCost)}.
-      </p>
-      <p id="assistant" data-assistant-stats className="mt-1 text-xs text-mute">
-        Assistant, this month: {assistant.chats} {assistant.chats === 1 ? "conversation" : "conversations"}, {assistant.handovers}{" "}
-        {assistant.handovers === 1 ? "handover" : "handovers"} to the team, estimated cost {formatCents(assistant.cost)} of the{" "}
-        {formatEur(assistant.budget)} monthly budget
-        {assistant.cost >= assistant.budget ? " (budget used up: the assistant is off until next month)" : ""}.
-      </p>
+    <main className="container max-w-5xl py-8 sm:py-10">
+      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Dashboard</h1>
 
-      <nav aria-label="Auction status" className="-mx-4 mt-6 overflow-x-auto px-4">
-        <ul className="flex min-w-max gap-1 border-b border-line">
-          {ADMIN_TABS.map((t) => {
-            const isActive = t.key === active.key;
-            return (
-              <li key={t.key}>
-                <Link
-                  href={t.key === "review" ? "/admin" : `/admin?tab=${t.key}`}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors",
-                    isActive ? "border-signal text-chalk" : "border-transparent text-mute hover:text-chalk",
-                  )}
-                >
-                  {t.label}
-                  <span
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-xs tabular",
-                      isActive ? "bg-signal text-asphalt" : "bg-line text-chalk",
-                    )}
-                  >
-                    {countOf[t.key]}
-                  </span>
+      <section aria-labelledby="attention-heading" className="mt-8">
+        <h2 id="attention-heading" className="text-lg font-bold">
+          Needs your attention
+        </h2>
+        {rows.length === 0 ? (
+          <p data-all-clear className="mt-3 rounded-lg border border-line bg-panel p-4 text-sm">
+            All clear. Nothing waiting for you.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+            {rows.map((r) => (
+              <li key={r.key} data-attention={r.key} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:px-4">
+                <p className="min-w-0 text-sm">
+                  <span className="font-semibold">{r.text(r.count)}</span>
+                  {ago(r.oldest) ? <span className="text-mute"> · oldest {ago(r.oldest)}</span> : null}
+                </p>
+                <Link href={r.href} className={buttonVariants({ size: "sm" })}>
+                  {r.action}
+                  <span className="sr-only">: {r.text(r.count)}</span>
                 </Link>
               </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      {active.key === "finished" ? (
-        <nav aria-label="Finished auction filter" className="mt-4 flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/admin?tab=finished"
-            aria-current={onlyPostAuction ? undefined : "page"}
-            className={cn(
-              "inline-flex min-h-9 items-center rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
-              onlyPostAuction ? "border-field text-mute hover:text-chalk" : "border-chalk font-semibold",
-            )}
-          >
-            All finished
-          </Link>
-          <Link
-            href="/admin?tab=finished&post=1"
-            aria-current={onlyPostAuction ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-9 items-center rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
-              onlyPostAuction ? "border-chalk font-semibold" : "border-field text-mute hover:text-chalk",
-            )}
-          >
-            Post-auction sales
-          </Link>
-        </nav>
-      ) : null}
-
-      {active.key === "live" ? (
-        <nav aria-label="Live auction filter" className="mt-4 flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/admin?tab=live"
-            aria-current={onlyRequests ? undefined : "page"}
-            className={cn(
-              "inline-flex min-h-9 items-center rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
-              onlyRequests ? "border-field text-mute hover:text-chalk" : "border-chalk font-semibold",
-            )}
-          >
-            All live
-          </Link>
-          <Link
-            href="/admin?tab=live&requests=1"
-            aria-current={onlyRequests ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 [@media(pointer:coarse)]:min-h-11",
-              onlyRequests ? "border-chalk font-semibold" : "border-field text-mute hover:text-chalk",
-            )}
-          >
-            Withdrawal requests
-            <span className={cn("rounded-full px-2 py-0.5 text-xs tabular", requestIds.size ? "bg-signal text-asphalt" : "bg-line text-chalk")}>
-              {requestIds.size}
+            ))}
+          </ul>
+        )}
+        {waitingForBank > 0 ? (
+          <p data-info="bank-authentication" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm sm:px-4">
+            <span>
+              <span className="font-semibold">
+                {waitingForBank} {waitingForBank === 1 ? "payment is" : "payments are"} waiting for the buyer&apos;s bank authentication
+              </span>
+              <span className="text-mute"> · for information</span>
             </span>
-          </Link>
-        </nav>
-      ) : null}
+            <Link href="/admin/payments?status=action_required" className={buttonVariants({ size: "sm", variant: "outline" })}>
+              View<span className="sr-only"> payments waiting for the buyer</span>
+            </Link>
+          </p>
+        ) : null}
+      </section>
 
-      {error ? (
-        <p role="alert" className="mt-6 text-sm text-signal">
-          We couldn&apos;t load the auctions. Reload the page.
-        </p>
-      ) : rows.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-mute">Nothing here right now.</p>
-      ) : (
-        <ul className="mt-6 divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
-          {rows.map((r) => {
-            const cover = r.gallery_urls?.exterior?.[0];
-            return (
-              <li key={r.id}>
-                <Link href={`/admin/auctions/${r.id}`} className="flex items-center gap-4 p-3 hover:bg-asphalt/40">
-                  <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-md bg-asphalt sm:w-28">
-                    {cover ? (
-                      <Image src={cover} alt="" fill sizes="112px" className="object-cover" />
-                    ) : (
-                      <Car aria-hidden className="absolute inset-0 m-auto size-6 text-mute" />
-                    )}
-                  </div>
-                  <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-4">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">
-                        {r.is_demo ? <DemoBadge className="mr-2 align-middle" /> : null}
-                        {r.title}
-                      </p>
-                      {requestIds.has(r.id) ? (
-                        <p className="text-xs font-semibold text-signal">Withdrawal requested</p>
-                      ) : null}
-                      <p className="truncate text-xs text-mute">
-                        {r.seller?.username ?? "No username"} · {r.location_country} ·{" "}
-                        {r.condition_type === "restored_accident" ? "Accident repaired" : "Clean"}
-                        {active.key === "closed" || active.key === "finished" ? ` · ${ADMIN_STATUS_LABELS[r.status]}` : ""}
-                      </p>
-                    </div>
-                    <p className="text-xs text-mute">Submitted <LocalDateTime iso={r.created_at} dateOnly /></p>
-                    {r.status === "live" ? (
-                      <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                        <span className="font-semibold tabular">{r.current_bid ? formatEur(r.current_bid) : "No bids"}</span>
-                        <span className="text-xs text-mute">
-                          {r.bid_count} {r.bid_count === 1 ? "bid" : "bids"}
-                        </span>
-                        <Countdown
-                          endsAt={r.ends_at}
-                          startsAt={r.starts_at}
-                          status={r.status}
-                          initialNow={now}
-                          className="text-xs"
-                        />
-                      </div>
-                    ) : r.status === "upcoming" && r.starts_at ? (
-                      <p className="text-xs text-mute">Opens <LocalDateTime iso={r.starts_at} /></p>
-                    ) : (
-                      <span className="hidden md:block" />
-                    )}
-                  </div>
-                  <ChevronRight aria-hidden className="size-5 shrink-0 text-mute" />
-                </Link>
+      <section aria-labelledby="glance-heading" className="mt-10">
+        <h2 id="glance-heading" className="text-lg font-bold">
+          Today at a glance
+        </h2>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["Live auctions", String(live.count ?? 0), "glance-live"],
+            ["Ending today", String(endingToday.count ?? 0), "glance-ending"],
+            ["Buyer fees this month", eur2.format(fees), "glance-fees"],
+            ["New users this week", String(newUsers.count ?? 0), "glance-users"],
+          ].map(([label, value, key]) => (
+            <div key={key} className="rounded-lg border border-line bg-panel p-4">
+              <dt className="text-sm text-mute">{label}</dt>
+              <dd data-glance={key} className="mt-1 text-2xl font-bold tabular">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="ai-heading" className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="ai-heading" className="text-lg font-bold">
+            AI usage this month
+          </h2>
+          <Link href="/admin/usage" className="text-sm font-semibold underline underline-offset-4 hover:text-signal">
+            Usage and costs
+          </Link>
+        </div>
+        <div className="mt-3 rounded-lg border border-line bg-panel p-4">
+          <p id="assistant" data-assistant-stats className="text-sm">
+            Support assistant: {assistant.chats} {assistant.chats === 1 ? "conversation" : "conversations"}, {assistant.handovers}{" "}
+            {assistant.handovers === 1 ? "handover" : "handovers"} to the team, estimated cost {eur2.format(assistant.cost)} of the{" "}
+            {formatEur(assistant.budget)} monthly budget
+            {assistant.cost >= assistant.budget ? " (budget used up: the assistant is off until next month)" : ""}.
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Assistant budget used this month"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(share * 100)}
+            className="mt-2 h-2 overflow-hidden rounded-full bg-line"
+          >
+            <div className={cn("h-full rounded-full", share >= 1 ? "bg-status-danger" : "bg-signal")} style={{ width: `${Math.round(share * 100)}%` }} />
+          </div>
+          <p data-check-stats className="mt-4 text-sm">
+            Fake-listing checks, last 30 days: {checks.listings} {checks.listings === 1 ? "listing" : "listings"}, estimated API cost{" "}
+            {formatUsd(checks.costUsd)}.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="activity-heading" className="mt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="activity-heading" className="text-lg font-bold">
+            Recent activity
+          </h2>
+          <Link href="/admin/activity" className="text-sm font-semibold underline underline-offset-4 hover:text-signal">
+            Activity log
+          </Link>
+        </div>
+        {activity.length === 0 ? (
+          <p className="mt-3 text-sm text-mute">Nothing has happened yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-panel">
+            {activity.map((a) => (
+              <li key={a.id} className="grid gap-1 p-3 text-sm sm:grid-cols-[11rem_minmax(0,1fr)_8rem] sm:gap-4 sm:px-4">
+                <LocalDateTime iso={a.at} className="text-xs text-mute sm:pt-0.5" />
+                <span className="min-w-0">
+                  {a.href ? (
+                    <Link href={a.href} className="underline underline-offset-4 hover:text-signal">
+                      {a.what}
+                    </Link>
+                  ) : (
+                    a.what
+                  )}
+                </span>
+                <span className="text-xs text-mute sm:text-right sm:pt-0.5">{a.by}</span>
               </li>
-            );
-          })}
-        </ul>
-      )}
-      {demoEnabled ? <DemoDataPanel demoAuctions={demoAuctions} /> : null}
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

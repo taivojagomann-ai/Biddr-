@@ -64,7 +64,7 @@ test.describe("axe on every page", () => {
   test("admin pages", async ({ page, context, seed }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), status: "draft" });
     await signIn(context, seed.admin);
-    for (const path of ["/admin", "/admin?tab=live", "/admin?tab=closed", `/admin/auctions/${a.id}`]) {
+    for (const path of ["/admin", "/admin/auctions?tab=live", "/admin/auctions?tab=closed", "/admin/usage", "/admin/activity", "/admin/demo-data", `/admin/auctions/${a.id}`]) {
       await page.goto(path);
       await expectAccessible(page, path);
     }
