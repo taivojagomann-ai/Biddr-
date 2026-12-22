@@ -11,7 +11,7 @@ test.describe("admin demo data", () => {
     test.setTimeout(240_000);
     const real = await createAuction({ seller: await createUser({ role: "seller" }) });
     await signIn(context, seed.admin);
-    await page.goto("/admin");
+    await page.goto("/admin/demo-data");
     const panel = page.locator("section[aria-labelledby='demo-heading']");
     const label = (await panel.getByRole("button", { name: "Reset demo data" }).count()) ? "Reset demo data" : "Load demo data";
     await panel.getByRole("button", { name: label }).click();
@@ -48,7 +48,7 @@ test.describe("admin demo data", () => {
     await page.goto(`/auctions/${m2.id}`);
     await expect(page.locator("img[src*='exterior%2F1.webp'], img[src*='exterior/1.webp']").first()).toBeVisible();
 
-    await page.goto("/admin");
+    await page.goto("/admin/demo-data");
     await panel.getByRole("button", { name: "Remove demo data" }).click();
     const remove = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
     await remove.getByRole("button", { name: /^Remove/ }).last().click();

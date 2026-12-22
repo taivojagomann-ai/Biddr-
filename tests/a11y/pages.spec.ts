@@ -130,12 +130,15 @@ const SIGNED_IN_PAGES = [
   ["Sell, step 1", "/sell"],
   ["Listing submitted", `/sell/submitted?id=${MY_DRAFT}`],
   ["Verify your car", `/account/listings/${MY_DRAFT}/verify`],
-  ["Admin list", "/admin"],
-  ["Admin list, live", "/admin?tab=live"],
+  ["Admin dashboard", "/admin"],
+  ["Admin auction list", "/admin/auctions?tab=review"],
+  ["Admin list, live", "/admin/auctions?tab=live"],
   ["Admin auction, draft", `/admin/auctions/${MY_DRAFT}`],
   ["Admin auction, live", `/admin/auctions/${LIVE}`],
   ["Admin, reported conversations", "/admin/messages"],
   ["Admin, users and business profiles", "/admin/users"],
+  ["Admin, usage and costs", "/admin/usage"],
+  ["Admin, activity log", "/admin/activity"],
   ["Admin, finance", "/admin/finance"],
   ["Admin, finance, a year", "/admin/finance?from=2025-01&to=2025-12"],
 ] as const;
@@ -241,8 +244,53 @@ test.describe("signed-in pages", () => {
     await expectNoSeriousViolations(page, "Sell step 1 as a business");
   });
 
-  test("demo data dialog has no serious axe violations", async ({ page }) => {
+  test("admin sidebar: grouped navigation, current page marked, drawer under 1024px", async ({ page, isMobile }) => {
+    await page.goto("/admin/auctions?tab=live");
+    await expect(page.getByRole("heading", { level: 1, name: /^Live/ })).toBeVisible();
+    if (isMobile) {
+      await expect(page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
+      const open = page.getByRole("button", { name: "Open admin menu" });
+      await open.click();
+      const drawer = page.getByRole("dialog");
+      await expect(drawer.getByRole("navigation", { name: "Admin" })).toBeVisible();
+      // Focus stays inside the drawer.
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[role=dialog]")))).toBe(true);
+      }
+      await expectNoSeriousViolations(page, "Admin drawer");
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(open).toBeFocused();
+      return;
+    }
+    const nav = page.getByRole("navigation", { name: "Admin" });
+    await expect(nav.getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("[aria-current=page]")).toHaveCount(1);
+    expect((await nav.boundingBox())?.width).toBeLessThanOrEqual(248);
+    for (const g of ["Auctions", "People", "Money", "Support", "Settings"]) await expect(nav.getByText(g, { exact: true })).toBeVisible();
+    await expectNoSeriousViolations(page, "Admin sidebar");
+  });
+
+  test("admin search is a keyboard-operable combobox", async ({ page }) => {
     await page.goto("/admin");
+    const box = page.getByRole("combobox", { name: "Search members, auctions and invoices" });
+    await box.fill("x");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    await box.fill("BMW");
+    const options = page.getByRole("option");
+    await expect(options.first()).toBeVisible();
+    await expect(box).toHaveAttribute("aria-expanded", "true");
+    await expectNoSeriousViolations(page, "Admin search results");
+    await page.keyboard.press("ArrowDown");
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await expect(box).toHaveAttribute("aria-activedescendant", /.+/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+  });
+
+  test("demo data dialog has no serious axe violations", async ({ page }) => {
+    await page.goto("/admin/demo-data");
     await page.getByRole("button", { name: "Reset demo data" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expectNoSeriousViolations(page, "Demo data dialog");
@@ -1059,7 +1107,7 @@ test.describe("seller withdrawals", () => {
     });
 
     test("admins see the count, can filter, and decide from the auction page", async ({ page }) => {
-      await page.goto("/admin?tab=live");
+      await page.goto("/admin/auctions?tab=live");
       const filter = page.getByRole("navigation", { name: "Live auction filter" });
       await expect(filter.getByRole("link", { name: /Withdrawal requests\s*1/ })).toBeVisible();
       await filter.getByRole("link", { name: /Withdrawal requests/ }).click();

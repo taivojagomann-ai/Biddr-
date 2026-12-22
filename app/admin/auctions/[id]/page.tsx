@@ -206,7 +206,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
 
   return (
     <main className="container max-w-5xl py-8 sm:py-10">
-      <Link href="/admin" className="inline-flex items-center gap-1.5 text-sm text-mute hover:text-chalk">
+      <Link href="/admin/auctions" className="inline-flex items-center gap-1.5 text-sm text-mute hover:text-chalk">
         <ArrowLeft aria-hidden className="size-4" /> All auctions
       </Link>
 

@@ -385,7 +385,7 @@ test.describe("yellow and red", () => {
     expect(log!.map((l) => l.action)).toContain("checks.repeated_red");
 
     await signIn(context, seed.admin);
-    await page.goto("/admin?tab=checks");
+    await page.goto("/admin/auctions?tab=checks");
     await expect(page.getByRole("main").locator(`a[href="/admin/auctions/${a.id}"]`).first()).toBeVisible();
   });
 
@@ -404,7 +404,7 @@ test.describe("yellow and red", () => {
     expect(await verification(a.id)).toMatchObject({ outcome: "yellow", needs_admin: true, on_hold: false });
 
     await signIn(context, seed.admin);
-    await page.goto("/admin?tab=checks");
+    await page.goto("/admin/auctions?tab=checks");
     await page.getByRole("main").locator(`a[href="/admin/auctions/${a.id}"]`).first().click();
     await expect(page.locator("[data-checks-outcome]")).toHaveText("Yellow: needs a check");
     await expect(page.locator('[data-checks-outcome] [data-status-icon="attention"]')).toBeVisible();

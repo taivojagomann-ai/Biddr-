@@ -408,7 +408,7 @@ export function notificationHref(n: NotificationRow): string {
     case "receipt_ready":
       return "/account/purchases";
     case "listing_needs_check":
-      return a ? `/admin/auctions/${a}#checks` : "/admin?tab=checks";
+      return a ? `/admin/auctions/${a}#checks` : "/admin/auctions?tab=checks";
     case "listing_edited":
       return a ? `/admin/auctions/${a}#seller-edits` : "/admin";
     case "premium_seat_paid":

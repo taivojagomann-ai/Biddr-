@@ -59,8 +59,8 @@ test.describe("admin", () => {
   test("the review queue and tabs; drafts are listed under To review", async ({ page, context, seed }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), ...draftWindow() });
     await signIn(context, seed.admin);
-    await page.goto("/admin");
-    await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
+    await page.goto("/admin/auctions");
+    await expect(page.getByRole("heading", { level: 1, name: /^To review/ })).toBeVisible();
     for (const tab of ["To review", "Needs a check", "Scheduled", "Live", "Finished", "Rejected or withdrawn"]) {
       await expect(page.getByRole("link", { name: new RegExp(`^${tab}`) }).first()).toBeVisible();
     }
@@ -243,7 +243,7 @@ test.describe("admin", () => {
     }
 
     await signIn(context, seed.admin);
-    await page.goto("/admin?tab=live&requests=1");
+    await page.goto("/admin/auctions?tab=live&requests=1");
     await expect(page.locator(`a[href="/admin/auctions/${approveMe.id}"]`)).not.toHaveCount(0);
     await page.goto(`/admin/auctions/${approveMe.id}`);
     await confirmAction(page, "Approve and withdraw", "Approve and withdraw");
@@ -297,8 +297,9 @@ test.describe("admin sign-in with two-step verification", () => {
     await expect(page.locator("#totp-error")).toContainText("That code is wrong or has expired.");
     await page.getByLabel("6-digit code").fill(authenticator.generate(seed.admin.totpSecret));
     await page.getByRole("button", { name: "Verify and continue" }).click();
-    await expect(page).toHaveURL(/\/admin\?tab=live$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
+    // The old /admin?tab=live link lands on the Live list.
+    await expect(page).toHaveURL(/\/admin\/auctions\?tab=live$/);
+    await expect(page.getByRole("heading", { level: 1, name: /^Live/ })).toBeVisible();
   });
 
   test("a new admin sets up an authenticator with the QR code or key, then gets in", async ({ page, context }) => {
@@ -311,7 +312,7 @@ test.describe("admin sign-in with two-step verification", () => {
     await expectAccessible(page, "Authenticator setup");
     await page.getByLabel("2. Enter the 6-digit code the app shows").fill(authenticator.generate(secret));
     await page.getByRole("button", { name: "Verify and continue" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Admin" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     // Next time they only need a code.
     await signIn(context, admin);
     await page.goto("/admin");

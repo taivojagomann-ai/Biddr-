@@ -3,6 +3,7 @@ import { Archivo } from "next/font/google";
 import { CookieConsent } from "@/components/cookies/cookie-consent";
 import { ChatLauncher } from "@/components/chatbot/chat-launcher";
 import { ReacceptGate } from "@/components/legal/reaccept-gate";
+import { HideOnAdmin } from "@/components/admin/hide-on-admin";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestModeBanner } from "@/components/test-mode-banner";
@@ -41,11 +42,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <TestModeBanner />
-        <SiteHeader />
+        <HideOnAdmin>
+          <SiteHeader />
+        </HideOnAdmin>
         <div id="content" tabIndex={-1} className="flex-1 outline-none">
           {children}
         </div>
-        <SiteFooter />
+        <HideOnAdmin>
+          <SiteFooter />
+        </HideOnAdmin>
         <ChatLauncher />
         <ReacceptGate />
         <CookieConsent />
