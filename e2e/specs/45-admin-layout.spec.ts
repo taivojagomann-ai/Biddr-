@@ -41,7 +41,7 @@ test.describe("admin layout, desktop", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Admin" });
     await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("ADMIN", { exact: false }).first()).toBeVisible();
+    await expect(page.locator("header").getByText("Admin", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "View site" })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Search/ })).toBeVisible();
     for (const g of ["Auctions", "People", "Money", "Support", "Settings"]) await expect(nav.getByText(g, { exact: true })).toBeVisible();

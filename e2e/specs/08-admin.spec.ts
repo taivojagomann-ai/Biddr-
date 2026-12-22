@@ -56,14 +56,17 @@ async function pendingReport(seller: TestUser) {
 }
 
 test.describe("admin", () => {
-  test("the review queue and tabs; drafts are listed under To review", async ({ page, context, seed }) => {
+  test("the review queue and tabs; drafts are listed under To review", async ({ page, context, seed, isMobile }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }), ...draftWindow() });
     await signIn(context, seed.admin);
     await page.goto("/admin/auctions");
     await expect(page.getByRole("heading", { level: 1, name: /^To review/ })).toBeVisible();
+    // On phones the navigation is in the drawer.
+    if (isMobile) await page.getByRole("button", { name: "Open admin menu" }).click();
     for (const tab of ["To review", "Needs a check", "Scheduled", "Live", "Finished", "Rejected or withdrawn"]) {
       await expect(page.getByRole("link", { name: new RegExp(`^${tab}`) }).first()).toBeVisible();
     }
+    if (isMobile) await page.keyboard.press("Escape");
     await expect(page.locator(`a[href="/admin/auctions/${a.id}"]`)).not.toHaveCount(0);
     await expectAccessible(page, "Admin");
     await page.goto(`/admin/auctions/${a.id}`);

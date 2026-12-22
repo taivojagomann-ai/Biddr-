@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export type SearchResult = { kind: "user" | "auction" | "invoice"; id: string; title: string; detail: string; href: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Characters that mean something in a LIKE pattern or in a PostgREST filter list. */
-const cleanTerm = (q: string) => q.replace(/[%_\\,()*]/g, " ").replace(/\s+/g, " ").trim();
+/** Characters that mean something in a LIKE pattern or in a PostgREST filter list (an underscore only matches any one character, which is harmless). */
+const cleanTerm = (q: string) => q.replace(/[%\\,()*]/g, " ").replace(/\s+/g, " ").trim();
 
 /**
  * The admin top bar's search: members by username, name or email, auctions by title or id, invoices by number.
