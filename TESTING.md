@@ -99,7 +99,7 @@ Tips:
 | # | File | Covers |
 | --- | --- | --- |
 | 1 | `01-database-security` | Row-level security and column grants: private data, other people's holds, role and verification fields, seller-locked columns, direct bid inserts, draft visibility, storage folders, admin and cron routes, admin rights only after two-step verification |
-| 2 | `02-auth-profile` | Email code and magic link (from Mailpit), wrong code, unsafe redirects, profile setup and validation (27 EU countries), sign out, protected pages |
+| 2 | `02-auth-profile` | Email code (from Mailpit; the email has the code and no link, and says it lasts 10 minutes), a wrong code ("That code is wrong"), a code older than 10 minutes ("That code has expired, request a new one"), the right code after a wrong try, unsafe redirects, profile setup and validation (27 EU countries), sign out, protected pages |
 | 3 | `03-home` | Tabs and their order, Ending next, search (codes, spaces, aliases, accents, years), suggestions by keyboard, country and history filters, New badge, two cards per row at 390 and 320 px, live price updates |
 | 4 | `04-auction-page` | Inspected and accident-repaired cars, dealer sellers, the View on map link, seller card (stats, no private details), info tips, sharing, Open Graph tags, watching, previews of drafts and rejected listings |
 | 5 | `05-bidding` | Bid dialog steps in order and skipped when done, terms (both boxes, version stored), card check through a signed webhook, every place_bid rule and error, anti-sniping, two equal bids at once, buyer's premium at €5,000/€7,000/€70,000/€100,000, live updates across two browsers, outbid notice, auto-watch |

@@ -10,13 +10,26 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 const RESEND_COOLDOWN_S = 60;
 
 const TOO_MANY = "Too many attempts. Wait a minute, then try again.";
-const WRONG_CODE = "That code is wrong or has expired. Check the latest email, or send a new code.";
+const WRONG_CODE = "That code is wrong. Check the latest email and try again, or send a new code.";
+const EXPIRED_CODE = "That code has expired, request a new one.";
+// The code lives 10 minutes (Supabase: Email OTP expiry 600 seconds, docs/ENVIRONMENTS.md).
+const CODE_TTL_MS = 10 * 60 * 1000;
 const GENERIC = "Something went wrong. Check your connection and try again.";
 
 function sendErrorMessage(error: AuthError): string {
   if (error.status === 429) return TOO_MANY;
   if (error.status === 400 && /email/i.test(error.message)) return "Enter a valid email address.";
   return GENERIC;
+}
+
+/**
+ * Supabase answers a wrong code and an expired one with the same error (otp_expired, "Token has expired or is invalid"),
+ * so we tell them apart by the time since the code was sent: after 10 minutes it has expired, before that it is wrong
+ * (or an older code, replaced by a newer email).
+ */
+function codeErrorMessage(error: AuthError, sentAt: number): string {
+  if (error.status === 429) return TOO_MANY;
+  return Date.now() - sentAt >= CODE_TTL_MS ? EXPIRED_CODE : WRONG_CODE;
 }
 
 function callbackPath(next: string): string {
@@ -50,6 +63,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(0);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | undefined>(initialError);
   const [pending, setPending] = useState<"google" | "email" | "code" | null>(null);
@@ -84,12 +98,12 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
     }
   }
 
-  async function sendLink(address: string): Promise<boolean> {
+  async function sendCode(address: string): Promise<boolean> {
     setError(undefined);
     setPending("email");
     const { error: err } = await getBrowserSupabase().auth.signInWithOtp({
       email: address,
-      options: { emailRedirectTo: redirectTo(), shouldCreateUser: true },
+      options: { shouldCreateUser: true },
     });
     setPending(null);
     if (err) {
@@ -98,6 +112,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
     }
     const t = Date.now();
     setNow(t);
+    setSentAt(t);
     setResendAt(t + RESEND_COOLDOWN_S * 1000);
     return true;
   }
@@ -110,7 +125,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
       return;
     }
     setEmail(address);
-    if (await sendLink(address)) {
+    if (await sendCode(address)) {
       setSentTo(address);
       setCode("");
     }
@@ -128,7 +143,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
     setPending("code");
     const { error: err } = await getBrowserSupabase().auth.verifyOtp({ email: sentTo, token, type: "email" });
     if (err) {
-      setError(err.status === 429 ? TOO_MANY : WRONG_CODE);
+      setError(codeErrorMessage(err, sentAt));
       setPending(null);
       return;
     }
@@ -138,7 +153,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
 
   async function onResend() {
     if (!sentTo || cooldown > 0) return;
-    if (await sendLink(sentTo)) setCode("");
+    if (await sendCode(sentTo)) setCode("");
   }
 
   function useDifferentEmail() {
@@ -159,8 +174,8 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
         <div className="rounded-lg border border-line bg-panel p-4">
           <h2 className="font-wide text-lg font-bold">Check your inbox</h2>
           <p id="otp-help" className="mt-1 text-sm text-mute">
-            We sent a sign-in link and a 6-digit code to <span className="break-all text-chalk">{sentTo}</span>. Open
-            the link on this device, or enter the code below.
+            We sent a 6-digit code to <span className="break-all text-chalk">{sentTo}</span>. Enter it below. The code
+            expires in 10 minutes.
           </p>
         </div>
 
@@ -248,7 +263,7 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
         />
         {errorBox}
         <Button type="submit" size="lg" className="w-full" disabled={pending !== null}>
-          {pending === "email" ? "Sending…" : "Email me a sign-in link"}
+          {pending === "email" ? "Sending…" : "Email me a sign-in code"}
         </Button>
       </form>
 

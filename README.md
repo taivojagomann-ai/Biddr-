@@ -520,7 +520,7 @@ The live site never has demo data: the panel and its actions don't exist there (
 
 ## Sign-in setup (Supabase dashboard)
 
-Sign-in uses Supabase Auth with Google and email (a magic link plus a 6-digit code in the same email). Every flow lands on `/auth/callback`, which sends users without a username or country to `/account/setup`.
+Sign-in uses Supabase Auth with Google and email (a 6-digit code sent by email, no link: DECISIONS.md point 37). Every flow lands on `/auth/callback`, which sends users without a username or country to `/account/setup`.
 
 1. **Redirect URLs.** Authentication → URL Configuration:
    - Site URL: your production URL, e.g. `https://biddr.org`.
@@ -531,16 +531,8 @@ Sign-in uses Supabase Auth with Google and email (a magic link plus a 6-digit co
 
    A redirect URL missing here makes Supabase fall back to the Site URL, so the user loses their `next` page.
 2. **Google provider.** In Google Cloud Console create an OAuth client (type *Web application*) and add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then Authentication → Providers → Google: enable it and paste the client ID and secret.
-3. **Magic Link email template.** Authentication → Email Templates → Magic Link: add the code so people can sign in on a different device from the one reading the email, for example:
-
-   ```html
-   <h2>Sign in to Biddr</h2>
-   <p><a href="{{ .ConfirmationURL }}">Sign in</a></p>
-   <p>Or enter this code: <strong>{{ .Token }}</strong></p>
-   ```
-
-   Do the same in the *Confirm signup* template, since a first sign-in creates the account.
-4. **Custom SMTP before launch.** Supabase's built-in mailer is rate-limited to a few emails per hour and is meant for testing only. Authentication → SMTP Settings: connect your provider (Postmark, Resend, SES…) with a sender on your own domain, and raise the email rate limit under Authentication → Rate Limits.
+3. **Email templates and code settings.** The sign-in email is a 6-digit code with no link, valid for 10 minutes. The ready-to-paste *Magic Link* and *Confirm signup* templates are in `docs/email-templates/`; the exact steps (custom SMTP, templates, Email OTP length 6 and expiry 600 seconds) are in docs/ENVIRONMENTS.md, section 3, step 6.
+4. **Custom SMTP.** Supabase's built-in mailer is rate-limited to a few emails per hour, and templates can only be edited with custom SMTP on: see docs/ENVIRONMENTS.md, section 3, step 6.
 
 Make yourself admin: see [Admin panel](#admin-panel-admin).
 

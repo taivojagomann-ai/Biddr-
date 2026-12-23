@@ -90,7 +90,13 @@ Create **two** Supabase projects, one for staging and one for production. Then, 
    ```
 
    Production: `https://biddr.org` and the production `CRON_SECRET`. Staging: `https://biddr-alpha.vercel.app` and the staging `CRON_SECRET`. Until both exist the jobs do nothing. The same two lines are at the top of `supabase/production-setup.sql`. To change a value later, edit it under Project Settings → Vault.
-6. **Email (SMTP).** Authentication → SMTP Settings: connect your provider with a sender on your own domain, and raise the rate limit. Without this Supabase's built-in mailer sends only a few emails an hour. Also add the code to the *Magic Link* and *Confirm signup* email templates (see the README, "Sign-in setup").
+6. **Sign-in emails: SMTP, templates and code settings.** Members sign in with a 6-digit code sent by email, no link (DECISIONS.md point 37). Do these steps in **each** project (staging and production). Supabase only lets you edit email templates once custom SMTP is on.
+   1. **Enable custom SMTP.** Authentication → Emails → SMTP Settings → switch on *Enable custom SMTP*. *Sender email*: an address on your verified domain (for example `hello@biddr.org`). *Sender name*: `Biddr`. *Host*, *Port*, *Username*, *Password*: the values from your email provider (the same provider as `SMTP_*` in section 2). Save. Then Authentication → Rate Limits: raise *emails per hour* to a number you are comfortable with (the built-in mailer only allows a few).
+   2. **Paste the two templates.** Authentication → Emails → Templates. For **Magic Link** and for **Confirm signup**: set *Subject* to `Your Biddr sign-in code`, and replace the *Message body* with the whole content of `docs/email-templates/magic-link.html` (Magic Link) and `docs/email-templates/confirm-signup.html` (Confirm signup). Save each. Both are needed: an existing member gets the Magic Link email, a first-time sign-in gets the Confirm signup email. The code in the email is `{{ .Token }}`; there is no link on purpose.
+   3. **Code length and lifetime.** Authentication → Sign In / Providers → Email (older dashboards: Authentication → Providers → Email): *Email OTP Length* = `6` and *Email OTP Expiration* = `600` (seconds, so 10 minutes). Save. The sign-in page and the email both say "10 minutes".
+   4. **Test.** On the site, sign in with an email address you control: the email has a large code, no link, and the line "This code expires in 10 minutes." Do it once with an address that has never signed in (Confirm signup template) and once with an existing one (Magic Link template).
+
+   The order of deploying the site and pasting the templates does not matter: the sign-in page always has the code field, and a leftover link in an old template still works until it expires.
 7. **Make a user admin.** The person signs in once (this creates their profile). Then in the SQL Editor:
 
    ```sql
@@ -177,7 +183,7 @@ The first run on a database that was set up by hand earlier (before this workflo
 - Stripe is live, the live webhook works, and the keys are in Vercel **Production**.
 - The company details and bank account in `lib/company.ts` are the real ones (they are placeholders in the repository until you fill them in).
 - Production has no demo data: the admin **Demo data** page says it is turned off on the live site.
-- SMTP works: sign in with a real email address on https://biddr.org.
+- SMTP works and the sign-in emails are the code-only templates (section 3, step 6): sign in with a real email address on https://biddr.org.
 - The two Vault settings exist in the production project, and an admin account has two-step verification.
 
 ---
