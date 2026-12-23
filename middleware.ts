@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { hasPreviewAccess, isAsset, isExempt, PRELAUNCH_HEADER, PREVIEW_COOKIE, prelaunchOn } from "@/lib/prelaunch";
+import { hasPreviewAccess, isAsset, isExempt, PREVIEW_COOKIE, prelaunchOn } from "@/lib/prelaunch";
 import { getVerifiedUser } from "@/lib/supabase/verified-user";
 
 const PROTECTED = ["/admin", "/sell", "/account", "/two-factor"];
@@ -16,10 +16,8 @@ async function prelaunchGate(request: NextRequest): Promise<NextResponse | null>
     // In through /test: the Coming soon page itself has nothing left to show.
     return pathname === "/coming-soon" ? NextResponse.redirect(new URL("/", request.url), 302) : null;
   }
-  const headers = new Headers(request.headers);
-  headers.set(PRELAUNCH_HEADER, "1");
-  if (pathname === "/") return NextResponse.rewrite(new URL("/coming-soon", request.url), { request: { headers } });
-  if (isExempt(pathname)) return NextResponse.next({ request: { headers } });
+  if (pathname === "/") return NextResponse.rewrite(new URL("/coming-soon", request.url));
+  if (isExempt(pathname)) return NextResponse.next();
   // Everything else goes back to "/" (302); only programs (not pages) calling the API get a plain 404.
   if (pathname.startsWith("/api/")) return new NextResponse("Not found", { status: 404 });
   return NextResponse.redirect(new URL("/", request.url), 302);

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import { Archivo } from "next/font/google";
 import { CookieConsent } from "@/components/cookies/cookie-consent";
 import { ChatLauncher } from "@/components/chatbot/chat-launcher";
@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { TestModeBanner } from "@/components/test-mode-banner";
 import { PrelaunchShell } from "@/components/prelaunch/prelaunch-shell";
 import { isProduction } from "@/lib/env";
-import { PRELAUNCH_HEADER, prelaunchOn } from "@/lib/prelaunch";
+import { hasPreviewAccess, PREVIEW_COOKIE, prelaunchOn } from "@/lib/prelaunch";
 import { siteUrl, SITE_INTRO } from "@/lib/site";
 import "./globals.css";
 
@@ -37,9 +37,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  // Set by the middleware for visitors without the preview cookie while the pre-launch gate is on (DECISIONS.md point 34).
-  const gated = headers().get(PRELAUNCH_HEADER) === "1";
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Visitors without the preview cookie get the minimal frame while the pre-launch gate is on (DECISIONS.md point 34).
+  const gated = prelaunchOn() && !(await hasPreviewAccess(cookies().get(PREVIEW_COOKIE)?.value));
   return (
     <html lang="en" className={`dark ${archivo.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">

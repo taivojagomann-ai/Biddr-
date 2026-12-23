@@ -5,8 +5,6 @@
  */
 export const PREVIEW_COOKIE = "biddr_preview";
 export const PREVIEW_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
-/** Request header the middleware sets for visitors without access, so the layout shows the minimal shell. */
-export const PRELAUNCH_HEADER = "x-biddr-prelaunch";
 
 export function prelaunchOn(): boolean {
   return (process.env.PRELAUNCH_MODE ?? "").trim().toLowerCase() === "on";
