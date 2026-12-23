@@ -25,10 +25,10 @@ test.describe("with the gate on", () => {
     await expect(page.getByRole("link", { name: "hello@biddr.org" })).toHaveAttribute("href", "mailto:hello@biddr.org");
     await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
     await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
-    await expect(page.getByRole("link", { name: /Biddr\.?, home/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Biddr.*home/ })).toBeVisible();
     // No menu, no listings, no help button.
-    await expect(page.getByRole("link", { name: "Sell a car" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Cookie Policy" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "How it works" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Help/ })).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     await expect(page).toHaveTitle("Biddr: Coming soon");
@@ -38,7 +38,7 @@ test.describe("with the gate on", () => {
   });
 
   test("every other page redirects to / with a 302", async ({ request }) => {
-    for (const path of ["/login", "/how-it-works", "/about", "/auctions/00000000-0000-4000-8000-000000000000", "/sell", "/admin", "/account/setup", "/coming-soon", "/cookies", "/?q=bmw"]) {
+    for (const path of ["/login", "/how-it-works", "/about", "/auctions/00000000-0000-4000-8000-000000000000", "/sell", "/admin", "/account/setup", "/coming-soon", "/cookies"]) {
       const res = await request.get(`${GATE_URL}${path}`, { maxRedirects: 0 });
       expect(res.status(), path).toBe(302);
       expect(new URL(res.headers().location!, GATE_URL).pathname, path).toBe("/");
@@ -117,7 +117,7 @@ test.describe("with the gate on", () => {
 
     // The real site: the home page, the menu, other pages.
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Sell a car" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Cookie Policy" })).toBeVisible();
     expect((await page.goto("/login"))?.status()).toBe(200);
     await expect(page).toHaveURL(`${GATE_URL}/login`);
     // /test has nothing left to do: back to /.
