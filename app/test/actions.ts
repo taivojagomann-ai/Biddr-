@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PREVIEW_COOKIE, PREVIEW_MAX_AGE_SECONDS, prelaunchOn, previewCookieValue } from "@/lib/prelaunch";
 import { failedTries, ipKey, MAX_FAILED_TRIES_PER_HOUR, passwordMatches, recordFailure } from "@/lib/prelaunch-server";
 
-export type PreviewState = { error?: string };
+export type PreviewState = { error?: string; done?: boolean };
 
 /** /test: the password gets the visitor a 30-day preview cookie. Wrong tries are limited to 10 per visitor per hour. */
 export async function enterPreview(_prev: PreviewState, formData: FormData): Promise<PreviewState> {
@@ -28,11 +28,12 @@ export async function enterPreview(_prev: PreviewState, formData: FormData): Pro
     path: "/",
     maxAge: PREVIEW_MAX_AGE_SECONDS,
   });
-  redirect("/");
+  // The client then loads "/" afresh (a full page load): the root layout, which differs for visitors with and
+  // without access, is not rendered again on a soft navigation.
+  return { done: true };
 }
 
 /** The footer's "Leave preview": clears the cookie. */
 export async function leavePreview(): Promise<void> {
   cookies().set(PREVIEW_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
-  redirect("/");
 }

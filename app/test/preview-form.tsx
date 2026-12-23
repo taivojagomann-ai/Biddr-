@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,9 @@ function Submit() {
 
 export function PreviewForm() {
   const [state, action] = useFormState<PreviewState, FormData>(enterPreview, {});
+  useEffect(() => {
+    if (state.done) window.location.assign("/");
+  }, [state.done]);
   return (
     <form action={action} className="mt-6 max-w-sm space-y-4" noValidate>
       <div>
