@@ -13,6 +13,10 @@ export const MAIL_URL = process.env.E2E_MAIL_URL ?? "http://127.0.0.1:54324";
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
 // "localhost" (not 127.0.0.1): the app builds redirects with it, and cookies must match.
 export const APP_URL = `http://localhost:${APP_PORT}`;
+/** The second app server with the pre-launch gate on (spec 47). Test-only password. */
+export const GATE_PORT = Number(process.env.E2E_GATE_PORT ?? 3101);
+export const GATE_URL = `http://localhost:${GATE_PORT}`;
+export const GATE_PASSWORD = "e2e-preview-Password-1";
 export const STRIPE_MOCK_PORT = Number(process.env.E2E_STRIPE_MOCK_PORT ?? 12111);
 
 /** Shared with the app build (playwright.e2e.config.ts). Test-only values. */

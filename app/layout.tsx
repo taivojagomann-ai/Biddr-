@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Archivo } from "next/font/google";
 import { CookieConsent } from "@/components/cookies/cookie-consent";
 import { ChatLauncher } from "@/components/chatbot/chat-launcher";
@@ -7,7 +8,9 @@ import { HideOnAdmin } from "@/components/admin/hide-on-admin";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestModeBanner } from "@/components/test-mode-banner";
+import { PrelaunchShell } from "@/components/prelaunch/prelaunch-shell";
 import { isProduction } from "@/lib/env";
+import { hasPreviewAccess, PREVIEW_COOKIE, prelaunchOn } from "@/lib/prelaunch";
 import { siteUrl, SITE_INTRO } from "@/lib/site";
 import "./globals.css";
 
@@ -24,7 +27,7 @@ export const metadata: Metadata = {
   title: { default: "Biddr: Cars worth chasing", template: "%s | Biddr" },
   description: SITE_INTRO,
   // Test sites are never indexed (DECISIONS.md point 33); app/robots.ts says the same for crawlers that read it.
-  ...(isProduction() ? {} : { robots: { index: false, follow: false } }),
+  ...(isProduction() && !prelaunchOn() ? {} : { robots: { index: false, follow: false } }),
 };
 
 export const viewport: Viewport = {
@@ -34,7 +37,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Visitors without the preview cookie get the minimal frame while the pre-launch gate is on (DECISIONS.md point 34).
+  const gated = prelaunchOn() && !(await hasPreviewAccess(cookies().get(PREVIEW_COOKIE)?.value));
   return (
     <html lang="en" className={`dark ${archivo.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">
@@ -45,18 +50,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <TestModeBanner />
-        <HideOnAdmin>
-          <SiteHeader />
-        </HideOnAdmin>
-        <div id="content" tabIndex={-1} className="flex-1 outline-none">
-          {children}
-        </div>
-        <HideOnAdmin>
-          <SiteFooter />
-        </HideOnAdmin>
-        <ChatLauncher />
-        <ReacceptGate />
-        <CookieConsent />
+        {gated ? (
+          <PrelaunchShell>{children}</PrelaunchShell>
+        ) : (
+          <>
+            <HideOnAdmin>
+              <SiteHeader />
+            </HideOnAdmin>
+            <div id="content" tabIndex={-1} className="flex-1 outline-none">
+              {children}
+            </div>
+            <HideOnAdmin>
+              <SiteFooter />
+            </HideOnAdmin>
+            <ChatLauncher />
+            <ReacceptGate />
+          </>
+        )}
+        <CookieConsent analyticsOff={prelaunchOn()} />
       </body>
     </html>
   );

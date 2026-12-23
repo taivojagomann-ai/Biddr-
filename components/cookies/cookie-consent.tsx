@@ -60,8 +60,9 @@ function disableAnalytics() {
   clearAnalyticsCookies();
 }
 
-export function CookieConsent() {
-  const configured = analyticsConfigured();
+/** `analyticsOff`: the pre-launch gate is on, so no analytics run and there is nothing to choose (DECISIONS.md point 34). */
+export function CookieConsent({ analyticsOff = false }: { analyticsOff?: boolean }) {
+  const configured = analyticsConfigured() && !analyticsOff;
   const [choice, setChoice] = useState<ConsentChoice | null>(null);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);

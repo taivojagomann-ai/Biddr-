@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { releaseHold } from "@/lib/holds";
 
 export const runtime = "nodejs";
@@ -16,9 +17,8 @@ type HoldRow = {
  * except the winner's hold on a sold car, which is kept and later captured toward the premium.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/stripe/release");
+  if (denied) return denied;
 
   const admin = getAdminSupabase();
   const { data, error } = await admin

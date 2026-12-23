@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { removeFolder } from "@/lib/account-closure";
 import { FRAUD_RETENTION_MONTHS } from "@/lib/account-closure-shared";
 
@@ -14,9 +15,8 @@ type Row = { auction_id: string; rejected_at: string; auction: { seller_id: stri
  * its files are deleted too. pg_cron calls this daily with CRON_SECRET (migration 0050).
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/account-closure/purge");
+  if (denied) return denied;
   const db = getAdminSupabase();
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - FRAUD_RETENTION_MONTHS);

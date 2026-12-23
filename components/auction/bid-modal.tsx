@@ -222,10 +222,22 @@ function HoldForm({ amountEur, auctionId, increase, onAuthorized }: { amountEur:
 
     if (stripeError) {
       setBusy(false);
-      // Card errors (declined, insufficient funds, wrong CVC…) come with Stripe's own plain message.
+      // Say what Stripe said, and report the underlying error (code and message) to the server log.
+      void fetch("/api/stripe/hold/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentIntentId: stripeError.payment_intent?.id,
+          code: stripeError.code,
+          type: stripeError.type,
+          declineCode: stripeError.decline_code,
+          message: stripeError.message?.slice(0, 500),
+        }),
+      }).catch(() => undefined);
+      const reason = stripeError.message?.trim();
       setError(
-        stripeError.type === "card_error" || stripeError.type === "validation_error"
-          ? `${stripeError.message ?? "Your card was declined."} Nothing was held. Try again or use another card.`
+        reason
+          ? `${reason} Nothing was held.${stripeError.type === "card_error" || stripeError.type === "validation_error" ? " Try again or use another card." : ""}`
           : "The card check didn't go through. Check your connection and try again.",
       );
       return;

@@ -2,7 +2,7 @@
 export type LoginErrorCode = "link" | "provider";
 
 export const LOGIN_ERROR_MESSAGES: Record<LoginErrorCode, string> = {
-  link: "That sign-in link has expired or was already used. Enter your email to get a new one.",
+  link: "That sign-in link has expired or was already used. Enter your email to get a new code.",
   provider: "Google sign-in was cancelled or failed. Try again, or use your email instead.",
 };
 

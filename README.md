@@ -274,6 +274,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0051_admin_notices.sql` | Admin notices (Terms 3, 12, 13): `auctions.paused_at/pause_category`, bid refusal while paused (`AUCTION_PAUSED`), `admin_pause_auction()` / `admin_resume_auction()`, `advance_auction_states()` skips paused auctions, Business Seller statuses suspended/terminated with `terminates_at`, daily job `business-terminate-due`, notification type `admin_notice` (emailed) | Run before deploying this version |
 | `0052_report_purge.sql` | Report purge (12 months after the auction): `auction_private.reports_purged_at`, `auctions.inspection_report_purged_at/history_report_purged_at`, `payment_disputes` (service role only), `auction_has_open_dispute()`, `reports_due_for_purge()`, daily job `purge-old-reports` | Run before deploying this version; add the Stripe webhook events `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` |
 | `0053_admin_search.sql` | Admin search: `admin_search_users()` (members by username, name or email; service role only) | Run before deploying this version |
+| `0054_prelaunch_attempts.sql` | Pre-launch gate: `prelaunch_attempts` (wrong-password tries per hashed IP; service role only) | Run before switching `PRELAUNCH_MODE` on |
 
 ## Vehicle history reports (carVertical)
 
@@ -486,6 +487,7 @@ Two sites, two Supabase projects, two Stripe modes: staging (branch `staging`, h
 - `next build` fails when the label and the Stripe keys disagree (`lib/env-check.mjs`; run `npm run check:env` to try it).
 - `supabase/production-setup.sql` builds the whole schema in an empty project from all migrations (no demo or test data; the two Vault settings the jobs need are at its top). It is generated: `npm run build:setup-sql`; CI (`Production setup SQL is up to date`) fails when it is stale.
 - Pull requests go to `staging`; `staging` → `main` is the release (DECISIONS.md point 33).
+- **Pre-launch gate** (`PRELAUNCH_MODE=on` and `PRELAUNCH_PASSWORD`, production only; `middleware.ts`, `lib/prelaunch.ts`, `app/test`, `app/coming-soon`, migration 0054, DECISIONS.md point 34): visitors without the `/test` cookie see only Coming soon; `robots.txt` disallows everything, noindex, no analytics. Off on launch day: docs/ENVIRONMENTS.md section 9.
 
 ## Demo data (for testing)
 
@@ -518,7 +520,7 @@ The live site never has demo data: the panel and its actions don't exist there (
 
 ## Sign-in setup (Supabase dashboard)
 
-Sign-in uses Supabase Auth with Google and email (a magic link plus a 6-digit code in the same email). Every flow lands on `/auth/callback`, which sends users without a username or country to `/account/setup`.
+Sign-in uses Supabase Auth with Google and email (a 6-digit code sent by email, no link: DECISIONS.md point 37). Every flow lands on `/auth/callback`, which sends users without a username or country to `/account/setup`.
 
 1. **Redirect URLs.** Authentication → URL Configuration:
    - Site URL: your production URL, e.g. `https://biddr.org`.
@@ -529,16 +531,8 @@ Sign-in uses Supabase Auth with Google and email (a magic link plus a 6-digit co
 
    A redirect URL missing here makes Supabase fall back to the Site URL, so the user loses their `next` page.
 2. **Google provider.** In Google Cloud Console create an OAuth client (type *Web application*) and add `https://<project-ref>.supabase.co/auth/v1/callback` as an authorised redirect URI. Then Authentication → Providers → Google: enable it and paste the client ID and secret.
-3. **Magic Link email template.** Authentication → Email Templates → Magic Link: add the code so people can sign in on a different device from the one reading the email, for example:
-
-   ```html
-   <h2>Sign in to Biddr</h2>
-   <p><a href="{{ .ConfirmationURL }}">Sign in</a></p>
-   <p>Or enter this code: <strong>{{ .Token }}</strong></p>
-   ```
-
-   Do the same in the *Confirm signup* template, since a first sign-in creates the account.
-4. **Custom SMTP before launch.** Supabase's built-in mailer is rate-limited to a few emails per hour and is meant for testing only. Authentication → SMTP Settings: connect your provider (Postmark, Resend, SES…) with a sender on your own domain, and raise the email rate limit under Authentication → Rate Limits.
+3. **Email templates and code settings.** The sign-in email is a 6-digit code with no link, valid for 10 minutes. The ready-to-paste *Magic Link* and *Confirm signup* templates are in `docs/email-templates/`; the exact steps (custom SMTP, templates, Email OTP length 6 and expiry 600 seconds) are in docs/ENVIRONMENTS.md, section 3, step 6.
+4. **Custom SMTP.** Supabase's built-in mailer is rate-limited to a few emails per hour, and templates can only be edited with custom SMTP on: see docs/ENVIRONMENTS.md, section 3, step 6.
 
 Make yourself admin: see [Admin panel](#admin-panel-admin).
 

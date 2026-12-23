@@ -13,6 +13,7 @@ Biddr runs as two separate sites. They share the same code but nothing else: not
 | Search engines | blocked (no index, `robots.txt` disallows everything) | allowed, except private pages |
 | Google Analytics | never loaded | loaded after the visitor accepts |
 | Demo data panel | available (if `ENABLE_DEMO_DATA=true`) | never available, whatever is set |
+| Pre-launch gate | none | optional, on until launch (section 9) |
 
 The site knows which one it is from one setting, `NEXT_PUBLIC_APP_ENV` (`production` or `staging`). If it is missing the site behaves like staging, which is the safe side. The build also **refuses to finish** if the environment and the Stripe keys disagree (a live key on staging, or a test key on production), so the two cannot be mixed up by accident.
 
@@ -46,6 +47,8 @@ After changing a variable, redeploy (Deployments → ⋯ → Redeploy). Variable
 | `NEXT_PUBLIC_SUPABASE_URL` | production project | staging project | Supabase → the project → Project Settings → API → *Project URL*. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | production project | staging project | Same page → *Project API keys* → `anon` `public`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | production project | staging project | Same page → `service_role` (secret: never share it, never put it in the browser). |
+| `PRELAUNCH_MODE` | `on` until launch day, then `off` (or remove it) | leave out | The pre-launch gate (section 9). You type `on` or `off`. Default off. |
+| `PRELAUNCH_PASSWORD` | a password you share with testers | leave out | The password for `/test` (section 9). You make it up; 12+ characters. Only needed while `PRELAUNCH_MODE` is `on`. |
 | `CRON_SECRET` | a long random string | a *different* long random string | You make it up (40+ random characters from a password generator). The same value also goes into the Supabase Vault (section 3, step 5). |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_live_…` | `pk_test_…` | Stripe dashboard → Developers → API keys (switch the *Test mode* toggle for staging). |
 | `STRIPE_SECRET_KEY` | `sk_live_…` | `sk_test_…` | Same page → Secret key. |
@@ -87,7 +90,13 @@ Create **two** Supabase projects, one for staging and one for production. Then, 
    ```
 
    Production: `https://biddr.org` and the production `CRON_SECRET`. Staging: `https://biddr-alpha.vercel.app` and the staging `CRON_SECRET`. Until both exist the jobs do nothing. The same two lines are at the top of `supabase/production-setup.sql`. To change a value later, edit it under Project Settings → Vault.
-6. **Email (SMTP).** Authentication → SMTP Settings: connect your provider with a sender on your own domain, and raise the rate limit. Without this Supabase's built-in mailer sends only a few emails an hour. Also add the code to the *Magic Link* and *Confirm signup* email templates (see the README, "Sign-in setup").
+6. **Sign-in emails: SMTP, templates and code settings.** Members sign in with a 6-digit code sent by email, no link (DECISIONS.md point 37). Do these steps in **each** project (staging and production). Supabase only lets you edit email templates once custom SMTP is on.
+   1. **Enable custom SMTP.** Authentication → Emails → SMTP Settings → switch on *Enable custom SMTP*. *Sender email*: an address on your verified domain (for example `hello@biddr.org`). *Sender name*: `Biddr`. *Host*, *Port*, *Username*, *Password*: the values from your email provider (the same provider as `SMTP_*` in section 2). Save. Then Authentication → Rate Limits: raise *emails per hour* to a number you are comfortable with (the built-in mailer only allows a few).
+   2. **Paste the two templates.** Authentication → Emails → Templates. For **Magic Link** and for **Confirm signup**: set *Subject* to `Your Biddr sign-in code`, and replace the *Message body* with the whole content of `docs/email-templates/magic-link.html` (Magic Link) and `docs/email-templates/confirm-signup.html` (Confirm signup). Save each. Both are needed: an existing member gets the Magic Link email, a first-time sign-in gets the Confirm signup email. The code in the email is `{{ .Token }}`; there is no link on purpose.
+   3. **Code length and lifetime.** Authentication → Sign In / Providers → Email (older dashboards: Authentication → Providers → Email): *Email OTP Length* = `6` and *Email OTP Expiration* = `600` (seconds, so 10 minutes). Save. The sign-in page and the email both say "10 minutes".
+   4. **Test.** On the site, sign in with an email address you control: the email has a large code, no link, and the line "This code expires in 10 minutes." Do it once with an address that has never signed in (Confirm signup template) and once with an existing one (Magic Link template).
+
+   The order of deploying the site and pasting the templates does not matter: the sign-in page always has the code field, and a leftover link in an old template still works until it expires.
 7. **Make a user admin.** The person signs in once (this creates their profile). Then in the SQL Editor:
 
    ```sql
@@ -174,5 +183,45 @@ The first run on a database that was set up by hand earlier (before this workflo
 - Stripe is live, the live webhook works, and the keys are in Vercel **Production**.
 - The company details and bank account in `lib/company.ts` are the real ones (they are placeholders in the repository until you fill them in).
 - Production has no demo data: the admin **Demo data** page says it is turned off on the live site.
-- SMTP works: sign in with a real email address on https://biddr.org.
+- SMTP works and the sign-in emails are the code-only templates (section 3, step 6): sign in with a real email address on https://biddr.org.
 - The two Vault settings exist in the production project, and an admin account has two-step verification.
+
+---
+
+## 9. The pre-launch gate (production only)
+
+Before the public launch, production can be closed so that only people who know a password can see the site. Staging has no gate.
+
+**Switch it on** (Vercel → Settings → Environment Variables, scope **Production** only):
+- `PRELAUNCH_MODE` = `on`
+- `PRELAUNCH_PASSWORD` = the password you will give to testers
+
+Then redeploy. (These two are not needed on staging: leave them out there.)
+
+**What visitors see while it is on**
+- Without access, https://biddr.org shows only a **Coming soon** page. Every other address sends them back to it (a 302 redirect).
+- Still open to everyone: `/test` (the password page), `/terms`, `/privacy`, Stripe's webhook, the scheduled jobs, Supabase sign-in callbacks, `robots.txt`, the favicon and the images and files the pages use.
+- Search engines are kept out: `robots.txt` disallows everything and every page says noindex. Google Analytics does not load.
+
+**How a tester gets in:** open https://biddr.org/test, type the password and press **Continue**. They get a cookie that lasts 30 days, then see the real site. The site's footer then has a **Leave preview** link that removes the cookie. Admins use `/test` first and then sign in as usual. Wrong tries are limited to 10 per visitor per hour.
+
+**Changing the password** (edit `PRELAUNCH_PASSWORD` and redeploy) ends everyone's access: they have to enter the new one.
+
+**On launch day:** set `PRELAUNCH_MODE` to `off` (or delete it) and redeploy. The gate is gone and `PRELAUNCH_PASSWORD` can be deleted. Do the checks in section 8 first.
+
+If `PRELAUNCH_MODE` is `on` but `PRELAUNCH_PASSWORD` is missing, nobody can get in (the site stays on Coming soon).
+
+The wrong-password counter is stored in the database (migration `0054_prelaunch_attempts.sql`): run **Apply migrations to production** (section 7) before switching the gate on.
+
+---
+
+## 10. The scheduled jobs return 401
+
+The jobs (pg_cron → `call_app_job()` → `GET <site address>/api/...` with the header `Authorization: Bearer <secret>`) are refused with HTTP 401 when the secret the database sends differs from the `CRON_SECRET` the deployed site has. Check, in this order:
+
+1. **Who answered?** In the Supabase SQL Editor: `select id, status_code, left(content, 80) as body, headers->>'x-matched-path' as matched, created from net._http_response order by created desc limit 10;`. Our own refusal has the body `Unauthorized` and a `matched` path like `/api/stripe/release`. A Vercel refusal (Deployment Protection) is an HTML page, and a 30x means the address redirects.
+2. **What does the site say?** Vercel → the deployment → Logs: a line `cron 401 on /api/...: <reason>` says which check failed: `CRON_SECRET is not set in this deployment's environment` (the variable is not in that deployment's scope or branch: for staging it must be set for Preview, branch `staging`, and the staging branch redeployed after the change), `no Authorization header`, or `the Bearer token does not match CRON_SECRET (token N characters, CRON_SECRET M characters)` (two different values, or different lengths from a stray character). The secret itself is never logged.
+3. **What does the Vault hold?** `select name, length(decrypted_secret) as characters, decrypted_secret = btrim(decrypted_secret) as no_stray_whitespace from vault.decrypted_secrets where name in ('biddr_site_url', 'biddr_cron_secret');` The characters of `biddr_cron_secret` must equal the number in the log line, and `biddr_site_url` must be the exact address with no path and no redirect (no `www.`, `https://`).
+4. **Fix the side that is wrong**, then wait for the next run (5 minutes). To change the Vault value: `select vault.update_secret((select id from vault.secrets where name = 'biddr_cron_secret'), 'THE-VALUE-FROM-VERCEL');`.
+
+A space or line break pasted along with the secret does not matter any more: the site trims both sides before comparing.

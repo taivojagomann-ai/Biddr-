@@ -5,7 +5,7 @@ import { stripe } from "@/lib/stripe";
 import { isFeeBlocked } from "@/lib/cancellation";
 import { getBidderStatus, unmetRequirement } from "@/lib/bidder";
 import { bidErrorMessage } from "@/lib/errors";
-import { adoptReplacementHold, jsonError, markHoldAuthorized, placeHoldOnSavedCard } from "@/lib/holds";
+import { adoptReplacementHold, jsonError, logStripeError, markHoldAuthorized, placeHoldOnSavedCard, stripeErrorInfo } from "@/lib/holds";
 import { buyersPremium, holdForBid } from "@/lib/pricing";
 import type { HoldResponse } from "@/lib/types";
 
@@ -31,13 +31,28 @@ type Admin = ReturnType<typeof getAdminSupabase>;
  * place (Bidding Terms section 4): the fee plus a 20% buffer, at most EUR 3,500.
  * - No hold yet: a manual-capture PaymentIntent for that amount (the client confirms it).
  * - A hold that already covers the bid: nothing to do.
- * - A hold that is too small: increased with Stripe's incremental authorisation where the card
- *   supports it, otherwise replaced by a new hold on the saved card (the old one is cancelled
- *   only after the new one is authorised). If the bank wants the member to confirm, the client
- *   gets a PaymentIntent to confirm with the Payment Element.
+ * - A hold that is too small: always replaced by a new manual-capture PaymentIntent for the new
+ *   amount on the saved card; the old one is cancelled only after the new one is authorised. (No
+ *   incremental or extended authorisation and no multicapture: our Stripe account can't use them.)
+ *   If the bank wants the member to confirm, the client gets a PaymentIntent to confirm with the
+ *   Payment Element.
  * - A hold whose renewal failed: a new card hold, confirmed by the member, replaces it.
  */
 export async function POST(req: Request): Promise<Response> {
+  try {
+    return await handle(req);
+  } catch (e) {
+    // Stripe refused something: log its code and message, and tell the member the real reason.
+    logStripeError("hold route", e);
+    const info = stripeErrorInfo(e);
+    return Response.json(
+      { error: `The card check couldn't start: ${info.message}`, ...(info.code ? { code: info.code } : {}) },
+      { status: 502 },
+    );
+  }
+}
+
+async function handle(req: Request): Promise<Response> {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return jsonError("Missing or invalid auction or bid amount.", 400);
   const { auctionId, bidAmount } = parsed.data;
@@ -137,7 +152,6 @@ export async function POST(req: Request): Promise<Response> {
       payment_method_types: ["card"],
       // The card is kept so a bigger or renewed hold, and the buyer fee if the member wins, can use it.
       setup_future_usage: "off_session",
-      payment_method_options: { card: { request_incremental_authorization: "if_available" } },
       description: `Bidding security hold: ${a.title}`,
       statement_descriptor_suffix: "BID HOLD",
       metadata: { kind: "bid_hold", auction_id: a.id, user_id: u.id, hold_eur: String(holdEur), bid_amount: String(bid) },
@@ -186,29 +200,8 @@ export async function POST(req: Request): Promise<Response> {
       await admin.from("bid_holds").update({ pending_payment_intent_id: null, pending_amount: null }).eq("id", row.id);
     }
 
-    const old = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id, { expand: ["latest_charge"] });
+    const old = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
     const renewal = Boolean(row.reauth_failed_at);
-
-    // Same PaymentIntent, bigger amount: only when the card supports it, and not for a renewal.
-    if (!renewal && old.status === "requires_capture") {
-      const charge = typeof old.latest_charge === "object" ? old.latest_charge : null;
-      const incremental = charge?.payment_method_details?.card?.incremental_authorization?.status === "available";
-      if (incremental) {
-        try {
-          const raised = await stripe.paymentIntents.incrementAuthorization(
-            old.id,
-            { amount: holdEur * 100, metadata: { hold_eur: String(holdEur) } },
-            { idempotencyKey: `hold-incr:${row.id}:${holdEur}:${old.id}` },
-          );
-          if (raised.status === "requires_capture" && raised.amount_capturable >= holdEur * 100) {
-            await admin.from("bid_holds").update({ amount: holdEur }).eq("id", row.id);
-            return authorized(holdEur, true);
-          }
-        } catch (e) {
-          console.warn("hold: incremental authorisation refused, using a new hold", old.id, (e as Error).message);
-        }
-      }
-    }
 
     // A new hold on the saved card; the old one is cancelled once this one is authorised.
     const paymentMethod = typeof old.payment_method === "string" ? old.payment_method : (old.payment_method?.id ?? null);
