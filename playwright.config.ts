@@ -56,6 +56,7 @@ export default defineConfig({
         CHATBOT_ANTHROPIC_API_KEY: "sk-ant-e2e-chat",
         SUPPORT_EMAIL: "support@biddr.test",
         NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-A11YTEST12",
+        NEXT_PUBLIC_ANALYTICS_IN_TESTS: "true",
       },
     },
   ],

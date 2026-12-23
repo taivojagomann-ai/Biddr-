@@ -4,6 +4,8 @@
  * never sent anywhere on purpose (it is only read by the browser code), so it is itself a
  * strictly necessary cookie that remembers the visitor's choice.
  */
+import { isProduction } from "@/lib/env";
+
 export const CONSENT_COOKIE = "biddr_consent";
 export type ConsentChoice = "granted" | "denied";
 /** 12 months (Cookie Policy section 1): after that the visitor is asked again. */
@@ -15,8 +17,14 @@ export const OPEN_COOKIE_SETTINGS_EVENT = "biddr:cookie-settings";
 /** GA4 measurement ID, e.g. G-XXXXXXXXXX. Empty: no analytics are loaded and there is nothing to choose. */
 export const GA_MEASUREMENT_ID = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "").trim();
 const GA_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/;
+/**
+ * Analytics run only on the live site (NEXT_PUBLIC_APP_ENV=production, DECISIONS.md point 33), so test visits never
+ * reach the real Google Analytics property. NEXT_PUBLIC_ANALYTICS_IN_TESTS=true is for the automated tests only: they
+ * run as a non-production build and still need the cookie choice.
+ */
 export function analyticsConfigured(): boolean {
-  return GA_ID_PATTERN.test(GA_MEASUREMENT_ID);
+  const allowed = isProduction() || process.env.NEXT_PUBLIC_ANALYTICS_IN_TESTS === "true";
+  return allowed && GA_ID_PATTERN.test(GA_MEASUREMENT_ID);
 }
 
 export function readConsent(cookieString: string): ConsentChoice | null {

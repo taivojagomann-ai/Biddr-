@@ -1,21 +1,36 @@
 -- =============================================================================
--- TEST DATA, one-off: gives the test user "jaak" one live auction sold as a business.
--- Run it yourself in the Supabase SQL Editor (the whole file). No app code is changed.
+-- STAGING ONLY. NEVER RUN THIS ON THE PRODUCTION DATABASE.
+-- Test data for the staging site (DECISIONS.md point 33): gives the test user "jaak" one live auction sold as a
+-- business. Run it yourself in the staging Supabase project's SQL Editor (the whole file), after the migrations.
+-- No app code is changed. The demo auctions themselves are made by the admin's "Demo data" panel (staging only),
+-- because they need real sign-in users and photo files that plain SQL can't create.
 --
--- * Uses jaak's business profile if he has one (as it is); otherwise creates a clearly
---   fictional one ("Jaak Restorations OÜ (test)", registry code 00000000). Either way
---   it is set to "Checked by Biddr" (by the first admin) and logged in admin_actions
---   with the reason "Test data".
+-- * Uses jaak's business profile if he has one (as it is); otherwise creates a clearly fictional one
+--   ("Jaak Restorations OÜ (test)", registry code 00000000). Either way it is set to "Checked by Biddr"
+--   (by the first admin) and logged in admin_actions with the reason "Test data".
 -- * Does not touch jaak's identity verification (the last select shows it).
--- * One listing, found by its fixed test VIN, so running the script twice updates the
---   same listing instead of creating a second one. A listing that already has bids
---   keeps its schedule, status and bids.
--- * Photos are not uploaded: the listing reuses the photo URLs of existing demo
---   auctions (Admin -> Demo data). If the demo data is reset later, its photos are
---   deleted and this listing's photos break; run this script again after loading demo
---   data again.
--- Undo: scripts/test-data/jaak-business-listing-undo.sql
+-- * One listing, found by its fixed test VIN, so running the script twice updates the same listing instead of
+--   creating a second one. A listing that already has bids keeps its schedule, status and bids.
+-- * Photos are not uploaded: the listing reuses the photo URLs of existing demo auctions (Admin -> Demo data).
+--   If the demo data is reset later, its photos are deleted and this listing's photos break; run this script
+--   again after loading demo data again.
+-- * Undo: the block at the bottom of this file (commented out; copy it into the SQL Editor on its own).
 -- =============================================================================
+
+-- Safety guard: stops if this database's scheduled jobs point at the live site.
+do $$
+declare v_url text;
+begin
+  begin
+    select decrypted_secret into v_url from vault.decrypted_secrets where name = 'biddr_site_url' limit 1;
+  exception when others then
+    v_url := null;
+  end;
+  if v_url is not null and rtrim(lower(v_url), '/') in ('https://biddr.org', 'https://www.biddr.org') then
+    raise exception 'This looks like the PRODUCTION database (biddr_site_url is %). seed-staging.sql is for staging only.', v_url;
+  end if;
+end $$;
+
 do $$
 declare
   c_vin        constant text := 'WP0ZZZ98ZHS900001';
@@ -215,3 +230,23 @@ select p.username                                  as jaak_username,
   join public.profiles p on p.id = a.seller_id
   left join public.business_profiles b on b.user_id = a.seller_id
  where a.vin = 'WP0ZZZ98ZHS900001';
+
+
+-- =============================================================================
+-- UNDO (not run with the file: select the lines below, remove the leading "-- " and run them on their own)
+-- =============================================================================
+-- -- Undo for jaak-business-listing.sql: deletes the test auction (its private data, checks
+-- -- and verification go with it) and, only if it is still the fictional test profile the
+-- -- script creates (company "Jaak Restorations OÜ (test)", registry code 00000000), jaak's
+-- -- business profile. A business profile jaak had before is never touched. The audit rows
+-- -- in admin_actions stay. Photos were reused from demo auctions and are not deleted.
+-- delete from public.auctions where vin = 'WP0ZZZ98ZHS900001' and is_demo = false;
+--
+-- delete from public.business_profiles b
+--  using public.profiles p
+--  where p.id = b.user_id
+--    and lower(p.username) = 'jaak'
+--    and b.company_name = 'Jaak Restorations OÜ (test)'
+--    and b.registry_code = '00000000';
+--
+-- select (select count(*) from public.auctions where vin = 'WP0ZZZ98ZHS900001') as test_auctions_left;

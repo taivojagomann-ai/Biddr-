@@ -1,0 +1,19 @@
+name: Production setup SQL
+
+# supabase/production-setup.sql is built from the migrations. This fails a pull request that changes the migrations
+# (or the file) without rebuilding it: run "npm run build:setup-sql" and commit the result. No secrets are used.
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+
+permissions:
+  contents: read
+
+jobs:
+  setup-sql:
+    name: Production setup SQL is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build-production-setup.sh --check

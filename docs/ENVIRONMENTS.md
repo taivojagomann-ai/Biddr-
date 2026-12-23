@@ -1,0 +1,178 @@
+# Environments: staging and production
+
+Biddr runs as two separate sites. They share the same code but nothing else: not the database, not the Stripe mode, not the keys.
+
+| | **Staging** (the test site) | **Production** (the live site) |
+|---|---|---|
+| Address | https://biddr-alpha.vercel.app | https://biddr.org |
+| Git branch | `staging` | `main` |
+| Data | test data | real data |
+| Stripe | test mode (cards like 4242 4242 4242 4242) | live mode (real money) |
+| Supabase project | its own project | its own project |
+| Banner | orange "Test environment – payments are not real" on every page | none |
+| Search engines | blocked (no index, `robots.txt` disallows everything) | allowed, except private pages |
+| Google Analytics | never loaded | loaded after the visitor accepts |
+| Demo data panel | available (if `ENABLE_DEMO_DATA=true`) | never available, whatever is set |
+
+The site knows which one it is from one setting, `NEXT_PUBLIC_APP_ENV` (`production` or `staging`). If it is missing the site behaves like staging, which is the safe side. The build also **refuses to finish** if the environment and the Stripe keys disagree (a live key on staging, or a test key on production), so the two cannot be mixed up by accident.
+
+---
+
+## 1. The everyday workflow
+
+1. Every change is a pull request **into `staging`** (not into `main`).
+2. When the pull request is merged, Vercel deploys `staging` to https://biddr-alpha.vercel.app. Test it there with Stripe test cards.
+3. If the change needs database changes (a new file in `supabase/migrations`), apply them to **staging first**: GitHub → Actions → **Apply migrations to staging** → Run workflow (section 7).
+4. When staging looks right, open one pull request **`staging` → `main`**. Merge it: Vercel deploys production.
+5. Apply the same database changes to **production**: Actions → **Apply migrations to production** (run it *before* or right after the merge; new code that needs a new column must not go live first).
+6. Check https://biddr.org.
+
+Never apply SQL to production that has not been run on staging first.
+
+---
+
+## 2. Environment variables
+
+Set these in **Vercel → your project → Settings → Environment Variables**. For each variable choose where it applies:
+- **Production** = the live site (branch `main`).
+- **Preview** = staging (and pull request previews). In Vercel you can limit a Preview variable to the Git branch `staging`.
+
+After changing a variable, redeploy (Deployments → ⋯ → Redeploy). Variables starting with `NEXT_PUBLIC_` are baked in when the site is built, so they only change on a new build.
+
+| Variable | Production | Preview / staging | What it is and where to get it |
+|---|---|---|---|
+| `NEXT_PUBLIC_APP_ENV` | `production` | `staging` | Tells the site which environment it is. You type it. **Required on both.** |
+| `NEXT_PUBLIC_SITE_URL` | `https://biddr.org` | `https://biddr-alpha.vercel.app` | The site's own address (used in emails, share links, previews). You type it, no slash at the end. |
+| `NEXT_PUBLIC_SUPABASE_URL` | production project | staging project | Supabase → the project → Project Settings → API → *Project URL*. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | production project | staging project | Same page → *Project API keys* → `anon` `public`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | production project | staging project | Same page → `service_role` (secret: never share it, never put it in the browser). |
+| `CRON_SECRET` | a long random string | a *different* long random string | You make it up (40+ random characters from a password generator). The same value also goes into the Supabase Vault (section 3, step 5). |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_live_…` | `pk_test_…` | Stripe dashboard → Developers → API keys (switch the *Test mode* toggle for staging). |
+| `STRIPE_SECRET_KEY` | `sk_live_…` | `sk_test_…` | Same page → Secret key. |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` of the **live** webhook | `whsec_…` of the **test** webhook | Stripe → Developers → Webhooks → your endpoint → Signing secret (section 5). |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | `G-XXXXXXXXXX` | leave empty | Google Analytics → Admin → Data streams → Measurement ID. (Even if set on staging, the site never loads it there.) |
+| `ANTHROPIC_API_KEY` | your key | your key (or a separate one) | console.anthropic.com → API keys. Used for the fake-listing checks. |
+| `ANTHROPIC_MODEL` | optional | optional | Leave empty for the default. |
+| `GOOGLE_VISION_API_KEY` | your key | your key | Google Cloud Console → APIs & Services → Credentials. Used for the reverse image search. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | your provider | your provider (use a clearly test sender, e.g. `Biddr test <test@biddr.org>`) | Your email provider (e.g. Resend: `smtp.resend.com`, `465`, `true`, `resend`, the API key). |
+| `CHATBOT_ANTHROPIC_API_KEY` | optional | optional | A separate Anthropic key for the Help assistant; empty = `ANTHROPIC_API_KEY` is used. |
+| `CHATBOT_MODEL` | optional | optional | Leave empty for the default. |
+| `CHATBOT_MONTHLY_BUDGET_EUR` | e.g. `20` | e.g. `5` | The Help assistant's monthly spending limit in euros. |
+| `SUPPORT_EMAIL` | `support@biddr.org` | `support@biddr.org` | Shown to signed-out visitors who want a person. |
+| `CHATBOT_IP_SALT` | optional | optional | Any random string; empty is fine. |
+| `CARVERTICAL_AFFILIATE_A` / `_B` | your values | leave empty | From your carVertical partner account. |
+| `ENABLE_DEMO_DATA` | **leave out** | `true` (optional) | Turns on the admin **Demo data** panel. On production it is ignored even if set. |
+
+Not in Vercel, but in **GitHub** (Settings → Secrets and variables → Actions): `SUPABASE_PROD_DB_URL` and `SUPABASE_STAGING_DB_URL`, the database addresses used by the "Apply migrations" buttons (section 7).
+
+Never put a secret (anything with `secret`, `service_role`, `sk_`, `whsec_`, a password) in a file in the repository or in a chat.
+
+---
+
+## 3. Supabase checklist (do this once per environment)
+
+Create **two** Supabase projects, one for staging and one for production. Then, for each:
+
+1. **Database address and migrations.** Add the GitHub secret (section 7.1) and run **Apply migrations to …** from GitHub Actions (section 7.2). This creates every table, security rule, function, storage bucket and scheduled job. For production it creates **no** demo or test data.
+2. **Extensions.** Database → Extensions: `pg_cron`, `pg_net` and `vault` must be on (new projects have them on; the migrations also ask for them).
+3. **Storage.** Storage → Buckets should now list the buckets the migrations create (`auction-photos`, `inspection-reports`, `inspection-uploads`, `business-uploads` and `receipts`). Nothing to do unless one is missing: then run the migrations again.
+4. **Authentication → URL Configuration.**
+   - Production project: *Site URL* `https://biddr.org`; *Redirect URLs*: `https://biddr.org/auth/callback`.
+   - Staging project: *Site URL* `https://biddr-alpha.vercel.app`; *Redirect URLs*: `https://biddr-alpha.vercel.app/auth/callback`, `https://*-<your-vercel-team>.vercel.app/auth/callback` (previews) and `http://localhost:3000/auth/callback` (local).
+5. **Scheduled jobs: the two settings.** The jobs (closing auctions, payments, emails, clean-ups) call the site's `/api/...` routes. They read the site address and the `CRON_SECRET` from the Supabase **Vault**, set once per project. In the project's SQL Editor run (edit the two values):
+
+   ```sql
+   select vault.create_secret('https://biddr.org', 'biddr_site_url', 'The address of this Biddr site');
+   select vault.create_secret('PUT-THE-CRON_SECRET-HERE', 'biddr_cron_secret', 'Bearer secret for the scheduled jobs');
+   ```
+
+   Production: `https://biddr.org` and the production `CRON_SECRET`. Staging: `https://biddr-alpha.vercel.app` and the staging `CRON_SECRET`. Until both exist the jobs do nothing. The same two lines are at the top of `supabase/production-setup.sql`. To change a value later, edit it under Project Settings → Vault.
+6. **Email (SMTP).** Authentication → SMTP Settings: connect your provider with a sender on your own domain, and raise the rate limit. Without this Supabase's built-in mailer sends only a few emails an hour. Also add the code to the *Magic Link* and *Confirm signup* email templates (see the README, "Sign-in setup").
+7. **Make a user admin.** The person signs in once (this creates their profile). Then in the SQL Editor:
+
+   ```sql
+   update public.profiles
+      set role = 'admin'
+    where id = (select id from auth.users where email = 'name@example.com');
+   ```
+
+   Admins then set up a two-step verification (authenticator app) the first time they open `/admin`.
+8. **Staging only: test data.** Optional: `supabase/seed-staging.sql` (a test business seller) and the admin **Demo data** panel (needs `ENABLE_DEMO_DATA=true`). **Never run `seed-staging.sql` on production** (it stops itself if it finds the live address in the Vault, but do not rely on that).
+
+---
+
+## 4. Google sign-in
+
+Google Cloud Console → APIs & Services → Credentials → your OAuth client (type *Web application*): under *Authorised redirect URIs* add the Supabase callback of **each** Supabase project:
+
+- `https://<production-project-ref>.supabase.co/auth/v1/callback`
+- `https://<staging-project-ref>.supabase.co/auth/v1/callback`
+
+(The project reference is in each Supabase project's URL.) Then in each Supabase project: Authentication → Providers → Google → turn it on and paste the client ID and secret. You can use one Google client for both, or two separate ones.
+
+---
+
+## 5. Stripe checklist
+
+**Production (live mode):**
+1. Activate the Stripe account for live payments (company details, bank account). Turn on **Stripe Identity** for live mode too.
+2. Developers → API keys (live): copy the publishable and secret keys into Vercel **Production** (`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`).
+3. Developers → Webhooks → *Add endpoint*: `https://biddr.org/api/stripe/webhook`, and select these events:
+   - `payment_intent.amount_capturable_updated`, `payment_intent.canceled`, `payment_intent.payment_failed`, `payment_intent.succeeded`
+   - `charge.refunded`
+   - `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`
+   - `identity.verification_session.processing`, `identity.verification_session.requires_input`, `identity.verification_session.canceled`, `identity.verification_session.verified`
+4. Open the endpoint → Signing secret → copy `whsec_…` into Vercel **Production** as `STRIPE_WEBHOOK_SECRET`. Redeploy.
+
+**Staging (test mode):** the same, with the *Test mode* switch on in Stripe, the test keys, and the endpoint `https://biddr-alpha.vercel.app/api/stripe/webhook`; its signing secret goes into the **Preview** (staging) `STRIPE_WEBHOOK_SECRET`.
+
+If the keys and `NEXT_PUBLIC_APP_ENV` disagree, the Vercel build fails with a message saying which one is wrong. That is on purpose.
+
+---
+
+## 6. Vercel checklist
+
+1. **Production branch.** Settings → Git → *Production Branch* = `main`.
+2. **Domains.** Settings → Domains:
+   - add `biddr.org` (and `www.biddr.org` redirecting to it) → assigned to the **Production** environment (branch `main`);
+   - add `biddr-alpha.vercel.app` → *Git Branch* = `staging` (it then always shows the latest `staging`).
+3. **Environment variables:** section 2, with the right scope per variable.
+4. After the first deploys, open both sites: staging must show the orange banner and production must not.
+
+---
+
+## 7. Applying database changes with GitHub (no tools to install)
+
+The two buttons run `supabase db push`, which applies every migration that the database has not had yet. Migrations are safe to run more than once, so nothing is damaged if one is repeated. The database address is never printed in the logs.
+
+### 7.1 One-time: store the database address as a GitHub secret
+
+1. In Supabase open the project (staging, then production) and click **Connect** at the top.
+2. Choose **Session pooler** and copy the connection string. It looks like `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`. (Use the pooler, not "Direct connection": GitHub's computers cannot reach the direct one.)
+3. Replace `[YOUR-PASSWORD]` with the project's database password (Project Settings → Database → *Reset database password* if you do not have it). If the password has special characters such as `@`, `#` or `/`, replace them with their `%` codes (`@` = `%40`, `#` = `%23`, `/` = `%2F`) or choose a password of only letters and digits.
+4. In GitHub open the repository → **Settings → Secrets and variables → Actions → New repository secret**.
+   - Name `SUPABASE_STAGING_DB_URL` with the staging string, and
+   - name `SUPABASE_PROD_DB_URL` with the production string.
+
+### 7.2 Each time: run the button
+
+1. GitHub → **Actions** → *Apply migrations to staging* (or *… to production*) → **Run workflow**.
+2. *Use workflow from*: `staging` for staging (production only runs from `main`).
+3. Tick **dry run** the first time to see what would be applied, then run again without it.
+4. Type `staging` (or `production`) in the confirm box and press the green button.
+
+The first run on a database that was set up by hand earlier (before this workflow existed) goes through all migrations once; they are idempotent, so that is safe, just slower.
+
+### 7.3 Alternative for a brand-new production project
+
+`supabase/production-setup.sql` builds the whole schema in one go for an empty project: edit the two values in STEP 1 at the top (the site address and the `CRON_SECRET`), then paste the whole file into the SQL Editor. It is generated from the migrations (`npm run build:setup-sql`); GitHub checks that it is up to date on every pull request.
+
+---
+
+## 8. Before the first real payment
+
+- Stripe is live, the live webhook works, and the keys are in Vercel **Production**.
+- The company details and bank account in `lib/company.ts` are the real ones (they are placeholders in the repository until you fill them in).
+- Production has no demo data: the admin **Demo data** page says it is turned off on the live site.
+- SMTP works: sign in with a real email address on https://biddr.org.
+- The two Vault settings exist in the production project, and an admin account has two-step verification.

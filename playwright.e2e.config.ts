@@ -66,6 +66,7 @@ export default defineConfig({
         NEXT_PUBLIC_SITE_URL: APP_URL,
         // A made-up GA4 ID so the cookie banner and Consent Mode can be tested; the Google script is stubbed in the tests.
         NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST123",
+        NEXT_PUBLIC_ANALYTICS_IN_TESTS: "true",
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2eonly",
         STRIPE_SECRET_KEY,
         STRIPE_WEBHOOK_SECRET,

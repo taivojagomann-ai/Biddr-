@@ -13,6 +13,9 @@
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "test:e2e:ui": "playwright test -c playwright.e2e.config.ts --ui",
     "test:migrations": "bash scripts/check-migrations.sh",
+    "build:setup-sql": "bash scripts/build-production-setup.sh",
+    "check:setup-sql": "bash scripts/build-production-setup.sh --check",
+    "check:env": "node -e \"import('./lib/env-check.mjs').then(m=>{const p=m.checkEnvironment(process.env);if(p.length){console.error(p.join('\\n'));process.exit(1)}console.log('Environment and Stripe keys agree.')})\"",
     "chat-content": "tsx scripts/build-chat-content.tsx",
     "prebuild": "npm run chat-content"
   },
