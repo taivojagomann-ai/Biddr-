@@ -1,10 +1,33 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { hasPreviewAccess, isAsset, isExempt, PREVIEW_COOKIE, prelaunchOn } from "@/lib/prelaunch";
 import { getVerifiedUser } from "@/lib/supabase/verified-user";
 
 const PROTECTED = ["/admin", "/sell", "/account", "/two-factor"];
 
+/**
+ * The pre-launch gate (DECISIONS.md point 34), checked before anything else so no page content is produced for visitors
+ * without access. Returns the response to send, or null when the visitor may continue to the normal pages.
+ */
+async function prelaunchGate(request: NextRequest): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if (isAsset(pathname)) return null;
+  if (await hasPreviewAccess(request.cookies.get(PREVIEW_COOKIE)?.value)) {
+    // In through /test: the Coming soon page itself has nothing left to show.
+    return pathname === "/coming-soon" ? NextResponse.redirect(new URL("/", request.url), 302) : null;
+  }
+  if (pathname === "/") return NextResponse.rewrite(new URL("/coming-soon", request.url));
+  if (isExempt(pathname)) return NextResponse.next();
+  // Everything else goes back to "/" (302); only programs (not pages) calling the API get a plain 404.
+  if (pathname.startsWith("/api/")) return new NextResponse("Not found", { status: 404 });
+  return NextResponse.redirect(new URL("/", request.url), 302);
+}
+
 export async function middleware(request: NextRequest) {
+  if (prelaunchOn()) {
+    const gate = await prelaunchGate(request);
+    if (gate) return gate;
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

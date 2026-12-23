@@ -1,5 +1,40 @@
 import { defineConfig, devices } from "@playwright/test";
+import { GATE_PASSWORD, GATE_PORT, GATE_URL } from "./e2e/support/env";
 import { ANON_KEY, APP_PORT, APP_URL, CRON_SECRET, SERVICE_ROLE_KEY, STRIPE_MOCK_PORT, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SUPABASE_URL } from "./e2e/support/env";
+
+/** The app's settings for the tests, shared by both servers below. */
+const appEnv = {
+  NEXT_DIST_DIR: ".next-e2e",
+  NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+  NEXT_PUBLIC_SITE_URL: APP_URL,
+  // A made-up GA4 ID so the cookie banner and Consent Mode can be tested; the Google script is stubbed in the tests.
+  NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST123",
+  NEXT_PUBLIC_ANALYTICS_IN_TESTS: "true",
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2eonly",
+  STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET,
+  E2E_STRIPE_MOCK: "true",
+  E2E_STRIPE_MOCK_PORT: String(STRIPE_MOCK_PORT),
+  CRON_SECRET,
+  // Emails go to the local mail catcher (Mailpit's SMTP port, see supabase/config.toml).
+  SMTP_HOST: process.env.E2E_SMTP_HOST ?? "127.0.0.1",
+  SMTP_PORT: process.env.E2E_SMTP_PORT ?? "54325",
+  SMTP_SECURE: "false",
+  EMAIL_FROM: "Biddr <noreply@biddr.test>",
+  ENABLE_DEMO_DATA: "true",
+  NEXT_TELEMETRY_DISABLED: "1",
+  // Fake-listing checks: the local mock (e2e/mock-apis.mjs) with test-only keys.
+  ANTHROPIC_BASE_URL: "http://127.0.0.1:54330",
+  ANTHROPIC_API_KEY: "sk-ant-e2e-only",
+  GOOGLE_VISION_BASE_URL: "http://127.0.0.1:54330",
+  GOOGLE_VISION_API_KEY: "e2e-vision-key",
+  // EU VIES VAT check: the same mock (numbers ending in 0 are invalid, in 9 unavailable).
+  VIES_API_URL: "http://127.0.0.1:54330",
+  // The support assistant uses the same mock (ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY as its fallback).
+  SUPPORT_EMAIL: "support@biddr.test",
+};
 
 // End-to-end tests against the local Supabase stack (`npx supabase start`) and
 // stripe-mock. Never touches the production database, real users or real payments.
@@ -58,38 +93,15 @@ export default defineConfig({
       url: `${APP_URL}/login`,
       timeout: 600_000,
       reuseExistingServer: !process.env.CI,
-      env: {
-        NEXT_DIST_DIR: ".next-e2e",
-        NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
-        SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
-        NEXT_PUBLIC_SITE_URL: APP_URL,
-        // A made-up GA4 ID so the cookie banner and Consent Mode can be tested; the Google script is stubbed in the tests.
-        NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST123",
-        NEXT_PUBLIC_ANALYTICS_IN_TESTS: "true",
-        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_e2eonly",
-        STRIPE_SECRET_KEY,
-        STRIPE_WEBHOOK_SECRET,
-        E2E_STRIPE_MOCK: "true",
-        E2E_STRIPE_MOCK_PORT: String(STRIPE_MOCK_PORT),
-        CRON_SECRET,
-        // Emails go to the local mail catcher (Mailpit's SMTP port, see supabase/config.toml).
-        SMTP_HOST: process.env.E2E_SMTP_HOST ?? "127.0.0.1",
-        SMTP_PORT: process.env.E2E_SMTP_PORT ?? "54325",
-        SMTP_SECURE: "false",
-        EMAIL_FROM: "Biddr <noreply@biddr.test>",
-        ENABLE_DEMO_DATA: "true",
-        NEXT_TELEMETRY_DISABLED: "1",
-        // Fake-listing checks: the local mock (e2e/mock-apis.mjs) with test-only keys.
-        ANTHROPIC_BASE_URL: "http://127.0.0.1:54330",
-        ANTHROPIC_API_KEY: "sk-ant-e2e-only",
-        GOOGLE_VISION_BASE_URL: "http://127.0.0.1:54330",
-        GOOGLE_VISION_API_KEY: "e2e-vision-key",
-        // EU VIES VAT check: the same mock (numbers ending in 0 are invalid, in 9 unavailable).
-        VIES_API_URL: "http://127.0.0.1:54330",
-        // The support assistant uses the same mock (ANTHROPIC_BASE_URL / ANTHROPIC_API_KEY as its fallback).
-        SUPPORT_EMAIL: "support@biddr.test",
-      },
+      env: appEnv,
+    },
+    {
+      // The same build with the pre-launch gate switched on (spec 47). PRELAUNCH_MODE is read at run time, so no second build.
+      command: `bash -c 'until curl -sf ${APP_URL}/login > /dev/null; do sleep 2; done; npx next start -p ${GATE_PORT}'`,
+      url: `${GATE_URL}/test`,
+      timeout: 600_000,
+      reuseExistingServer: !process.env.CI,
+      env: { ...appEnv, PRELAUNCH_MODE: "on", PRELAUNCH_PASSWORD: GATE_PASSWORD },
     },
   ],
 });

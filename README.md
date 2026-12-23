@@ -274,6 +274,7 @@ Migrations are applied by hand in the Supabase SQL Editor. Each file is idempote
 | `0051_admin_notices.sql` | Admin notices (Terms 3, 12, 13): `auctions.paused_at/pause_category`, bid refusal while paused (`AUCTION_PAUSED`), `admin_pause_auction()` / `admin_resume_auction()`, `advance_auction_states()` skips paused auctions, Business Seller statuses suspended/terminated with `terminates_at`, daily job `business-terminate-due`, notification type `admin_notice` (emailed) | Run before deploying this version |
 | `0052_report_purge.sql` | Report purge (12 months after the auction): `auction_private.reports_purged_at`, `auctions.inspection_report_purged_at/history_report_purged_at`, `payment_disputes` (service role only), `auction_has_open_dispute()`, `reports_due_for_purge()`, daily job `purge-old-reports` | Run before deploying this version; add the Stripe webhook events `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` |
 | `0053_admin_search.sql` | Admin search: `admin_search_users()` (members by username, name or email; service role only) | Run before deploying this version |
+| `0054_prelaunch_attempts.sql` | Pre-launch gate: `prelaunch_attempts` (wrong-password tries per hashed IP; service role only) | Run before switching `PRELAUNCH_MODE` on |
 
 ## Vehicle history reports (carVertical)
 
@@ -486,6 +487,7 @@ Two sites, two Supabase projects, two Stripe modes: staging (branch `staging`, h
 - `next build` fails when the label and the Stripe keys disagree (`lib/env-check.mjs`; run `npm run check:env` to try it).
 - `supabase/production-setup.sql` builds the whole schema in an empty project from all migrations (no demo or test data; the two Vault settings the jobs need are at its top). It is generated: `npm run build:setup-sql`; CI (`Production setup SQL is up to date`) fails when it is stale.
 - Pull requests go to `staging`; `staging` → `main` is the release (DECISIONS.md point 33).
+- **Pre-launch gate** (`PRELAUNCH_MODE=on` and `PRELAUNCH_PASSWORD`, production only; `middleware.ts`, `lib/prelaunch.ts`, `app/test`, `app/coming-soon`, migration 0054, DECISIONS.md point 34): visitors without the `/test` cookie see only Coming soon; `robots.txt` disallows everything, noindex, no analytics. Off on launch day: docs/ENVIRONMENTS.md section 9.
 
 ## Demo data (for testing)
 
