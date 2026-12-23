@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * What visitors without the preview cookie see at "/" while PRELAUNCH_MODE is on (the middleware rewrites "/" here;
- * DECISIONS.md point 34). The logo and the Terms and Privacy links come from the pre-launch shell in the layout.
+ * DECISIONS.md point 34). The logo comes from the pre-launch shell in the layout. No legal links (DECISIONS.md point 38).
  */
 export default function ComingSoonPage() {
   if (!prelaunchOn()) redirect("/");

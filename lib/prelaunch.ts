@@ -11,7 +11,9 @@ export function prelaunchOn(): boolean {
 }
 
 /** Pages and routes that stay reachable without the cookie (besides "/" which shows Coming soon). */
-const EXEMPT_PREFIXES = ["/test", "/terms", "/bidding-terms", "/privacy", "/auth/"];
+// The legal pages (/terms, /terms/bidding, /privacy, /cookies) are NOT here: they still hold placeholders, so they are
+// gated like every other page until launch (DECISIONS.md point 38).
+const EXEMPT_PREFIXES = ["/test", "/auth/"];
 const EXEMPT_EXACT = [
   "/api/stripe/webhook",
   // The scheduled jobs (they check the CRON_SECRET bearer themselves).
