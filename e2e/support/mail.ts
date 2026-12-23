@@ -30,13 +30,6 @@ export function codeFrom(text: string): string {
   return m[1];
 }
 
-/** The first sign-in link (the Supabase /auth/v1/verify link) from an email. */
-export function linkFrom(text: string, html: string): string {
-  const m = /(http[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+)/.exec(html) ?? /(http[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>\]]+)/.exec(text);
-  if (!m?.[1]) throw new Error("No sign-in link in the email");
-  return m[1].replace(/&amp;/g, "&");
-}
-
 export interface MailpitMessage {
   ID: string;
   Subject: string;

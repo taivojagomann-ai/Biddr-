@@ -186,7 +186,7 @@ test.describe("public pages", () => {
   test("sign-in code step has no serious axe violations", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill("someone@example.com");
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
     await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
     await expectNoSeriousViolations(page, "Sign-in code step");
   });

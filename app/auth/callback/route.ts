@@ -7,7 +7,8 @@ import { getServerSupabase } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Landing point for Google OAuth, magic links and the 6-digit code flow.
+ * Landing point for Google OAuth, and for the 6-digit code flow once the code is verified (email sign-in sends no link
+ * any more; an old link still works until it expires).
  * Exchanges the PKCE code (if any), then sends new users to profile setup.
  */
 export async function GET(request: NextRequest) {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
 
   const providerError = params.get("error");
   if (providerError) {
-    // Expired or reused magic links come back as error_code=otp_expired.
+    // Expired or reused (old) email links come back as error_code=otp_expired.
     return to(loginPath(next, params.get("error_code") === "otp_expired" ? "link" : "provider"));
   }
 

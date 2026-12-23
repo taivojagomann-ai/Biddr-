@@ -234,8 +234,8 @@ secure_password_change = false
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Number of seconds before the email OTP expires: 10 minutes (the sign-in page and the email say so).
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -258,13 +258,13 @@ otp_expiry = 3600
 # subject = "Your password has been changed"
 # content_path = "./supabase/templates/password_changed_notification.html"
 
-# Same sign-in emails as production (README, "Sign-in setup"): link and 6-digit code.
+# Same sign-in emails as production (docs/email-templates/): the 6-digit code only, no link.
 [auth.email.template.magic_link]
-subject = "Sign in to Biddr"
+subject = "Your Biddr sign-in code"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
-subject = "Sign in to Biddr"
+subject = "Your Biddr sign-in code"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.sms]
