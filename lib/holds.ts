@@ -40,7 +40,7 @@ export async function markHoldAuthorized(admin: SupabaseClient, pi: Stripe.Payme
   // Holds created before 0044 carry no hold_eur: they were always EUR 500.
   const need = Number(pi.metadata.hold_eur ?? 500);
   if (!(need > 0) || pi.amount_capturable < need * 100 || pi.currency !== "eur") return false;
-  // What Stripe really authorised (an incremental authorisation can raise it after creation).
+  // What Stripe really authorised.
   const holdEur = Math.floor(pi.amount_capturable / 100);
 
   const userId = pi.metadata.user_id;
@@ -134,7 +134,6 @@ export async function placeHoldOnSavedCard(input: {
         payment_method_types: ["card"],
         off_session: true,
         confirm: true,
-        payment_method_options: { card: { request_incremental_authorization: "if_available" } },
         description: `Bidding security hold: ${input.title}`,
         statement_descriptor_suffix: "BID HOLD",
         metadata: { kind: "bid_hold", auction_id: input.auctionId, user_id: input.userId, hold_eur: String(input.holdEur) },
@@ -152,6 +151,24 @@ export async function placeHoldOnSavedCard(input: {
     }
     throw e;
   }
+}
+
+/** The parts of a Stripe error worth logging and showing: its code, type, decline code and message. */
+export function stripeErrorInfo(e: unknown): { code: string | null; type: string | null; declineCode: string | null; message: string } {
+  const err = e as { code?: unknown; type?: unknown; decline_code?: unknown; message?: unknown } | null;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  return {
+    code: str(err?.code),
+    type: str(err?.type),
+    declineCode: str(err?.decline_code),
+    message: str(err?.message) ?? "Unknown error.",
+  };
+}
+
+/** Logs the underlying Stripe error (code and message) on the server. */
+export function logStripeError(context: string, e: unknown, extra: Record<string, unknown> = {}): void {
+  const info = stripeErrorInfo(e);
+  console.error(`${context}: Stripe error`, JSON.stringify({ ...info, ...extra }));
 }
 
 export function jsonError(message: string, status: number): Response {
