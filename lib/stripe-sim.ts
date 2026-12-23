@@ -11,9 +11,11 @@ import "server-only";
  * - Hold PaymentIntents pi_e2e_…: "expired" in the id → canceled (the hold lapsed);
  *   otherwise requires_capture for €500, or for the amount in the id ("amt1500" = €1,500).
  *   The saved card is pm_e2e_authreq when the id contains "authreq", pm_e2e_declined for
- *   "declined", else pm_e2e_ok. Its charge says incremental authorisation is available,
- *   unless the id contains "noincr", and that it can be captured until in 7 days ("expiring":
- *   in 1 hour).
+ *   "declined", else pm_e2e_ok. Its charge says it can be captured
+ *   until in 7 days ("expiring": in 1 hour). A new bid hold that asks for incremental or extended
+ *   authorisation or multicapture is refused like our real account does (payment_intent_invalid_parameter).
+ * - A cancelled PaymentIntent is listed in e2e/.state/stripe-sim-canceled.json (a JSON array of
+ *   ids), so a test can check that a replaced hold was cancelled.
  * - New bid holds (metadata kind bid_hold): with pm_e2e_ok authorised at once, pm_e2e_authreq and
  *   pm_e2e_declined refused, without a card waiting for the browser (a test lists the id in
  *   e2e/.state/stripe-sim-paid.json once the member "confirmed" it).
@@ -28,7 +30,7 @@ import "server-only";
  *   reads back as succeeded (the winner "paid in the browser").
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 let counter = 0;
@@ -38,8 +40,14 @@ function holdCents(id: string): number {
   const m = /amt(\d+)/.exec(id);
   return (m ? Number(m[1]) : 500) * 100;
 }
-/** Holds raised by an incremental authorisation: id to new amount in cents. */
-const raised = new Map<string, number>();
+/** Records a cancelled PaymentIntent where the tests can read it (the app and the tests are separate processes). */
+function recordCanceled(id: string): void {
+  const dir = join(process.cwd(), "e2e", ".state");
+  const file = join(dir, "stripe-sim-canceled.json");
+  mkdirSync(dir, { recursive: true });
+  const ids = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as string[]) : [];
+  if (!ids.includes(id)) writeFileSync(file, JSON.stringify([...ids, id]));
+}
 
 /** PaymentIntents this simulator created: their metadata, amount and status, like Stripe keeps them. */
 const created = new Map<string, { amount: number; status: string; metadata: Record<string, string> }>();
@@ -83,7 +91,6 @@ function receipt(piId: string) {
         brand: "visa",
         last4: "4242",
         capture_before: captureBefore,
-        incremental_authorization: { status: piId.includes("noincr") ? "unavailable" : "available" },
       },
     },
   };
@@ -200,7 +207,7 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     const userId = hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : "";
     return json(identitySession(id, identitySessions.get(id) ?? { user_id: userId }));
   }
-  const piMatch = /^\/v1\/payment_intents\/(pi_e2e[A-Za-z0-9_]+)(\/(capture|cancel|confirm|increment_authorization))?$/.exec(path);
+  const piMatch = /^\/v1\/payment_intents\/(pi_e2e[A-Za-z0-9_]+)(\/(capture|cancel|confirm))?$/.exec(path);
 
   if (piMatch) {
     const id = piMatch[1]!;
@@ -211,18 +218,9 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
       const cents = Number(body.get("amount_to_capture") ?? heldCents);
       return json(paymentIntent(id, { status: "succeeded", amount: heldCents, amount_received: cents, amount_capturable: 0, latest_charge: receipt(id) }));
     }
-    if (action === "cancel") return json(paymentIntent(id, { status: "canceled", amount: heldCents, amount_capturable: 0 }));
-    if (action === "increment_authorization") {
-      if (id.includes("noincr")) {
-        return json({ error: { type: "invalid_request_error", code: "incremental_authorization_not_supported", message: "This card doesn't support incremental authorisation." } }, 400);
-      }
-      const cents = Number(body.get("amount") ?? heldCents);
-      if (made) made.amount = cents;
-      else raised.set(id, cents);
-      return json(paymentIntent(id, {
-        status: "requires_capture", amount: cents, amount_capturable: cents, payment_method: holdPaymentMethod(id),
-        capture_method: "manual", metadata: metadataOf(body), latest_charge: receipt(id),
-      }));
+    if (action === "cancel") {
+      recordCanceled(id);
+      return json(paymentIntent(id, { status: "canceled", amount: heldCents, amount_capturable: 0 }));
     }
     if (made && made.metadata.kind === "bid_hold") {
       // A bid hold this simulator created: authorised at once with a saved card, or once the browser "confirmed" it.
@@ -253,7 +251,7 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     }
     // A bidder's card hold.
     const expired = id.includes("expired");
-    const cents = raised.get(id) ?? holdCents(id);
+    const cents = holdCents(id);
     return json(
       paymentIntent(id, {
         status: expired ? "canceled" : "requires_capture",
@@ -274,6 +272,12 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
   }
 
   if (method === "POST" && path === "/v1/payment_intents" && body.get("metadata[kind]") === "bid_hold") {
+    // Our Stripe account can't use incremental or extended authorisation or multicapture: Stripe refuses a hold that asks.
+    for (const key of body.keys()) {
+      if (/^payment_method_options\[card\]\[(request_incremental_authorization|request_extended_authorization|request_multicapture)/.test(key)) {
+        return json({ error: { type: "invalid_request_error", code: "payment_intent_invalid_parameter", message: "This account is not eligible for the requested card features. See https://stripe.com/docs/payments/flexible-payments", param: key } }, 400);
+      }
+    }
     const cents = Number(body.get("amount") ?? 0);
     const pm = body.get("payment_method");
     // No underscores after pi_: Stripe.js refuses a client secret whose id isn't letters and digits (the bid dialog mounts its card form with it).

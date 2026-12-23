@@ -1,12 +1,15 @@
 // Area 35: the card hold covers the whole buyer fee (Bidding Terms section 4, migration 0044).
 // - The database refuses a bid that the hold doesn't cover, or whose hold couldn't be renewed.
 // - /api/stripe/hold sizes the hold from the bid (fee plus 20%, at most EUR 3,500), raises it with an
-//   incremental authorisation or replaces it with a new hold (the old one is cancelled afterwards).
+//   replaces it with a new manual-capture hold for the new amount (the old one is cancelled once the new one
+//   is authorised). It never asks for incremental or extended authorisation or multicapture: our Stripe
+//   account can't use them, and the simulator refuses a hold that asks, as Stripe does.
 // - /api/stripe/reauthorize renews holds that would lapse before the auction ends, and blocks new
 //   bids (with a notification) when the bank refuses.
 // - Settlement captures the whole fee from a full hold; an older EUR 500 hold keeps the old flow (spec 17).
 // Stripe is stripe-mock plus the simulator in lib/stripe-sim.ts (hold ids: "amtNNN" is the amount,
-// "noincr" no incremental authorisation, "expiring" lapses within the hour, "authreq" needs the bank).
+// "expiring" lapses within the hour, "authreq" needs the bank).
+import { existsSync, readFileSync } from "node:fs";
 import { test, expect, signIn } from "../support/fixtures";
 import { APP_URL, CRON_SECRET } from "../support/env";
 import {
@@ -34,6 +37,10 @@ async function holder(auctionId: string, pi: string, amount: number, extra: Reco
   expect(error).toBeNull();
   return user;
 }
+
+/** PaymentIntents the Stripe simulator has seen cancelled. */
+const canceledIds = (): string[] =>
+  existsSync("e2e/.state/stripe-sim-canceled.json") ? (JSON.parse(readFileSync("e2e/.state/stripe-sim-canceled.json", "utf8")) as string[]) : [];
 
 const holdOf = async (userId: string, auctionId: string) =>
   (await service().from("bid_holds").select("*").eq("user_id", userId).eq("auction_id", auctionId).in("status", ["pending", "authorized"]).single()).data!;
@@ -98,20 +105,9 @@ test.describe("the hold route", () => {
     expect((await holdOf(user.id, a.id)).stripe_payment_intent_id).toBe(pi);
   });
 
-  test("a bigger bid raises the hold with an incremental authorisation", async ({ page, context }) => {
+  test("a bigger bid than the buffer covers gets a new hold on the saved card, and the old one is cancelled after", async ({ page, context }) => {
     const a = await liveAuction();
-    const pi = `pi_e2e_hold_ok_amt420_${uniq()}`;
-    const user = await holder(a.id, pi, 420);
-    await signIn(context, user);
-    const res = await page.request.post("/api/stripe/hold", { data: { auctionId: a.id, bidAmount: 12_000 } }); // fee 600, hold 720
-    expect(await res.json()).toEqual({ status: "authorized", amountEur: 720, increased: true });
-    // The same PaymentIntent, bigger: nothing replaced.
-    expect(await holdOf(user.id, a.id)).toMatchObject({ stripe_payment_intent_id: pi, amount: 720, status: "authorized" });
-  });
-
-  test("without incremental support a new hold on the saved card replaces it, and the old one is cancelled after", async ({ page, context }) => {
-    const a = await liveAuction();
-    const old = `pi_e2e_hold_ok_noincr_amt420_${uniq()}`;
+    const old = `pi_e2e_hold_ok_amt420_${uniq()}`;
     const user = await holder(a.id, old, 420);
     await signIn(context, user);
     const res = await page.request.post("/api/stripe/hold", { data: { auctionId: a.id, bidAmount: 12_000 } });
@@ -119,13 +115,16 @@ test.describe("the hold route", () => {
     const row = await holdOf(user.id, a.id);
     expect(row).toMatchObject({ amount: 720, status: "authorized", pending_payment_intent_id: null, stale_payment_intent_id: null });
     expect(row.stripe_payment_intent_id).toMatch(/^pi_e2enewholdokamt720x/);
+    expect(row.stripe_payment_intent_id).not.toBe(old);
+    expect(canceledIds()).toContain(old);
+    expect(canceledIds()).not.toContain(row.stripe_payment_intent_id);
     // The member can still bid with it.
     expect((await bidWithoutTopUp(user, a.id, 12_000)).error).toBeNull();
   });
 
   test("when the bank wants the member to confirm, nothing changes until they do; then the hold is replaced", async ({ page, context }) => {
     const a = await liveAuction();
-    const old = `pi_e2e_hold_authreq_noincr_amt420_${uniq()}`;
+    const old = `pi_e2e_hold_authreq_amt420_${uniq()}`;
     const user = await holder(a.id, old, 420);
     await signIn(context, user);
     const res = await page.request.post("/api/stripe/hold", { data: { auctionId: a.id, bidAmount: 12_000 } });
@@ -148,12 +147,22 @@ test.describe("the hold route", () => {
 
   test("a hold that can't be raised keeps the old one: a declined card changes nothing", async ({ page, context }) => {
     const a = await liveAuction();
-    const old = `pi_e2e_hold_declined_noincr_amt420_${uniq()}`;
+    const old = `pi_e2e_hold_declined_amt420_${uniq()}`;
     const user = await holder(a.id, old, 420);
     await signIn(context, user);
     const res = await page.request.post("/api/stripe/hold", { data: { auctionId: a.id, bidAmount: 12_000 } });
     expect(await res.json()).toMatchObject({ status: "requires_payment", amountEur: 720 });
     expect(await holdOf(user.id, a.id)).toMatchObject({ stripe_payment_intent_id: old, amount: 420, status: "authorized" });
+  });
+});
+
+test.describe("card errors", () => {
+  test("the card-check report needs a signed-in member and accepts a Stripe error", async ({ page, context, request }) => {
+    const report = { code: "payment_intent_invalid_parameter", type: "invalid_request_error", message: "This account is not eligible for the requested card features." };
+    expect((await request.post(`${APP_URL}/api/stripe/hold/log`, { data: report })).status()).toBe(401);
+    await signIn(context, await createUser());
+    expect((await page.request.post("/api/stripe/hold/log", { data: report })).status()).toBe(200);
+    expect((await page.request.post("/api/stripe/hold/log", { data: { code: 5 } })).status()).toBe(400);
   });
 });
 
@@ -173,6 +182,9 @@ test.describe("renewal", () => {
     expect((await renew(request)).status()).toBe(200);
     const row = await holdOf(user.id, a.id);
     expect(row.stripe_payment_intent_id).toMatch(/^pi_e2enewholdokamt720x/);
+    expect(row.stripe_payment_intent_id).not.toBe(old);
+    expect(canceledIds()).toContain(old);
+    expect(canceledIds()).not.toContain(row.stripe_payment_intent_id);
     expect(row).toMatchObject({ amount: 720, status: "authorized", reauth_failed_at: null });
     expect(await notificationsFor(user, "hold_renewal_needed")).toHaveLength(0);
   });
