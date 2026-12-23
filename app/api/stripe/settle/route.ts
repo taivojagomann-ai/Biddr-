@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { settlePending } from "@/lib/settlement";
 
 export const runtime = "nodejs";
@@ -10,8 +11,7 @@ export const dynamic = "force-dynamic";
  * migration 0022), with "Authorization: Bearer $CRON_SECRET". Idempotent.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/stripe/settle");
+  if (denied) return denied;
   return Response.json(await settlePending(getAdminSupabase()));
 }

@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { stripe } from "@/lib/stripe";
 import { adoptReplacementHold, cancelStaleHold, placeHoldOnSavedCard } from "@/lib/holds";
 
@@ -29,9 +30,8 @@ type Row = {
  * Also retries cancelling holds that a newer hold replaced.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/stripe/reauthorize");
+  if (denied) return denied;
   const admin = getAdminSupabase();
   const now = Date.now();
   let renewed = 0;

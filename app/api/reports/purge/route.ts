@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { INSPECTION_BUCKET } from "@/lib/admin-schemas";
 import { REPORT_BUCKET } from "@/lib/sell";
 
@@ -23,9 +24,8 @@ function publicCopyPath(url: string | null): string | null {
  * The listing keeps a public note that a report existed; the "Dealer inspected" badge stays.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/reports/purge");
+  if (denied) return denied;
   const db = getAdminSupabase();
   const { data: due, error } = await db.rpc("reports_due_for_purge", { p_limit: 100 });
   if (error) return Response.json({ error: error.message }, { status: 500 });
