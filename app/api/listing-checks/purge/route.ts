@@ -1,4 +1,5 @@
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { BUCKET } from "@/lib/listing-checks/run";
 
 export const runtime = "nodejs";
@@ -23,9 +24,8 @@ type Row = {
  * stay for the admins' records.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/listing-checks/purge");
+  if (denied) return denied;
   const db = getAdminSupabase();
   const cutoff = Date.now() - DAYS * 86_400_000;
   const { data, error } = await db

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { getAdminSupabase } from "@/lib/supabase/server";
 import { processCases } from "@/lib/cancellation";
 
@@ -10,9 +11,8 @@ export const dynamic = "force-dynamic";
  * from day 15. Each is sent once. Terms and Conditions section 5.6.
  */
 export async function GET(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/cancellations/process");
+  if (denied) return denied;
   const result = await processCases(getAdminSupabase());
   return NextResponse.json(result);
 }

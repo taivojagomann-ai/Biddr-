@@ -1,4 +1,5 @@
 import { processEmailOutbox } from "@/lib/email/outbox";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { getAdminSupabase } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -10,8 +11,7 @@ export const dynamic = "force-dynamic";
  * with "Authorization: Bearer $CRON_SECRET". Does nothing until SMTP is configured.
  */
 export async function GET(req: Request): Promise<Response> {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const denied = cronUnauthorized(req, "/api/email/send");
+  if (denied) return denied;
   return Response.json(await processEmailOutbox(getAdminSupabase()));
 }

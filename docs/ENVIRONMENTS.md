@@ -206,3 +206,16 @@ Then redeploy. (These two are not needed on staging: leave them out there.)
 If `PRELAUNCH_MODE` is `on` but `PRELAUNCH_PASSWORD` is missing, nobody can get in (the site stays on Coming soon).
 
 The wrong-password counter is stored in the database (migration `0054_prelaunch_attempts.sql`): run **Apply migrations to production** (section 7) before switching the gate on.
+
+---
+
+## 10. The scheduled jobs return 401
+
+The jobs (pg_cron → `call_app_job()` → `GET <site address>/api/...` with the header `Authorization: Bearer <secret>`) are refused with HTTP 401 when the secret the database sends differs from the `CRON_SECRET` the deployed site has. Check, in this order:
+
+1. **Who answered?** In the Supabase SQL Editor: `select id, status_code, left(content, 80) as body, headers->>'x-matched-path' as matched, created from net._http_response order by created desc limit 10;`. Our own refusal has the body `Unauthorized` and a `matched` path like `/api/stripe/release`. A Vercel refusal (Deployment Protection) is an HTML page, and a 30x means the address redirects.
+2. **What does the site say?** Vercel → the deployment → Logs: a line `cron 401 on /api/...: <reason>` says which check failed: `CRON_SECRET is not set in this deployment's environment` (the variable is not in that deployment's scope or branch: for staging it must be set for Preview, branch `staging`, and the staging branch redeployed after the change), `no Authorization header`, or `the Bearer token does not match CRON_SECRET (token N characters, CRON_SECRET M characters)` (two different values, or different lengths from a stray character). The secret itself is never logged.
+3. **What does the Vault hold?** `select name, length(decrypted_secret) as characters, decrypted_secret = btrim(decrypted_secret) as no_stray_whitespace from vault.decrypted_secrets where name in ('biddr_site_url', 'biddr_cron_secret');` The characters of `biddr_cron_secret` must equal the number in the log line, and `biddr_site_url` must be the exact address with no path and no redirect (no `www.`, `https://`).
+4. **Fix the side that is wrong**, then wait for the next run (5 minutes). To change the Vault value: `select vault.update_secret((select id from vault.secrets where name = 'biddr_cron_secret'), 'THE-VALUE-FROM-VERCEL');`.
+
+A space or line break pasted along with the secret does not matter any more: the site trims both sides before comparing.
