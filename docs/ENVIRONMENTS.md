@@ -13,6 +13,7 @@ Biddr runs as two separate sites. They share the same code but nothing else: not
 | Search engines | blocked (no index, `robots.txt` disallows everything) | allowed, except private pages |
 | Google Analytics | never loaded | loaded after the visitor accepts |
 | Demo data panel | available (if `ENABLE_DEMO_DATA=true`) | never available, whatever is set |
+| Pre-launch gate | none | optional, on until launch (section 9) |
 
 The site knows which one it is from one setting, `NEXT_PUBLIC_APP_ENV` (`production` or `staging`). If it is missing the site behaves like staging, which is the safe side. The build also **refuses to finish** if the environment and the Stripe keys disagree (a live key on staging, or a test key on production), so the two cannot be mixed up by accident.
 
@@ -46,6 +47,8 @@ After changing a variable, redeploy (Deployments → ⋯ → Redeploy). Variable
 | `NEXT_PUBLIC_SUPABASE_URL` | production project | staging project | Supabase → the project → Project Settings → API → *Project URL*. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | production project | staging project | Same page → *Project API keys* → `anon` `public`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | production project | staging project | Same page → `service_role` (secret: never share it, never put it in the browser). |
+| `PRELAUNCH_MODE` | `on` until launch day, then `off` (or remove it) | leave out | The pre-launch gate (section 9). You type `on` or `off`. Default off. |
+| `PRELAUNCH_PASSWORD` | a password you share with testers | leave out | The password for `/test` (section 9). You make it up; 12+ characters. Only needed while `PRELAUNCH_MODE` is `on`. |
 | `CRON_SECRET` | a long random string | a *different* long random string | You make it up (40+ random characters from a password generator). The same value also goes into the Supabase Vault (section 3, step 5). |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | `pk_live_…` | `pk_test_…` | Stripe dashboard → Developers → API keys (switch the *Test mode* toggle for staging). |
 | `STRIPE_SECRET_KEY` | `sk_live_…` | `sk_test_…` | Same page → Secret key. |
@@ -176,3 +179,30 @@ The first run on a database that was set up by hand earlier (before this workflo
 - Production has no demo data: the admin **Demo data** page says it is turned off on the live site.
 - SMTP works: sign in with a real email address on https://biddr.org.
 - The two Vault settings exist in the production project, and an admin account has two-step verification.
+
+---
+
+## 9. The pre-launch gate (production only)
+
+Before the public launch, production can be closed so that only people who know a password can see the site. Staging has no gate.
+
+**Switch it on** (Vercel → Settings → Environment Variables, scope **Production** only):
+- `PRELAUNCH_MODE` = `on`
+- `PRELAUNCH_PASSWORD` = the password you will give to testers
+
+Then redeploy. (These two are not needed on staging: leave them out there.)
+
+**What visitors see while it is on**
+- Without access, https://biddr.org shows only a **Coming soon** page. Every other address sends them back to it (a 302 redirect).
+- Still open to everyone: `/test` (the password page), `/terms`, `/privacy`, Stripe's webhook, the scheduled jobs, Supabase sign-in callbacks, `robots.txt`, the favicon and the images and files the pages use.
+- Search engines are kept out: `robots.txt` disallows everything and every page says noindex. Google Analytics does not load.
+
+**How a tester gets in:** open https://biddr.org/test, type the password and press **Continue**. They get a cookie that lasts 30 days, then see the real site. The site's footer then has a **Leave preview** link that removes the cookie. Admins use `/test` first and then sign in as usual. Wrong tries are limited to 10 per visitor per hour.
+
+**Changing the password** (edit `PRELAUNCH_PASSWORD` and redeploy) ends everyone's access: they have to enter the new one.
+
+**On launch day:** set `PRELAUNCH_MODE` to `off` (or delete it) and redeploy. The gate is gone and `PRELAUNCH_PASSWORD` can be deleted. Do the checks in section 8 first.
+
+If `PRELAUNCH_MODE` is `on` but `PRELAUNCH_PASSWORD` is missing, nobody can get in (the site stays on Coming soon).
+
+The wrong-password counter is stored in the database (migration `0054_prelaunch_attempts.sql`): run **Apply migrations to production** (section 7) before switching the gate on.

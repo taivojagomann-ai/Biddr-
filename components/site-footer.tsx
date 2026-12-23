@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FooterLinks } from "@/components/footer-links";
+import { LeavePreview } from "@/components/prelaunch/leave-preview";
 
 /**
  * Left: the Biddr wordmark (as in the header) linking home. Right: the footer links.
@@ -16,7 +17,10 @@ export function SiteFooter() {
             <span className="sr-only">, home</span>
           </Link>
         </div>
-        <FooterLinks />
+        <div className="flex flex-col gap-1 md:items-end">
+          <FooterLinks />
+          <LeavePreview />
+        </div>
       </div>
     </footer>
   );

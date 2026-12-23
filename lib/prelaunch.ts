@@ -1,0 +1,71 @@
+/**
+ * The pre-launch gate (DECISIONS.md point 34). While PRELAUNCH_MODE is "on", visitors without the preview cookie
+ * see only a "Coming soon" page. Edge-safe (Web Crypto only): the middleware uses it to decide before any page runs.
+ * Server-side variables, read at run time: PRELAUNCH_MODE ("on" | "off", default off) and PRELAUNCH_PASSWORD.
+ */
+export const PREVIEW_COOKIE = "biddr_preview";
+export const PREVIEW_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+/** Request header the middleware sets for visitors without access, so the layout shows the minimal shell. */
+export const PRELAUNCH_HEADER = "x-biddr-prelaunch";
+
+export function prelaunchOn(): boolean {
+  return (process.env.PRELAUNCH_MODE ?? "").trim().toLowerCase() === "on";
+}
+
+/** Pages and routes that stay reachable without the cookie (besides "/" which shows Coming soon). */
+const EXEMPT_PREFIXES = ["/test", "/terms", "/bidding-terms", "/privacy", "/auth/"];
+const EXEMPT_EXACT = [
+  "/api/stripe/webhook",
+  // The scheduled jobs (they check the CRON_SECRET bearer themselves).
+  "/api/stripe/release",
+  "/api/stripe/settle",
+  "/api/stripe/reauthorize",
+  "/api/email/send",
+  "/api/listing-checks/purge",
+  "/api/reports/purge",
+  "/api/account-closure/purge",
+  "/api/cancellations/process",
+];
+const STATIC_FILE = /\.(?:png|jpe?g|webp|svg|ico|gif|avif|woff2?|ttf|css|js|map|txt|webmanifest)$/i;
+
+/** Static assets, the favicon and robots.txt: never gated. */
+export function isAsset(pathname: string): boolean {
+  return pathname.startsWith("/_next/") || pathname === "/robots.txt" || pathname === "/favicon.ico" || pathname === "/manifest.webmanifest" || STATIC_FILE.test(pathname);
+}
+
+/** Routes that work without the cookie. */
+export function isExempt(pathname: string): boolean {
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (EXEMPT_EXACT.includes(p)) return true;
+  return EXEMPT_PREFIXES.some((x) => (x.endsWith("/") ? p.startsWith(x) : p === x || p.startsWith(`${x}/`)));
+}
+
+const enc = new TextEncoder();
+const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+
+async function sign(password: string, expires: number): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(`biddr-preview:${expires}`)));
+}
+
+/** Same-length strings compared without stopping at the first difference. */
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** The cookie value: "<expiry>.<signature>". Signed with the password, so a new password ends every old cookie. */
+export async function previewCookieValue(password: string, now = Date.now()): Promise<string> {
+  const expires = Math.floor(now / 1000) + PREVIEW_MAX_AGE_SECONDS;
+  return `${expires}.${await sign(password, expires)}`;
+}
+
+export async function hasPreviewAccess(cookieValue: string | undefined, password = process.env.PRELAUNCH_PASSWORD, now = Date.now()): Promise<boolean> {
+  if (!cookieValue || !password) return false;
+  const [exp, signature] = cookieValue.split(".");
+  const expires = Number(exp);
+  if (!signature || !Number.isInteger(expires) || expires * 1000 < now) return false;
+  return constantTimeEqual(signature, await sign(password, expires));
+}
