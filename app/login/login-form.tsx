@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -60,7 +59,6 @@ function GoogleIcon() {
 }
 
 export function LoginForm({ next, initialError }: { next: string; initialError?: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState(0);
@@ -147,8 +145,9 @@ export function LoginForm({ next, initialError }: { next: string; initialError?:
       setPending(null);
       return;
     }
-    // Keep the button disabled while the callback checks the profile and redirects.
-    router.replace(callbackPath(next));
+    // Keep the button disabled while the callback checks the profile and redirects. A full page load (not a soft
+    // navigation) so the header, rendered by the root layout, shows the signed-in state.
+    window.location.assign(callbackPath(next));
   }
 
   async function onResend() {
