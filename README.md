@@ -41,7 +41,7 @@ Supabase Postgres (source of truth)
 - **Card authorizations expire after about 7 days.** Keep auctions at 7 days or less, or re-authorize before expiry. The PaymentIntent uses `setup_future_usage: "off_session"`, so the saved card can also be charged off-session for the premium if the hold has lapsed.
 - The winner's hold is kept by the release job and used for the buyer's premium (see "Paying for a won car").
 - Webhook events to enable: `payment_intent.amount_capturable_updated`, `payment_intent.canceled`, `payment_intent.payment_failed`, `payment_intent.succeeded`. Every event is stored by id in `stripe_events` and handled once; failures are kept there with the error and shown in the admin's **Payments** section on each auction.
-- **Test mode:** while `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` starts with `pk_test_`, every page shows a yellow "Test mode: no real payments. Use Stripe test cards." banner. It never shows with live keys.
+- **Test environment banner:** every page shows an orange "Test environment – payments are not real" banner unless `NEXT_PUBLIC_APP_ENV` is `production`; it also shows on any site whose publishable key starts with `pk_test_`, as a safety net. See [Environments](#staging-and-production-environments).
 
 ### Paying for a won car
 
@@ -478,14 +478,23 @@ The search box above the tabs replaces the old Make filter. It searches make, mo
 - **The search is in the address** (`/?q=rs6`), so it can be shared and works with the tabs and the country and history filters. While searching, the featured car is hidden and the grid is titled "Results for “rs6” (3)". With no results the page offers past results for the same search, when there are any. Signed-out visitors see Past results and ended auction pages without any amounts (a blurred placeholder and "Sign in to see the price"); see DECISIONS.md point 9 and migration 0038.
 - Drafts and rejected listings never appear: the search functions run with the visitor's own permissions, so the usual access rules apply.
 
+## Staging and production environments
+
+Two sites, two Supabase projects, two Stripe modes: staging (branch `staging`, https://biddr-alpha.vercel.app, test data, Stripe test mode) and production (branch `main`, https://biddr.org, real data, Stripe live mode). **Everything is in [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md)**: every environment variable and where it goes, the Supabase, Google, Stripe and Vercel checklists, and how to apply database changes from GitHub (**Actions → Apply migrations to staging / production**, `supabase db push` with the secrets `SUPABASE_STAGING_DB_URL` and `SUPABASE_PROD_DB_URL`).
+
+- `NEXT_PUBLIC_APP_ENV` (`production` | `staging`; anything else counts as staging, `lib/env.ts`). Not production: orange banner, `noindex, nofollow` meta, `robots.txt` disallows everything, Google Analytics is never loaded, the demo panel can be used. Production: `robots.txt` allows everything except `/admin`, `/api/`, `/account`, `/auctions/*/contact`, `/sell`, `/two-factor`, `/identity`, `/auth/` (`app/robots.ts`).
+- `next build` fails when the label and the Stripe keys disagree (`lib/env-check.mjs`; run `npm run check:env` to try it).
+- `supabase/production-setup.sql` builds the whole schema in an empty project from all migrations (no demo or test data; the two Vault settings the jobs need are at its top). It is generated: `npm run build:setup-sql`; CI (`Production setup SQL is up to date`) fails when it is stale.
+- Pull requests go to `staging`; `staging` → `main` is the release (DECISIONS.md point 33).
+
 ## Demo data (for testing)
 
 The admin panel can fill the site with seven example auctions, with bids, comments and photos, and remove them again with one click. Each car's cover (its first exterior photo) is a real photo of that model from `lib/demo/photos/` (WebP, no metadata); the other photos are generated "Demo photo" placeholders. Use it to try the site before real cars are listed.
 
 ### Turn it on
-1. Run `supabase/migrations/0006_demo_data.sql` in the Supabase SQL Editor (once).
-2. In Vercel: Project → Settings → Environment Variables, add `ENABLE_DEMO_DATA` with the value `true`, then redeploy. Locally, put `ENABLE_DEMO_DATA=true` in `.env.local`.
-3. Sign in as an admin and open **Admin**. The **Demo data** panel is at the bottom of the page.
+1. Run `supabase/migrations/0006_demo_data.sql` (the migrations already include it) on the staging database.
+2. In Vercel: Project → Settings → Environment Variables, add `ENABLE_DEMO_DATA` with the value `true` for the staging (Preview) environment only, then redeploy. The panel is also switched off in code whenever `NEXT_PUBLIC_APP_ENV` is `production`, whatever `ENABLE_DEMO_DATA` says. Locally, put `ENABLE_DEMO_DATA=true` in `.env.local`.
+3. Sign in as an admin and open **Admin → Settings → Demo data**.
 
 ### Use it
 - **Load demo data** creates 1 demo seller and 5 demo bidders, and seven auctions marked "Demo":
@@ -504,8 +513,8 @@ The admin panel can fill the site with seven example auctions, with bids, commen
 - **Remove demo data** deletes the demo auctions with their bids and comments, the demo files (under `demo/` in both storage buckets) and the demo users. Rows not marked as demo are never touched.
 - Demo auctions show a "Demo" badge and the line "This is a demo listing for testing." Real members can comment on them, but bidding is refused by the database (`DEMO_AUCTION`), and no card hold is ever requested.
 
-### Before launch
-Click **Remove demo data**, then set `ENABLE_DEMO_DATA` to `false` (or delete it) in Vercel and redeploy. With it off, the panel and its actions don't exist.
+### On production
+The live site never has demo data: the panel and its actions don't exist there (`NEXT_PUBLIC_APP_ENV=production`). If demo data was ever loaded on a database that later became production, click **Remove demo data** first. Extra test data for staging (a test business seller) is `supabase/seed-staging.sql`, staging only.
 
 ## Sign-in setup (Supabase dashboard)
 

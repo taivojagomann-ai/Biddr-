@@ -6,11 +6,11 @@ import { authorizeHold, createAuction, createUser, readyBidder, service } from "
 import { sendWebhook } from "../support/stripe";
 
 test.describe("Stripe test mode", () => {
-  test("a test-mode banner shows on every page while the keys are test keys", async ({ page }) => {
+  test("the test-environment banner shows on every page of a non-production site", async ({ page }) => {
     const a = await createAuction({ seller: await createUser({ role: "seller" }) });
     for (const path of ["/", `/auctions/${a.id}`, "/how-it-works", "/login"]) {
       await page.goto(path);
-      await expect(page.getByText("Test mode: no real payments. Use Stripe test cards.")).toBeVisible();
+      await expect(page.getByText("Test environment – payments are not real")).toBeVisible();
     }
     await expectAccessible(page, "Page with the test-mode banner");
   });

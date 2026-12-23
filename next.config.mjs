@@ -1,3 +1,6 @@
+import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
+import { checkEnvironment } from "./lib/env-check.mjs";
+
 /** @type {import('next').NextConfig} */
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL) : null;
 const supabaseHost = supabaseUrl ? supabaseUrl.hostname : "localhost";
@@ -12,7 +15,7 @@ const nextConfig = {
     // so they must be shipped with that page's server code on Vercel.
     // The invoice PDF embeds its fonts, read from disk at runtime.
     outputFileTracingIncludes: {
-      "/admin": ["./lib/demo/photos/**/*"],
+      "/admin/demo-data": ["./lib/demo/photos/**/*"],
       "/api/invoices/[id]": ["./lib/invoice/fonts/**/*"],
       // The winner's "premium paid" email attaches the invoice PDF.
       "/api/email/send": ["./lib/invoice/fonts/**/*"],
@@ -29,4 +32,14 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// A build whose environment label and Stripe keys disagree is refused, so a test site can't get live keys
+// (and the live site can't get test keys) by mistake. See docs/ENVIRONMENTS.md.
+export default (phase) => {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const problems = checkEnvironment(process.env);
+    if (problems.length) {
+      throw new Error(`Environment check failed:\n- ${problems.join("\n- ")}\nSee docs/ENVIRONMENTS.md.`);
+    }
+  }
+  return nextConfig;
+};

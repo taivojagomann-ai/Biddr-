@@ -7,6 +7,7 @@ import { HideOnAdmin } from "@/components/admin/hide-on-admin";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestModeBanner } from "@/components/test-mode-banner";
+import { isProduction } from "@/lib/env";
 import { siteUrl, SITE_INTRO } from "@/lib/site";
 import "./globals.css";
 
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Biddr: Cars worth chasing", template: "%s | Biddr" },
   description: SITE_INTRO,
+  // Test sites are never indexed (DECISIONS.md point 33); app/robots.ts says the same for crawlers that read it.
+  ...(isProduction() ? {} : { robots: { index: false, follow: false } }),
 };
 
 export const viewport: Viewport = {
