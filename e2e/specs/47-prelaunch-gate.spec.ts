@@ -1,6 +1,6 @@
 // Area 47: the pre-launch gate (DECISIONS.md point 34). A second app server (port 3101, same build) runs with
 // PRELAUNCH_MODE=on and PRELAUNCH_PASSWORD; the normal server (port 3100) has the gate off.
-// - Without the cookie: "/" shows Coming soon, every other page redirects to "/" (302); the exempt routes work.
+// - Without the cookie: "/" shows Coming soon, every other page (the legal pages too) redirects to "/" (302); the exempt routes work.
 // - /test: the right password gives a 30-day secure, httpOnly, SameSite=Lax cookie; a wrong one doesn't; 10 wrong tries an hour per visitor.
 // - With access: the site works, but is still noindex, robots.txt disallows everything and Google Analytics doesn't load.
 // - "Leave preview" clears the cookie. PRELAUNCH_MODE off (the normal server) means no gate at all.
@@ -23,9 +23,11 @@ test.describe("with the gate on", () => {
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     await expect(page.getByText("Biddr is a European auction house for repaired, restored and special cars. We're opening soon.")).toBeVisible();
     await expect(page.getByRole("link", { name: "hello@biddr.org" })).toHaveAttribute("href", "mailto:hello@biddr.org");
-    await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
-    await expect(page.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    // No legal links while the legal pages still hold placeholders.
+    for (const href of ["/terms", "/terms/bidding", "/privacy", "/cookies"]) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Biddr.*home/ })).toBeVisible();
+    // No orange test banner for the public, even though this build runs Stripe test keys.
+    await expect(page.getByText("Test environment – payments are not real")).toHaveCount(0);
     // No menu, no listings, no help button.
     await expect(page.getByRole("link", { name: "Cookie Policy" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "How it works" })).toHaveCount(0);
@@ -38,7 +40,7 @@ test.describe("with the gate on", () => {
   });
 
   test("every other page redirects to / with a 302", async ({ request }) => {
-    for (const path of ["/login", "/how-it-works", "/about", "/auctions/00000000-0000-4000-8000-000000000000", "/sell", "/admin", "/account/setup", "/coming-soon", "/cookies"]) {
+    for (const path of ["/login", "/how-it-works", "/about", "/auctions/00000000-0000-4000-8000-000000000000", "/sell", "/admin", "/account/setup", "/coming-soon", "/cookies", "/terms", "/terms/bidding", "/privacy", "/bidding-terms", "/TERMS"]) {
       const res = await request.get(`${GATE_URL}${path}`, { maxRedirects: 0 });
       expect(res.status(), path).toBe(302);
       expect(new URL(res.headers().location!, GATE_URL).pathname, path).toBe("/");
@@ -48,7 +50,7 @@ test.describe("with the gate on", () => {
   });
 
   test("the exempt routes work without the cookie", async ({ page, request }) => {
-    for (const [path, heading] of [["/terms", /Terms and Conditions/], ["/terms/bidding", /Bidding/], ["/privacy", /Privacy/], ["/test", /Preview/]] as const) {
+    for (const [path, heading] of [["/test", /Preview/]] as const) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(200);
       await expect(page).toHaveURL(`${GATE_URL}${path}`);
@@ -115,11 +117,20 @@ test.describe("with the gate on", () => {
     expect(days).toBeGreaterThan(29);
     expect(days).toBeLessThan(31);
 
+    // Behind /test the banner is as before (test keys in this build).
+    await expect(page.getByText("Test environment – payments are not real")).toBeVisible();
     // The real site: the home page, the menu, other pages.
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Cookie Policy" })).toBeVisible();
     expect((await page.goto("/login"))?.status()).toBe(200);
     await expect(page).toHaveURL(`${GATE_URL}/login`);
+    // With the cookie the legal pages open, still noindex.
+    for (const [path, heading] of [["/terms", /Terms and Conditions/], ["/terms/bidding", /Bidding/], ["/privacy", /Privacy/], ["/cookies", /Cookie/]] as const) {
+      expect((await page.goto(path))?.status(), path).toBe(200);
+      await expect(page).toHaveURL(`${GATE_URL}${path}`);
+      await expect(page.getByRole("heading", { level: 1 }).first(), path).toHaveText(heading);
+      await expect(page.locator('meta[name="robots"]'), path).toHaveAttribute("content", "noindex, nofollow");
+    }
     // /test has nothing left to do: back to /.
     await page.goto("/test");
     await expect(page).toHaveURL(`${GATE_URL}/`);

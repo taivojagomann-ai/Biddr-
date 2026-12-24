@@ -49,7 +49,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to main content
         </a>
-        <TestModeBanner />
+        {/* Hidden for visitors without the preview cookie while the gate is on, whatever the environment (DECISIONS.md point 39). */}
+        {!gated && <TestModeBanner />}
         {gated ? (
           <PrelaunchShell>{children}</PrelaunchShell>
         ) : (
