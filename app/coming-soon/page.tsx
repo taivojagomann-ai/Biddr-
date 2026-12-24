@@ -3,7 +3,15 @@ import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { prelaunchOn } from "@/lib/prelaunch";
 
-export const metadata: Metadata = { title: { absolute: "Biddr: Coming soon" }, robots: { index: false, follow: false } };
+const HEADLINE = "Not Every Great Car Has a Perfect Past.";
+const INTRO =
+  "Discover a new kind of car auction. Biddr brings rebuilt, restored and distinctive vehicles to buyers across Europe.";
+
+export const metadata: Metadata = {
+  title: { absolute: "Biddr: Coming soon" },
+  description: INTRO,
+  robots: { index: false, follow: false },
+};
 export const dynamic = "force-dynamic";
 
 /**
@@ -14,12 +22,11 @@ export default function ComingSoonPage() {
   if (!prelaunchOn()) redirect("/");
   return (
     <main className="container flex max-w-3xl flex-col justify-center py-16 sm:py-24">
-      <h1 className="font-wide text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">
-        Every car has a past. Ours are just honest about it.
+      <h1 className="font-wide text-4xl font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-6xl">
+        {HEADLINE}
       </h1>
-      <p className="mt-6 max-w-xl text-lg text-mute">
-        Biddr is a European auction house for repaired, restored and special cars. We&apos;re opening soon.
-      </p>
+      <p className="mt-6 max-w-xl text-lg text-mute">{INTRO}</p>
+      <p className="mt-4 text-lg font-semibold text-chalk">Coming soon.</p>
       <p className="mt-8">
         <a href="mailto:hello@biddr.org" className={buttonVariants({ variant: "outline" })}>
           hello@biddr.org
