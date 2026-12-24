@@ -11,7 +11,7 @@ import { APP_URL, CRON_SECRET, GATE_PASSWORD, GATE_URL } from "../support/env";
 
 test.skip(({ isMobile }) => isMobile, "the gate has no phone-specific behaviour: runs once (the layout is checked at 320 px)");
 
-const HEADLINE = "Not Every Great Car Has a Perfect Past.";
+const HEADLINE = "Not every great car has a perfect past";
 const fakeIp = () => `10.${randomInt(1, 250)}.${randomInt(1, 250)}.${randomInt(1, 250)}`;
 
 test.describe("with the gate on", () => {
@@ -23,13 +23,19 @@ test.describe("with the gate on", () => {
     await expect(page).toHaveURL(`${GATE_URL}/`);
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     await expect(page.getByText("Discover a new kind of car auction. Biddr brings rebuilt, restored and distinctive vehicles to buyers across Europe.")).toBeVisible();
-    await expect(page.getByText("Coming soon.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Coming soon", { exact: true })).toBeVisible();
+    await expect(page.getByRole("img", { name: "A dark green classic coupé in a dim workshop with tall windows" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Join the launch list" })).toHaveAttribute("href", "#notify");
+    await expect(page.getByRole("heading", { level: 2, name: "Be there from the beginning" })).toBeVisible();
+    for (const text of ["Cars with a story", "Built for Europe", "Be among the first"]) await expect(page.getByText(text, { exact: true })).toBeVisible();
+    // The header holds only the logo; the footer has the logo too.
+    await expect(page.locator("header a, header button")).toHaveCount(1);
+    await expect(page.getByRole("link", { name: /Biddr.*home/ })).toHaveCount(2);
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /Discover a new kind of car auction/);
-    await expect(page.getByRole("link", { name: "hello@biddr.org" })).toHaveAttribute("href", "mailto:hello@biddr.org");
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     // No legal links while the legal pages still hold placeholders.
     for (const href of ["/terms", "/terms/bidding", "/privacy", "/cookies"]) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Biddr.*home/ })).toBeVisible();
     // No orange test banner for the public, even though this build runs Stripe test keys.
     await expect(page.getByText("Test environment – payments are not real")).toHaveCount(0);
     // No menu, no listings, no help button.
@@ -39,8 +45,10 @@ test.describe("with the gate on", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     await expect(page).toHaveTitle("Biddr: Coming soon");
     await expectAccessible(page, "Coming soon");
-    await page.setViewportSize({ width: 320, height: 640 });
-    await expectNoHorizontalScroll(page, "Coming soon at 320 px");
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectNoHorizontalScroll(page, `Coming soon at ${width} px`);
+    }
   });
 
   test("every other page redirects to / with a 302", async ({ request }) => {
@@ -54,6 +62,8 @@ test.describe("with the gate on", () => {
   });
 
   test("the exempt routes work without the cookie", async ({ page, request }) => {
+    // The launch list form's route is open (and only that one): an empty POST gets its own answer, not the gate's 404.
+    expect((await request.post(`${GATE_URL}/api/launch-signup`, { data: { email: "" }, headers: { "x-forwarded-for": fakeIp() } })).status()).toBe(400);
     for (const [path, heading] of [["/test", /Preview/]] as const) {
       const res = await page.goto(path);
       expect(res?.status(), path).toBe(200);
