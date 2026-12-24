@@ -6,6 +6,8 @@
 // the build check that keeps live keys off staging is lib/env-check.mjs (npm run check:env).
 import { test, expect } from "../support/fixtures";
 import { APP_URL } from "../support/env";
+// @ts-expect-error plain JavaScript module shared with next.config.mjs
+import { checkEnvironment } from "../../lib/env-check.mjs";
 
 test.skip(({ isMobile }) => isMobile, "no layout involved: runs once");
 
@@ -36,5 +38,27 @@ test.describe("a non-production environment", () => {
       });
       expect(position).toBe("static");
     }
+  });
+});
+
+test.describe("the build check (lib/env-check.mjs)", () => {
+  const prod = { NEXT_PUBLIC_APP_ENV: "production", STRIPE_SECRET_KEY: "sk_test_x", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x" };
+  const check = (env: Record<string, string>) => checkEnvironment(env) as string[];
+
+  test("production with test keys is refused, also with the gate half set up", async () => {
+    expect(check(prod).join(" ")).toMatch(/TEST key/);
+    expect(check({ ...prod, PRELAUNCH_MODE: "on" }).join(" ")).toMatch(/TEST key/);
+    expect(check({ ...prod, PRELAUNCH_MODE: "off", PRELAUNCH_PASSWORD: "x".repeat(12) }).join(" ")).toMatch(/TEST key/);
+  });
+
+  test("production with test keys is allowed only while the pre-launch gate is on", async () => {
+    expect(check({ ...prod, PRELAUNCH_MODE: " ON ", PRELAUNCH_PASSWORD: "x".repeat(12) })).toEqual([]);
+  });
+
+  test("the other rules stay: live keys on staging, mixed modes, and live keys on production", async () => {
+    expect(check({ NEXT_PUBLIC_APP_ENV: "staging", STRIPE_SECRET_KEY: "sk_live_x", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_x" }).join(" ")).toMatch(/LIVE key/);
+    expect(check({ NEXT_PUBLIC_APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_x", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x", PRELAUNCH_MODE: "on", PRELAUNCH_PASSWORD: "x".repeat(12) }).join(" ")).toMatch(/same mode/);
+    expect(check({ NEXT_PUBLIC_APP_ENV: "production", STRIPE_SECRET_KEY: "sk_live_x", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_x" })).toEqual([]);
+    expect(check({ NEXT_PUBLIC_APP_ENV: "staging", STRIPE_SECRET_KEY: "sk_test_x", NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_x", PRELAUNCH_MODE: "on" })).toEqual([]);
   });
 });

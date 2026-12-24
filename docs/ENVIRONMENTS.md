@@ -15,7 +15,7 @@ Biddr runs as two separate sites. They share the same code but nothing else: not
 | Demo data panel | available (if `ENABLE_DEMO_DATA=true`) | never available, whatever is set |
 | Pre-launch gate | none | optional, on until launch (section 9) |
 
-The site knows which one it is from one setting, `NEXT_PUBLIC_APP_ENV` (`production` or `staging`). If it is missing the site behaves like staging, which is the safe side. The build also **refuses to finish** if the environment and the Stripe keys disagree (a live key on staging, or a test key on production), so the two cannot be mixed up by accident.
+The site knows which one it is from one setting, `NEXT_PUBLIC_APP_ENV` (`production` or `staging`). If it is missing the site behaves like staging, which is the safe side. The build also **refuses to finish** if the environment and the Stripe keys disagree (a live key on staging, or a test key on production), so the two cannot be mixed up by accident. One exception: while the pre-launch gate is on (`PRELAUNCH_MODE=on` and `PRELAUNCH_PASSWORD` set) production may still carry Stripe **test** keys, because the public only sees the Coming soon page. When you turn the gate off, put the live keys in first (section 8), or the build will refuse.
 
 ---
 
