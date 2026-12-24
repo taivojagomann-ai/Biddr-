@@ -16,6 +16,8 @@ export function prelaunchOn(): boolean {
 const EXEMPT_PREFIXES = ["/test", "/auth/"];
 const EXEMPT_EXACT = [
   "/api/stripe/webhook",
+  // The launch list form on the Coming soon page (DECISIONS.md point 44): the only API route open to the public.
+  "/api/launch-signup",
   // The scheduled jobs (they check the CRON_SECRET bearer themselves).
   "/api/stripe/release",
   "/api/stripe/settle",

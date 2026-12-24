@@ -487,7 +487,7 @@ Two sites, two Supabase projects, two Stripe modes: staging (branch `staging`, h
 - `next build` fails when the label and the Stripe keys disagree (`lib/env-check.mjs`; run `npm run check:env` to try it).
 - `supabase/production-setup.sql` builds the whole schema in an empty project from all migrations (no demo or test data; the two Vault settings the jobs need are at its top). It is generated: `npm run build:setup-sql`; CI (`Production setup SQL is up to date`) fails when it is stale.
 - Pull requests go to `staging`; `staging` → `main` is the release (DECISIONS.md point 33).
-- **Pre-launch gate** (`PRELAUNCH_MODE=on` and `PRELAUNCH_PASSWORD`, production only; `middleware.ts`, `lib/prelaunch.ts`, `app/test`, `app/coming-soon`, migration 0054, DECISIONS.md point 34): visitors without the `/test` cookie see only Coming soon; `robots.txt` disallows everything, noindex, no analytics. Off on launch day: docs/ENVIRONMENTS.md section 9.
+- **Pre-launch gate** (`PRELAUNCH_MODE=on` and `PRELAUNCH_PASSWORD`, production only; `middleware.ts`, `lib/prelaunch.ts`, `app/test`, `app/coming-soon`, migration 0054, DECISIONS.md point 34); its Coming soon page has a launch list form (`app/api/launch-signup`, table `launch_signups`, migration 0055, DECISIONS.md point 44): visitors without the `/test` cookie see only Coming soon; `robots.txt` disallows everything, noindex, no analytics. Off on launch day: docs/ENVIRONMENTS.md section 9.
 
 ## Demo data (for testing)
 
