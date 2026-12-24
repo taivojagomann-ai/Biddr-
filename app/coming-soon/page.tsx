@@ -26,7 +26,7 @@ export default function ComingSoonPage() {
         {HEADLINE}
       </h1>
       <p className="mt-6 max-w-xl text-lg text-mute">{INTRO}</p>
-      <p className="mt-4 text-lg font-semibold text-chalk">Coming soon.</p>
+      <p className="mt-4 text-lg font-semibold text-signal">Coming soon.</p>
       <p className="mt-8">
         <a href="mailto:hello@biddr.org" className={buttonVariants({ variant: "outline" })}>
           hello@biddr.org
