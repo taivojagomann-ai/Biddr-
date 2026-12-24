@@ -46,8 +46,13 @@ const config: Config = {
           "0%": { boxShadow: "0 0 0 0 rgba(255,85,0,0.55)" },
           "100%": { boxShadow: "0 0 0 14px rgba(255,85,0,0)" },
         },
+        // The soft ring around the dot of the Coming soon label (switched on only for people who accept motion).
+        "ring-out": {
+          "0%": { transform: "scale(1)", opacity: "0.55" },
+          "100%": { transform: "scale(2.8)", opacity: "0" },
+        },
       },
-      animation: { "bid-flash": "bid-flash 700ms ease-out" },
+      animation: { "bid-flash": "bid-flash 700ms ease-out", "ring-out": "ring-out 2s ease-out infinite" },
     },
   },
   plugins: [animate],
