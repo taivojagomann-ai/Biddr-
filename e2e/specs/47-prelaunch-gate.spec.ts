@@ -10,7 +10,7 @@ import { APP_URL, CRON_SECRET, GATE_PASSWORD, GATE_URL } from "../support/env";
 
 test.skip(({ isMobile }) => isMobile, "the gate has no phone-specific behaviour: runs once (the layout is checked at 320 px)");
 
-const HEADLINE = "Every car has a past. Ours are just honest about it.";
+const HEADLINE = "Not Every Great Car Has a Perfect Past.";
 const fakeIp = () => `10.${randomInt(1, 250)}.${randomInt(1, 250)}.${randomInt(1, 250)}`;
 
 test.describe("with the gate on", () => {
@@ -21,7 +21,10 @@ test.describe("with the gate on", () => {
     expect(res?.status()).toBe(200);
     await expect(page).toHaveURL(`${GATE_URL}/`);
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
-    await expect(page.getByText("Biddr is a European auction house for repaired, restored and special cars. We're opening soon.")).toBeVisible();
+    await expect(page.getByText("Discover a new kind of car auction. Biddr brings rebuilt, restored and distinctive vehicles to buyers across Europe.")).toBeVisible();
+    await expect(page.getByText("Coming soon.", { exact: true })).toBeVisible();
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /Discover a new kind of car auction/);
     await expect(page.getByRole("link", { name: "hello@biddr.org" })).toHaveAttribute("href", "mailto:hello@biddr.org");
     // No legal links while the legal pages still hold placeholders.
     for (const href of ["/terms", "/terms/bidding", "/privacy", "/cookies"]) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
