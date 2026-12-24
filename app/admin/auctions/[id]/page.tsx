@@ -25,7 +25,7 @@ import { PricingForm } from "./pricing-form";
 import { ScheduleForm } from "./schedule-form";
 import { Section } from "./section";
 import { StatusActions, type ApprovalCheck } from "./status-actions";
-import { CancelBidForm, VoidResultForm } from "./integrity-panel";
+import { BidCancelledNotice, CancelBidForm, VoidResultForm } from "./integrity-panel";
 import { VOID_REASONS, type VoidReason } from "@/lib/integrity-shared";
 import { ChecksSection } from "./checks-section";
 import { SellerEdits } from "./seller-edits";
@@ -524,6 +524,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
         </Section>
 
         <Section id="bids" title={`Bids (${bids.length})`}>
+          <BidCancelledNotice />
           {bids.length === 0 ? (
             <p className="text-sm text-mute">No bids.</p>
           ) : (
