@@ -60,8 +60,12 @@ function disableAnalytics() {
   clearAnalyticsCookies();
 }
 
-/** `analyticsOff`: the pre-launch gate is on, so no analytics run and there is nothing to choose (DECISIONS.md point 34). */
-export function CookieConsent({ analyticsOff = false }: { analyticsOff?: boolean }) {
+/**
+ * `analyticsOff`: no analytics run and there is nothing to choose (the pre-launch gate is on and the visitor has the
+ * preview cookie, DECISIONS.md points 34 and 42). `legalLinks` false: no link to the Cookie Policy, because that page is
+ * closed while the gate is on (point 38).
+ */
+export function CookieConsent({ analyticsOff = false, legalLinks = true }: { analyticsOff?: boolean; legalLinks?: boolean }) {
   const configured = analyticsConfigured() && !analyticsOff;
   const [choice, setChoice] = useState<ConsentChoice | null>(null);
   const [ready, setReady] = useState(false);
@@ -115,14 +119,24 @@ export function CookieConsent({ analyticsOff = false }: { analyticsOff?: boolean
           </h2>
           {configured ? (
             <p className="mt-1 text-chalk/90">
-              We use cookies that are necessary to run Biddr. With your consent we also use Google Analytics cookies to understand how the site is used. Reject is as easy as Accept, and you can change your choice at any time in Cookie settings. Details are in our{" "}
-              <Link href="/cookies" className="underline underline-offset-4 hover:text-signal">Cookie Policy</Link>.
+              We use cookies that are necessary to run Biddr. With your consent we also use Google Analytics cookies to understand how the site is used. Reject is as easy as Accept, and you can change your choice at any time in Cookie settings.
+              {legalLinks ? (
+                <>
+                  {" "}Details are in our{" "}
+                  <Link href="/cookies" className="underline underline-offset-4 hover:text-signal">Cookie Policy</Link>.
+                </>
+              ) : null}
               {choice ? <span className="mt-1 block text-mute">Your current choice: {choice === "granted" ? "analytics accepted" : "analytics rejected"}.</span> : null}
             </p>
           ) : (
             <p className="mt-1 text-chalk/90">
-              Biddr currently uses only the cookies that are necessary to run the site, so there is nothing to choose. Details are in our{" "}
-              <Link href="/cookies" className="underline underline-offset-4 hover:text-signal">Cookie Policy</Link>.
+              Biddr currently uses only the cookies that are necessary to run the site, so there is nothing to choose.
+              {legalLinks ? (
+                <>
+                  {" "}Details are in our{" "}
+                  <Link href="/cookies" className="underline underline-offset-4 hover:text-signal">Cookie Policy</Link>.
+                </>
+              ) : null}
             </p>
           )}
         </div>

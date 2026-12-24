@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionMessage, FieldNote, useAdminAction } from "./action-feedback";
 import { Label } from "./section";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,28 @@ function ReasonFields({ idPrefix, reason, setReason, note, setNote, fe }: { idPr
   );
 }
 
+const BID_CANCELLED_EVENT = "biddr:bid-cancelled";
+
+/**
+ * The confirmation after a bid is cancelled. It lives in the Bids section, not in the cancelled bid's own row: the
+ * page reloads its data after the action and that row disappears, which took its message with it (a flash the admin
+ * could miss, and a flaky e2e test).
+ */
+export function BidCancelledNotice() {
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    const onCancelled = (e: Event) => setMessage((e as CustomEvent<string>).detail);
+    window.addEventListener(BID_CANCELLED_EVENT, onCancelled);
+    return () => window.removeEventListener(BID_CANCELLED_EVENT, onCancelled);
+  }, []);
+  if (!message) return null;
+  return (
+    <p role="status" className="mb-3 text-sm text-status-success">
+      {message}
+    </p>
+  );
+}
+
 /** Cancel one bid on a live auction. */
 export function CancelBidForm({ bidId, bidder, amountLabel }: { bidId: string; bidder: string; amountLabel: string }) {
   const [open, setOpen] = useState(false);
@@ -49,7 +71,9 @@ export function CancelBidForm({ bidId, bidder, amountLabel }: { bidId: string; b
           className="mt-2 grid gap-3 rounded-md border border-line bg-ink p-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(cancelBidAction, { bidId, reason, note });
+            void run(cancelBidAction, { bidId, reason, note }).then((res) => {
+              if (res.ok) window.dispatchEvent(new CustomEvent(BID_CANCELLED_EVENT, { detail: res.message }));
+            });
           }}
         >
           <ReasonFields idPrefix={`cancel-${bidId}`} reason={reason} setReason={setReason} note={note} setNote={setNote} fe={fe} />
@@ -57,7 +81,8 @@ export function CancelBidForm({ bidId, bidder, amountLabel }: { bidId: string; b
             <Button type="submit" variant="outline" disabled={pending}>
               {pending ? "Cancelling…" : "Cancel the bid and tell the bidder"}
             </Button>
-            <ActionMessage result={result} />
+            {/* Success is shown by BidCancelledNotice (this row goes away); only errors show here. */}
+            <ActionMessage result={result && !result.ok ? result : null} />
           </div>
         </form>
       ) : null}

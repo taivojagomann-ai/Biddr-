@@ -201,7 +201,7 @@ Then redeploy. (These two are not needed on staging: leave them out there.)
 **What visitors see while it is on**
 - Without access, https://biddr.org shows only a **Coming soon** page. Every other address sends them back to it (a 302 redirect).
 - Still open to everyone: `/test` (the password page), Stripe's webhook, the scheduled jobs, Supabase sign-in callbacks, `robots.txt`, the favicon and the images and files the pages use.
-- Search engines are kept out: `robots.txt` disallows everything and every page says noindex. Google Analytics does not load.
+- Search engines are kept out: `robots.txt` disallows everything and every page says noindex. Google Analytics loads only for the public, after they press Accept on the cookie choice (DECISIONS.md point 42); people with the preview cookie are never counted.
 
 **How a tester gets in:** open https://biddr.org/test, type the password and press **Continue**. They get a cookie that lasts 30 days, then see the real site. The site's footer then has a **Leave preview** link that removes the cookie. Admins use `/test` first and then sign in as usual. Wrong tries are limited to 10 per visitor per hour.
 
