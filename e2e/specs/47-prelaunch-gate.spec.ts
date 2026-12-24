@@ -2,7 +2,8 @@
 // PRELAUNCH_MODE=on and PRELAUNCH_PASSWORD; the normal server (port 3100) has the gate off.
 // - Without the cookie: "/" shows Coming soon, every other page (the legal pages too) redirects to "/" (302); the exempt routes work.
 // - /test: the right password gives a 30-day secure, httpOnly, SameSite=Lax cookie; a wrong one doesn't; 10 wrong tries an hour per visitor.
-// - With access: the site works, but is still noindex, robots.txt disallows everything and Google Analytics doesn't load.
+// - With access: the site works, but is still noindex, robots.txt disallows everything and Google Analytics doesn't load (the team is never counted).
+// - Without the cookie (the public): the cookie choice shows (no Cookie Policy link, that page is closed) and Google Analytics loads only after Accept.
 // - "Leave preview" clears the cookie. PRELAUNCH_MODE off (the normal server) means no gate at all.
 import { randomInt } from "node:crypto";
 import { test, expect, expectAccessible, expectNoHorizontalScroll } from "../support/fixtures";
@@ -142,7 +143,7 @@ test.describe("with the gate on", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
     expect(await (await context.request.get(`${GATE_URL}/robots.txt`)).text()).toMatch(/Disallow: \/\s*$/m);
     await expect(page.locator('script[src*="googletagmanager"]')).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: /cookie/i })).toHaveCount(0);
+    await expect(page.locator("[data-cookie-banner]")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Leave preview" }).click();
     await expect(page).toHaveURL(`${GATE_URL}/`);
@@ -155,6 +156,49 @@ test.describe("with the gate on", () => {
     const res = await context.request.get(`${GATE_URL}/login`, { maxRedirects: 0 });
     expect(res.status()).toBe(302);
     expect((await request.get(`${GATE_URL}/login`, { maxRedirects: 0 })).status()).toBe(302);
+  });
+});
+
+test.describe("analytics while the gate is on (the public)", () => {
+  test.use({ baseURL: GATE_URL, storageState: { cookies: [], origins: [] } });
+  const GOOGLE = /googletagmanager\.com|google-analytics\.com/;
+
+  test("the public gets the cookie choice on Coming soon; Google loads only after Accept; no Cookie Policy link", async ({ page, context }) => {
+    const hits: string[] = [];
+    await context.route(GOOGLE, (r) => {
+      hits.push(r.request().url());
+      return r.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    const banner = page.locator("[data-cookie-banner]");
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole("link")).toHaveCount(0);
+    await expect(banner.getByRole("button", { name: "Reject" })).toBeVisible();
+    await expectAccessible(page, "Coming soon with the cookie choice");
+    expect(hits).toEqual([]);
+    await banner.getByRole("button", { name: "Accept" }).click();
+    await expect(banner).toBeHidden();
+    await expect.poll(() => hits.length).toBeGreaterThan(0);
+    expect(hits[0]).toContain("googletagmanager.com/gtag/js?id=");
+    // The choice can be changed from the bottom of the page.
+    await page.getByRole("button", { name: "Cookie settings" }).click();
+    await expect(banner).toBeVisible();
+    await banner.getByRole("button", { name: "Reject" }).click();
+    expect((await context.cookies()).find((c) => c.name === "biddr_consent")?.value).toBe("denied");
+  });
+
+  test("Reject keeps Google away", async ({ page, context }) => {
+    const hits: string[] = [];
+    await context.route(GOOGLE, (r) => {
+      hits.push(r.request().url());
+      return r.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+    });
+    await page.goto("/");
+    await page.locator("[data-cookie-banner]").getByRole("button", { name: "Reject" }).click();
+    await page.reload();
+    await expect(page.locator("[data-cookie-banner]")).toBeHidden();
+    expect(hits).toEqual([]);
   });
 });
 
