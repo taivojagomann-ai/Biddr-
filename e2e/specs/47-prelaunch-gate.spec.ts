@@ -26,6 +26,8 @@ test.describe("with the gate on", () => {
     // No legal links while the legal pages still hold placeholders.
     for (const href of ["/terms", "/terms/bidding", "/privacy", "/cookies"]) await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Biddr.*home/ })).toBeVisible();
+    // No orange test banner for the public, even though this build runs Stripe test keys.
+    await expect(page.getByText("Test environment – payments are not real")).toHaveCount(0);
     // No menu, no listings, no help button.
     await expect(page.getByRole("link", { name: "Cookie Policy" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "How it works" })).toHaveCount(0);
@@ -115,6 +117,8 @@ test.describe("with the gate on", () => {
     expect(days).toBeGreaterThan(29);
     expect(days).toBeLessThan(31);
 
+    // Behind /test the banner is as before (test keys in this build).
+    await expect(page.getByText("Test environment – payments are not real")).toBeVisible();
     // The real site: the home page, the menu, other pages.
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Cookie Policy" })).toBeVisible();
