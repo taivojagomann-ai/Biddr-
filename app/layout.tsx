@@ -68,7 +68,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ReacceptGate />
           </>
         )}
-        <CookieConsent analyticsOff={prelaunchOn()} />
+        {/* While the gate is on: the public (no preview cookie) gets the cookie choice and, after Accept, Google Analytics;
+            people with the preview cookie (the team) are never counted. No Cookie Policy link while that page is closed
+            (DECISIONS.md point 42). */}
+        <CookieConsent analyticsOff={prelaunchOn() && !gated} legalLinks={!gated} />
       </body>
     </html>
   );
