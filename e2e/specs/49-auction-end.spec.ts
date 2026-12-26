@@ -6,7 +6,7 @@
 // - "You won!" (and the confetti, once) only after the server has settled the auction, never because the timer reached 0;
 // - everyone else sees the result and "See similar cars"; the phone bar has the same states; the formats and phases are exact.
 import { test, expect, expectAccessible, expectNoHorizontalScroll, realtimeReady, signIn } from "../support/fixtures";
-import { bid, createAuction, createUser, iso, readyBidder, runJob, setAuction } from "../support/factory";
+import { bid, createAuction, createUser, getAuction, iso, readyBidder, runJob, setAuction } from "../support/factory";
 import { endView, formatPanelTime, isPastEnd, panelPhase, timerAnnouncement } from "../../lib/auction-end";
 import { confettiKey } from "../../components/auction/win-confetti";
 
@@ -98,6 +98,45 @@ test.describe("bids after the end time", () => {
     const res = await page.request.post("/api/stripe/hold", { data: { auctionId: a.id, bidAmount: 10_000 } });
     expect(res.status()).toBe(409);
     expect((await res.json()).error).toBe("Bidding has closed on this car.");
+  });
+});
+
+test.describe("settling at the end time (DECISIONS.md point 46)", () => {
+  test("the settle route closes a due auction at once, and does nothing for one that is running, paused or unknown", async ({ request }) => {
+    const seller = await createUser({ role: "seller" });
+    const due = await createAuction({ seller, startingBid: 10_000, endsAt: iso(30 * MIN) });
+    const winner = await readyBidder(due.id);
+    expect((await bid(winner, due.id, 10_000)).error).toBeNull();
+    const running = await createAuction({ seller, endsAt: iso(30 * MIN) });
+    const paused = await createAuction({ seller, endsAt: iso(30 * MIN) });
+    await setAuction(due.id, { ends_at: iso(-2 * SEC) });
+    await setAuction(paused.id, { ends_at: iso(-2 * SEC), paused_at: iso(-10 * SEC) });
+
+    const ok = await request.post(`/api/auctions/${due.id}/settle`);
+    expect(ok.status()).toBe(200);
+    expect(await ok.json()).toEqual({ status: "sold", settled: true });
+    expect((await getAuction<{ status: string }>(due.id)).status).toBe("sold");
+
+    // Asking again changes nothing.
+    expect(await (await request.post(`/api/auctions/${due.id}/settle`)).json()).toEqual({ status: "sold", settled: false });
+    // Not yet over, or paused: nothing happens, whoever asks.
+    expect(await (await request.post(`/api/auctions/${running.id}/settle`)).json()).toEqual({ status: "live", settled: false });
+    expect(await (await request.post(`/api/auctions/${paused.id}/settle`)).json()).toEqual({ status: "live", settled: false });
+    expect((await getAuction<{ status: string }>(paused.id)).status).toBe("live");
+    expect((await request.post("/api/auctions/not-an-id/settle")).status()).toBe(400);
+    expect((await request.post("/api/auctions/00000000-0000-4000-8000-000000000000/settle")).status()).toBe(404);
+  });
+
+  test("the page asks for the result at 0:00 and shows it without a reload and without the once-a-minute job", async ({ page, context }) => {
+    const a = await createAuction({ seller: await createUser({ role: "seller" }), startingBid: 10_000, endsAt: iso(30 * MIN) });
+    const winner = await readyBidder(a.id);
+    expect((await bid(winner, a.id, 10_000)).error).toBeNull();
+    await signIn(context, winner);
+    await setAuction(a.id, { ends_at: iso(9 * SEC) });
+    await page.goto(`/auctions/${a.id}`);
+    await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
+    await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "won", { timeout: 25_000 });
+    expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
   });
 });
 
