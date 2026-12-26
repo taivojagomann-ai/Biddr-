@@ -13,6 +13,10 @@ import { confettiKey } from "../../components/auction/win-confetti";
 test.skip(({ isMobile }) => isMobile, "runs once; the phone bar is checked at a phone width below");
 
 const errorCode = (e: { message?: string } | null) => e?.message ?? null;
+/** Keeps an auction "live but past its end time": the page's own call to the settle route (DECISIONS.md point 46) is answered "not settled". */
+async function holdSettle(page: import("@playwright/test").Page) {
+  await page.route("**/api/auctions/*/settle", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"status":"live","settled":false}' }));
+}
 const SEC = 1000;
 const MIN = 60 * SEC;
 
@@ -70,6 +74,7 @@ test.describe("the rules, without a browser", () => {
 
 test.describe("an auction past its end time, before the database has closed it", () => {
   test("it is not in the live lists, and its page says Bidding closed with no bid button", async ({ page }) => {
+    await holdSettle(page);
     const a = await createAuction({ seller: await createUser({ role: "seller" }), endsAt: iso(2 * MIN) });
     await page.goto("/");
     await expect(page.getByRole("link", { name: a.title })).toBeVisible();
@@ -142,6 +147,7 @@ test.describe("settling at the end time (DECISIONS.md point 46)", () => {
 
 test.describe("the last minute", () => {
   test("the ring appears, turns red, and the panel closes at 0:00 without a reload", async ({ page }) => {
+    await holdSettle(page);
     const a = await createAuction({ seller: await createUser({ role: "seller" }), endsAt: iso(22 * SEC) });
     await page.goto(`/auctions/${a.id}`);
     await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
@@ -177,6 +183,7 @@ test.describe("the last minute", () => {
   });
 
   test("on a phone the bar has the ring with the seconds, then Bidding closed", async ({ page }) => {
+    await holdSettle(page);
     await page.setViewportSize({ width: 390, height: 844 });
     const a = await createAuction({ seller: await createUser({ role: "seller" }), endsAt: iso(30 * SEC) });
     await page.goto(`/auctions/${a.id}`);
@@ -199,6 +206,7 @@ test.describe("the result, only after the server has settled it", () => {
     expect((await bid(winner, a.id, 10_000)).error).toBeNull();
     const stranger = await createUser({});
 
+    await holdSettle(page);
     await signIn(context, winner);
     const ready = realtimeReady(page, `auction:${a.id}`);
     await page.goto(`/auctions/${a.id}`);
