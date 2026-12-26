@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stillRunningFilter } from "@/lib/auction-end";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -59,8 +60,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
     getAdminCounts(ctx.db),
     getAdminUsage(ctx.db),
     recentActivity(ctx.db, 10),
-    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live"),
-    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live").lte("ends_at", endOfDay),
+    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live").or(stillRunningFilter(new Date().toISOString())),
+    ctx.db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live").or(stillRunningFilter(new Date().toISOString())).lte("ends_at", endOfDay),
     ctx.db.from("buyer_payments").select("premium_amount").eq("status", "paid").gte("paid_at", monthStart).limit(5000).returns<{ premium_amount: number }[]>(),
     ctx.db.from("profiles").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
     ctx.db.from("buyer_payments").select("id", { count: "exact", head: true }).eq("status", "action_required"),

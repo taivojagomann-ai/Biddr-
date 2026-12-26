@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -73,7 +73,17 @@ export function useServerNow(initial: number): number {
 export function useCountdown(endsAt: string | null, initialNow: number) {
   const now = useServerNow(initialNow);
   const end = endsAt ? new Date(endsAt).getTime() : 0;
-  const remaining = Math.max(0, end - now);
+  // The shared ticker beats once a second; in the last minutes a timer fires at the exact end time too, so
+  // "Bidding closed" shows at 0:00, not up to a second later. A new end time (an extension) starts over.
+  const [reached, setReached] = useState<string | null>(null);
+  useEffect(() => {
+    if (!endsAt) return;
+    const ms = new Date(endsAt).getTime() - serverNow();
+    if (ms <= 0 || ms > 90_000) return;
+    const t = setTimeout(() => setReached(endsAt), ms + 5);
+    return () => clearTimeout(t);
+  }, [endsAt, now]);
+  const remaining = reached === endsAt && endsAt ? 0 : Math.max(0, end - now);
   return {
     remaining,
     isFinalMinutes: remaining > 0 && remaining <= 2 * 60 * 1000,

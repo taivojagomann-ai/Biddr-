@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { stillRunningFilter } from "@/lib/auction-end";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Car, ChevronRight } from "lucide-react";
@@ -56,6 +57,8 @@ export default async function AdminAuctionsPage({ searchParams }: { searchParams
   const onlyRequests = active.key === "live" && searchParams.requests === "1";
 
   let query = ctx.db.from("auctions").select(ROW_COLUMNS).in("status", [...active.statuses]).limit(200);
+  // A live auction past its end time is over, even before the database closes it (once a minute; DECISIONS.md point 45).
+  if (active.key === "live") query = query.or(stillRunningFilter(new Date().toISOString()));
   if (onlyRequests) query = query.in("id", requestIds.size ? [...requestIds] : ["00000000-0000-0000-0000-000000000000"]);
   if (active.key === "checks") query = query.in("id", needsIds.length ? needsIds : ["00000000-0000-0000-0000-000000000000"]);
   // Finished → "Post-auction sales" (0039): every auction that had the 7-day window.

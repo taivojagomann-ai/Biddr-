@@ -1,6 +1,7 @@
 "use client";
 import { useCountdown } from "@/hooks/use-server-clock";
 import { formatCountdown } from "@/lib/format";
+import { formatPanelTime } from "@/lib/auction-end";
 import { cn } from "@/lib/utils";
 import type { AuctionStatus } from "@/lib/types";
 
@@ -14,9 +15,11 @@ interface CountdownProps {
   voided?: string | null;
   /** A live auction an admin paused: the clock is not running. */
   pausedAt?: string | null;
+  /** The bid panel's format: "1d 4h", "5h 12m", "42m", "4:37" (DECISIONS.md point 45). */
+  panel?: boolean;
 }
 
-export function Countdown({ endsAt, startsAt, status, initialNow, className, voided, pausedAt }: CountdownProps) {
+export function Countdown({ endsAt, startsAt, status, initialNow, className, voided, pausedAt, panel = false }: CountdownProps) {
   const target = status === "upcoming" ? startsAt ?? null : endsAt;
   const { remaining, isFinalMinutes, isUnderHour, isOver } = useCountdown(target, initialNow);
 
@@ -27,9 +30,10 @@ export function Countdown({ endsAt, startsAt, status, initialNow, className, voi
   if (status === "live" && pausedAt) return <span className={className}>Paused</span>;
   if (status === "rejected" || status === "draft") return <span className={className}>Not scheduled</span>;
 
-  // Local clock hit zero but the database hasn't closed it yet (a late bid may have extended it).
+  // The end time has passed: bidding is over, whatever the database says for the next few seconds (it closes the
+  // auction once a minute). Never "Closing…"; the result follows when the server has settled it.
   if (status === "live" && isOver) {
-    return <span className={cn("text-signal", className)} aria-live="polite">Closing…</span>;
+    return <span className={className}>Bidding closed</span>;
   }
 
   return (
@@ -38,7 +42,7 @@ export function Countdown({ endsAt, startsAt, status, initialNow, className, voi
       className={cn("tabular", status === "live" && (isFinalMinutes || isUnderHour) && "text-signal", className)}
     >
       {status === "upcoming" && <span className="mr-1 text-mute">Opens in</span>}
-      {formatCountdown(remaining)}
+      {panel ? formatPanelTime(remaining) : formatCountdown(remaining)}
     </time>
   );
 }

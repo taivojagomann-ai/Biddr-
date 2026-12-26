@@ -84,7 +84,7 @@ export function ListingTiming({ id, initial, initialNow }: { id: string; initial
               </span>
             </>
           ) : (
-            <span>{t.status === "live" ? "Closing…" : "Opening…"}</span>
+            <span>{t.status === "live" ? "Bidding closed" : "Opening…"}</span>
           )}
         </span>
       </p>

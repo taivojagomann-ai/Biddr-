@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isPastEnd } from "@/lib/auction-end";
 import { findMake } from "@/lib/data/car-makes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -225,7 +226,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
               a.status === "live" ? "border-signal text-signal" : a.status === "draft" ? "border-mute text-chalk" : "border-line text-mute",
             )}
           >
-            {ADMIN_STATUS_LABELS[a.status]}
+            {isPastEnd(a, Date.now()) ? "Bidding closed" : ADMIN_STATUS_LABELS[a.status]}
           </span>
           {isPublic ? (
             <Link href={`/auctions/${a.id}`} className="inline-flex items-center gap-1 text-sm text-mute hover:text-chalk">
