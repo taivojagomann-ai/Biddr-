@@ -13,7 +13,6 @@ import { MessageCircle } from "lucide-react";
 import { EndRing } from "./end-ring";
 import { similarCarsHref } from "./bid-box";
 import { useEndView } from "@/hooks/use-end-view";
-import { formatMmSs } from "@/lib/auction-end";
 import { buyersPremium } from "@/lib/pricing";
 import { contactLabel } from "./contact-seller";
 import { PriceLocked } from "./price-locked";
@@ -33,9 +32,13 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
     const won = view.kind === "won";
     const words =
       view.kind === "ring" ? (
+        // The time is in the ring only; here the label and the current bid (no second countdown).
         <>
-          <p className="text-xs text-mute">Ends in</p>
-          <p className={cn("font-wide text-lg font-black leading-tight tabular", view.red && "text-[#F87171]")}>{formatMmSs(view.remaining)}</p>
+          <p aria-hidden="true" className="text-xs text-mute">Ends in</p>
+          <p className={cn("flex flex-wrap items-baseline gap-x-1.5", flash && "animate-bid-flash")}>
+            <span className="text-xs text-mute">{auction.current_bid ? "Current bid" : "Starting bid"}</span>
+            <span className="font-wide text-lg font-black leading-tight tabular">{formatEur(price)}</span>
+          </p>
         </>
       ) : view.kind === "closed" ? (
         <p className="font-wide text-base font-black leading-tight">Bidding closed</p>
@@ -49,8 +52,8 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
         <div className="container flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <EndRing view={view} size="sm" />
-            <div aria-hidden={view.kind === "ring" ? true : undefined} className="min-w-0 flex-1">{words}</div>
-            {auction.price_hidden ? (
+            <div className="min-w-0 flex-1">{words}</div>
+            {view.kind === "ring" ? null : auction.price_hidden ? (
               <div className="min-w-0 text-right">
                 <PriceLocked blurClassName="text-lg font-black leading-tight" />
               </div>

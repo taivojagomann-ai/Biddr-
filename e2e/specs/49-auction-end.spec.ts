@@ -231,6 +231,9 @@ test.describe("the last minute", () => {
     const bar = page.locator('[data-sticky-bottom="bid"]');
     await expect(bar).toHaveAttribute("data-end-view", "ring");
     await expect(bar.getByText("Ends in", { exact: true })).toBeVisible();
+    // The time is in the ring only (m:ss), never twice; next to it the current bid.
+    await expect(bar.getByText(/^\d:\d\d$/)).toHaveCount(1);
+    await expect(bar.getByText(/^Current bid$|^Starting bid$/)).toBeVisible();
     await expect(bar.getByRole("button", { name: "Place bid" })).toBeVisible();
     await expectNoHorizontalScroll(page, "The phone bar in the last minute");
     await expectAccessible(page, "The phone bar in the last minute", '[data-sticky-bottom="bid"]');
