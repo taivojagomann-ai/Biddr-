@@ -36,7 +36,7 @@ export function BidHistory({
       ) : (
         <ol className="divide-y divide-line">
           {shown.map((b, i) => (
-            <li key={b.id} className={cn("flex items-center justify-between gap-3 px-4 py-2.5 text-sm", i === 0 && "bg-signal/5", b.bidder_id === currentUserId && "bg-chalk/10")}>
+            <li key={b.id} className={cn("flex items-center justify-between gap-3 px-4 py-2.5 text-sm", i === 0 && "bg-signal/5", b.bidder_id === currentUserId && "border-l-4 border-l-chalk pl-3")}>
               <span className="min-w-0 truncate">
                 <span className={cn("font-semibold", i === 0 && "text-signal")}>
                   {b.username ?? "Bidder"}
