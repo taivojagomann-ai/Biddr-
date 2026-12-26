@@ -241,7 +241,7 @@ export function AuctionLive({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {preview ? null : <TimerAnnouncer endsAt={auction.ends_at} live={auction.status === "live" && !auction.paused_at && !auction.is_demo} initialNow={initialNow} />}
+      {preview ? null : <TimerAnnouncer endsAt={auction.ends_at} live={auction.status === "live" && !auction.paused_at} initialNow={initialNow} />}
       {userId && auction.status === "sold" && auction.leading_bidder_id === userId && auction.sold_via !== "post_auction" && !auction.price_hidden && !preview ? (
         <WinConfetti auctionId={auction.id} userId={userId} />
       ) : null}

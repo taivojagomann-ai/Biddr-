@@ -57,6 +57,8 @@ test.describe("the rules, without a browser", () => {
     expect(endView({ ...base, status: "reserve_not_met" }, "me", false, 0)).toEqual({ kind: "result", label: "Reserve not met" });
     expect(endView({ ...base, status: "ended" }, "me", false, 0)).toEqual({ kind: "result", label: "Ended" });
     expect(endView({ ...base, status: "live" }, "me", true, 0).kind).toBe("running");
+    // A demo auction counts down like a real one.
+    expect(endView({ ...base, is_demo: true, status: "live" }, "me", false, 30 * SEC).kind).toBe("ring");
   });
 
   test("what is announced: 1 minute left, 10 seconds left, Bidding closed", () => {
