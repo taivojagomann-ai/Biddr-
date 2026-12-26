@@ -109,3 +109,18 @@ export function endView(auction: ViewFields, userId: string | null, preview: boo
   if (phase === "normal") return { kind: "running" };
   return { kind: "ring", red: phase === "red", remaining: remainingMs, progress: ringProgress(remainingMs) };
 }
+
+/**
+ * A way to see the ring on a test site without waiting for an auction to end: `?endview=ring` (45 s left), `?endview=red`
+ * (7 s) or `?endview=closed` on an auction page, optionally with `&seconds=30`. The countdown then runs from that many
+ * seconds. Only on staging and development builds (never when `production` is true), and only for a live auction;
+ * it changes what is shown, nothing else (no bid is affected). Returns the seconds to count down from, 0 for closed, or null.
+ */
+export function endViewPreview(value: string | null, seconds: string | null, production: boolean): number | null {
+  if (production) return null;
+  const given = seconds && /^\d{1,2}$/.test(seconds) ? Math.min(59, Number(seconds)) : null;
+  if (value === "ring") return given ?? 45;
+  if (value === "red") return Math.min(10, given ?? 7);
+  if (value === "closed") return 0;
+  return null;
+}

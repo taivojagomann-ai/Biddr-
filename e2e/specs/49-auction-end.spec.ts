@@ -7,7 +7,7 @@
 // - everyone else sees the result and "See similar cars"; the phone bar has the same states; the formats and phases are exact.
 import { test, expect, expectAccessible, expectNoHorizontalScroll, realtimeReady, signIn } from "../support/fixtures";
 import { bid, createAuction, createUser, iso, readyBidder, runJob, setAuction } from "../support/factory";
-import { endView, formatPanelTime, isPastEnd, panelPhase, timerAnnouncement } from "../../lib/auction-end";
+import { endView, endViewPreview, formatPanelTime, isPastEnd, panelPhase, timerAnnouncement } from "../../lib/auction-end";
 import { confettiKey } from "../../components/auction/win-confetti";
 
 test.skip(({ isMobile }) => isMobile, "runs once; the phone bar is checked at a phone width below");
@@ -59,6 +59,18 @@ test.describe("the rules, without a browser", () => {
     expect(endView({ ...base, status: "live" }, "me", true, 0).kind).toBe("running");
     // A demo auction counts down like a real one.
     expect(endView({ ...base, is_demo: true, status: "live" }, "me", false, 30 * SEC).kind).toBe("ring");
+  });
+
+  test("the preview switch (?endview=) works on test sites only", () => {
+    expect(endViewPreview("ring", null, false)).toBe(45);
+    expect(endViewPreview("ring", "30", false)).toBe(30);
+    expect(endViewPreview("red", null, false)).toBe(7);
+    expect(endViewPreview("red", "50", false)).toBe(10);
+    expect(endViewPreview("closed", null, false)).toBe(0);
+    expect(endViewPreview("ring", "abc", false)).toBe(45);
+    expect(endViewPreview("nonsense", null, false)).toBeNull();
+    expect(endViewPreview(null, null, false)).toBeNull();
+    expect(endViewPreview("ring", null, true)).toBeNull(); // never on the live site
   });
 
   test("what is announced: 1 minute left, 10 seconds left, Bidding closed", () => {
@@ -122,6 +134,33 @@ test.describe("the last minute", () => {
     await expect(page.getByRole("button", { name: /^(Bid €|Place bid)/ })).toHaveCount(0);
     await expect(page.locator("[data-timer-status]")).toHaveText("Bidding closed");
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+  });
+
+  test("the ring shows for a panel with 30 s left, also on a demo listing", async ({ page }) => {
+    const seller = await createUser({ role: "seller" });
+    for (const isDemo of [false, true]) {
+      const a = await createAuction({ seller, endsAt: iso(30 * SEC), isDemo });
+      await page.goto(`/auctions/${a.id}`);
+      const panel = page.locator("#bid");
+      await expect(panel, isDemo ? "demo" : "real").toHaveAttribute("data-end-view", "ring");
+      await expect(panel.getByText("Ends in", { exact: true })).toBeVisible();
+      await expect(panel.locator("[data-ring-tone]")).toBeVisible();
+      await expect(panel.getByText("Time left")).toHaveCount(0);
+    }
+  });
+
+  test("?endview= shows the ring, the red ring and Bidding closed on a test site without waiting", async ({ page }) => {
+    const a = await createAuction({ seller: await createUser({ role: "seller" }), endsAt: iso(2 * 24 * 60 * MIN) });
+    await page.goto(`/auctions/${a.id}`);
+    await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "running");
+    await page.goto(`/auctions/${a.id}?endview=ring&seconds=45`);
+    await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "ring");
+    await expect(page.locator("#bid").locator("[data-ring-tone]")).toHaveAttribute("data-ring-tone", "orange");
+    await page.goto(`/auctions/${a.id}?endview=red`);
+    await expect(page.locator("#bid").locator("[data-ring-tone]")).toHaveAttribute("data-ring-tone", "red");
+    await page.goto(`/auctions/${a.id}?endview=closed`);
+    await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "closed");
+    await expect(page.getByRole("button", { name: /^Bid €/ })).toHaveCount(0);
   });
 
   test("a late bid that adds 2 minutes takes the panel back to normal", async ({ page }) => {
