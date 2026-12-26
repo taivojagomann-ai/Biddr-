@@ -155,22 +155,28 @@ export function AuctionLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the server sends a new auction
   }, [initialAuction]);
 
-  // When the clock runs out the page asks the server again until the auction has closed. Signed out, Realtime doesn't
-  // send a closed auction (0038), so this is how the result arrives (without amounts); signed in it is the safety net
-  // for a missed update. The database closes auctions once a minute (DECISIONS.md point 45).
+  // When the clock runs out the page asks the server to settle this auction at once (DECISIONS.md point 46) and
+  // refreshes, so the result shows within a second or two instead of waiting for the database's once-a-minute job. If
+  // that isn't enough it keeps asking every 2 s, then every 10 s. Signed out, Realtime doesn't send a closed auction
+  // (0038), so this is how the result arrives (without amounts); signed in it is the safety net for a missed update.
   useEffect(() => {
     if (preview || auction.status !== "live" || !auction.ends_at || auction.paused_at) return;
     const endsAt = Date.parse(auction.ends_at);
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
-    const check = () => {
-      if (tries++ >= 12) return;
+    const check = async () => {
+      if (tries++ >= 16) return;
+      try {
+        await fetch(`/api/auctions/${auction.id}/settle`, { method: "POST" });
+      } catch {
+        /* offline: the refresh below and the next try still run */
+      }
       router.refresh();
-      timer = setTimeout(check, 10_000);
+      timer = setTimeout(check, tries < 5 ? 2_000 : 10_000);
     };
-    timer = setTimeout(check, Math.max(0, endsAt - Date.now()) + 3_000);
+    timer = setTimeout(check, Math.max(0, endsAt - Date.now()) + 500);
     return () => clearTimeout(timer);
-  }, [preview, auction.status, auction.ends_at, auction.paused_at, router]);
+  }, [preview, auction.id, auction.status, auction.ends_at, auction.paused_at, router]);
 
   // Returning from a 3-D Secure redirect: record the hold, then reopen the modal at
   // "Confirm your bid". If the bank said no, say so (nothing was held).
