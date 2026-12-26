@@ -2,6 +2,8 @@
 import type { ContactLink } from "./contact-seller";
 import Link from "next/link";
 import { Gavel, TimerReset } from "lucide-react";
+import { EndRing } from "./end-ring";
+import { useEndView } from "@/hooks/use-end-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Countdown } from "./countdown";
@@ -35,15 +37,22 @@ export interface BidUiState {
   contact?: ContactLink | null;
 }
 
+/** "See similar cars": the live cars of the same make and model (the search offers past results when there are none). */
+export function similarCarsHref(a: Pick<Auction, "make" | "model">): string {
+  return `/?${new URLSearchParams({ q: `${a.make} ${a.model}`.trim() })}`;
+}
+
 export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasOutbid, justExtended, flash, initialNow, userId, watching, preview = false }: BidUiState) {
   // Demo listings look live but never take bids (place_bid refuses them too).
-  const live = auction.status === "live" && !auction.is_demo && !preview;
+  const view = useEndView(auction, userId, initialNow, preview);
+  // Past the end time the page treats the auction as over, even before the server has settled it (DECISIONS.md point 45).
+  const live = auction.status === "live" && !auction.is_demo && !preview && view.kind !== "closed";
   const paused = live && Boolean(auction.paused_at);
   const minNext = minNextBid(auction);
   const tooLow = amount < minNext;
 
   return (
-    <section id="bid" aria-labelledby="bid-heading" className="scroll-mt-24 rounded-xl border border-line bg-panel">
+    <section id="bid" aria-labelledby="bid-heading" data-end-view={view.kind} className="scroll-mt-24 rounded-xl border border-line bg-panel">
       <h2 id="bid-heading" className="sr-only">Bidding</h2>
       {preview ? null : (
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
@@ -57,6 +66,13 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           />
         </div>
       )}
+
+      {view.kind !== "running" ? (
+        <div className="flex flex-col items-center gap-1 border-b border-line px-4 py-5">
+          {view.kind === "ring" ? <p aria-hidden="true" className="text-xs text-mute">Ends in</p> : null}
+          <EndRing view={view} size="lg" />
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 border-b border-line">
         <div className={cn("p-4", flash && "animate-bid-flash")}>
@@ -72,7 +88,9 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
                 {auction.status === "sold"
                   ? auction.sold_via === "post_auction"
                     ? "Sold after the auction for"
-                    : "Sold for"
+                    : view.kind === "won"
+                      ? "Winning bid"
+                      : "Sold for"
                   : auction.current_bid
                     ? "Current bid"
                     : "Starting bid"}
@@ -85,16 +103,22 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
           <p className="text-xs text-mute">{auction.bid_count} {auction.bid_count === 1 ? "bid" : "bids"}</p>
         </div>
         <div className="border-l border-line p-4">
-          <p className="flex items-center gap-1 text-xs text-mute">
-            {auction.status === "upcoming" ? "Opens" : paused ? "Clock" : "Time left"}
-            {auction.status === "live" || auction.status === "upcoming" ? <InfoTip topic={HELP.extension} /> : null}
-          </p>
-          {paused ? (
-            <p className="font-wide text-2xl font-black">Paused</p>
+          {view.kind === "running" ? (
+            <>
+              <p className="flex items-center gap-1 text-xs text-mute">
+                {auction.status === "upcoming" ? "Opens" : paused ? "Clock" : "Time left"}
+                {auction.status === "live" || auction.status === "upcoming" ? <InfoTip topic={HELP.extension} /> : null}
+              </p>
+              {paused ? (
+                <p className="font-wide text-2xl font-black">Paused</p>
+              ) : (
+                <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
+                  voided={auction.result_voided_at} panel
+                  initialNow={initialNow} className="font-wide text-2xl font-black" />
+              )}
+            </>
           ) : (
-            <Countdown endsAt={auction.ends_at} startsAt={auction.starts_at} status={auction.status}
-              voided={auction.result_voided_at}
-              initialNow={initialNow} className="font-wide text-2xl font-black" />
+            <p className="text-xs text-mute">Reserve</p>
           )}
           <span className="mt-1 flex items-center gap-1">
             <ReserveBadge hasReserve={auction.has_reserve} reserveMet={auction.reserve_met} className="inline-block" />
@@ -118,7 +142,25 @@ export function BidBox({ auction, amount, setAmount, onPlaceBid, isLeading, wasO
         )}
       </div>
 
-      {preview ? (
+      {view.kind === "won" ? (
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <dl className="flex flex-col gap-1 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-mute">Winning bid</dt><dd className="font-bold tabular">{formatEur(soldPrice(auction) ?? 0)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-mute">Buyer fee</dt><dd className="font-bold tabular">{formatEur(buyersPremium(soldPrice(auction) ?? 0))}</dd></div>
+          </dl>
+          <Button asChild size="lg" className="h-12">
+            <Link href="/account/purchases">Pay buyer fee to see seller</Link>
+          </Button>
+        </div>
+      ) : view.kind === "result" ? (
+        <div className="px-4 pb-4">
+          <Button asChild size="lg" variant="outline" className="h-12 w-full">
+            <Link href={similarCarsHref(auction)}>See similar cars</Link>
+          </Button>
+        </div>
+      ) : view.kind === "closed" ? (
+        <p className="px-4 pb-4 text-sm text-mute">Bidding closed. The result appears here as soon as it is confirmed.</p>
+      ) : preview ? (
         <div className="flex flex-col gap-3 px-4 pb-4">
           <p id="bid-preview-note" className="text-sm font-semibold">{PREVIEW_TEXT.bidding}.</p>
           <Button size="lg" disabled aria-describedby="bid-preview-note">

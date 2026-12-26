@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Car } from "lucide-react";
 import { Countdown } from "@/components/auction/countdown";
+import { isPastEnd } from "@/lib/auction-end";
 import { formatEur } from "@/lib/format";
 import { loginPath } from "@/lib/login";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -22,6 +23,8 @@ type Watched = Pick<
 type Row = { created_at: string; auction: Watched | null };
 
 const OPEN = new Set(["live", "upcoming"]);
+/** Open: live or upcoming, and not past its end time (the database closes auctions once a minute; DECISIONS.md point 45). */
+const isOpen = (a: Pick<Watched, "status" | "ends_at" | "paused_at">) => OPEN.has(a.status) && !isPastEnd(a, Date.now());
 
 function result(a: Watched): string {
   switch (a.status) {
@@ -52,9 +55,9 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
     .returns<Row[]>();
   const all = (data ?? []).flatMap((r) => (r.auction ? [r.auction] : []));
   const open = all
-    .filter((a) => OPEN.has(a.status))
+    .filter((a) => isOpen(a))
     .sort((x, y) => Date.parse(x.ends_at ?? x.starts_at ?? "") - Date.parse(y.ends_at ?? y.starts_at ?? ""));
-  const ended = all.filter((a) => !OPEN.has(a.status));
+  const ended = all.filter((a) => !isOpen(a));
   const tab = searchParams.tab === "ended" ? "ended" : "open";
   const rows = tab === "open" ? open : ended;
 
@@ -126,7 +129,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
                     {a.title}
                   </Link>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    {OPEN.has(a.status) ? (
+                    {isOpen(a) ? (
                       <>
                         <span>
                           <span className="text-mute">{a.current_bid ? "Current bid " : "Starting bid "}</span>
@@ -144,7 +147,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: { 
                           leading ? "bg-verified/15 text-verified" : "bg-signal/15 text-signal",
                         )}
                       >
-                        {leading ? (OPEN.has(a.status) ? "You're leading" : a.status === "sold" ? "You won" : "Your bid was highest") : "Outbid"}
+                        {leading ? (isOpen(a) ? "You're leading" : a.status === "sold" ? "You won" : "Your bid was highest") : "Outbid"}
                       </span>
                     ) : null}
                   </p>

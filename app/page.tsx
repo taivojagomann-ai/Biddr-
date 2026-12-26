@@ -8,6 +8,7 @@ import { parseSearchQuery } from "@/lib/search";
 import { SITE_INTRO } from "@/lib/site";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { forViewer } from "@/lib/price-visibility";
+import { isPastEnd, stillRunningFilter } from "@/lib/auction-end";
 import { AUCTION_CARD_COLUMNS, type AuctionCard, type AuctionSearchRow, type Country } from "@/lib/types";
 import { FEATURED_COLUMNS, FEATURED_WINDOW_MS, pickFeatured, type FeaturedCard } from "@/lib/featured";
 
@@ -39,6 +40,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   // URL values kept for old links: restored = accident repaired and dealer inspected; restored_any = every accident-repaired car.
   const condition = CONDITIONS.find((c) => c === searchParams.condition) ?? null;
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
   const { data: { user } } = await supabase.auth.getUser();
   // Past results stay public, but a signed-out visitor can't read closed auctions from the
   // database (0038): the server reads them with the service role and removes every amount
@@ -65,6 +67,12 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     error = res.error;
     data = (res.data ?? []).map(({ sort_rank: _rank, total_count: _total, ...card }) => card);
     count = res.data?.[0] ? Number(res.data[0].total_count) : 0;
+    if (status === "live" || status === "newest" || status === "ending") {
+      // Same rule as the lists below: a live auction past its end time is over.
+      const before = data.length;
+      data = data.filter((a) => !isPastEnd(a, now));
+      count = Math.max(data.length, count - (before - data.length));
+    }
     if (!error && count === 0 && status !== "past") {
       const past = await searchTab("past", 1);
       pastCount = past.data?.[0] ? Number(past.data[0].total_count) : 0;
@@ -74,16 +82,19 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     let query = (status === "past" ? pastDb : supabase).from("auctions").select(AUCTION_CARD_COLUMNS, { count: "exact" }).limit(48);
 
     switch (status) {
+      // The database closes auctions once a minute: until it has, a live auction past its end time is already over
+      // and stays out of these lists (DECISIONS.md point 45). Paused ones stay.
       case "live":
-        query = query.eq("status", "live").order("ends_at", { ascending: true });
+        query = query.eq("status", "live").or(stillRunningFilter(nowIso)).order("ends_at", { ascending: true });
         break;
       case "newest":
         // When bidding opened, not when the car was submitted.
-        query = query.eq("status", "live").order("starts_at", { ascending: false });
+        query = query.eq("status", "live").or(stillRunningFilter(nowIso)).order("starts_at", { ascending: false });
         break;
       case "ending":
         query = query
           .eq("status", "live")
+          .or(stillRunningFilter(nowIso))
           .lte("ends_at", new Date(now + 24 * 3600 * 1000).toISOString())
           .order("ends_at", { ascending: true });
         break;

@@ -76,14 +76,18 @@ async function handle(req: Request): Promise<Response> {
   if (await isFeeBlocked(admin, user.id)) return Response.json({ error: bidErrorMessage("FEE_BLOCKED"), code: "FEE_BLOCKED" }, { status: 403 });
 
   const { data: auction } = await admin
-    .from("auctions").select("id,title,status,seller_id,is_demo").eq("id", auctionId).maybeSingle<{
-      id: string; title: string; status: string; seller_id: string; is_demo: boolean;
+    .from("auctions").select("id,title,status,seller_id,is_demo,ends_at,paused_at").eq("id", auctionId).maybeSingle<{
+      id: string; title: string; status: string; seller_id: string; is_demo: boolean; ends_at: string | null; paused_at: string | null;
     }>();
   if (!auction) return jsonError("This auction no longer exists.", 404);
   // Never ask a real card for a hold on a demo listing.
   if (auction.is_demo) return jsonError("This is a demo listing. Bidding is turned off.", 409);
   if (auction.seller_id === user.id) return jsonError("You can't bid on your own car.", 403);
   if (!["live", "upcoming"].includes(auction.status)) return jsonError("Bidding has closed on this car.", 409);
+  // Past the end time bidding is over, even before the database has closed the auction (DECISIONS.md point 45): no new hold.
+  if (auction.status === "live" && !auction.paused_at && auction.ends_at && Date.parse(auction.ends_at) <= Date.now()) {
+    return jsonError("Bidding has closed on this car.", 409);
+  }
 
   const { data: existing } = await admin
     .from("bid_holds")

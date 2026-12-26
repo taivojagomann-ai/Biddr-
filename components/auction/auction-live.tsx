@@ -7,6 +7,8 @@ import { BidHistory } from "./bid-history";
 import { BidModal } from "./bid-modal";
 import { Comments } from "./comments";
 import { StickyBidBar } from "./sticky-bid-bar";
+import { TimerAnnouncer } from "./timer-announcer";
+import { WinConfetti } from "./win-confetti";
 import type { ContactLink } from "./contact-seller";
 import { getBrowserSupabase, realtimeAuthReady } from "@/lib/supabase/client";
 import { formatEur } from "@/lib/format";
@@ -92,21 +94,22 @@ export function AuctionLive({
     if (before.ends_at && next.ends_at && new Date(next.ends_at) > new Date(before.ends_at) && before.status === "live") {
       setJustExtended(true);
       setTimeout(() => setJustExtended(false), 8000);
-      messages.push("A late bid added 2 minutes to the clock.");
     }
     if (userId && before.leading_bidder_id === userId && next.leading_bidder_id !== userId) {
       setWasOutbid(true);
       messages.unshift("You've been outbid.");
     }
     if (before.status !== next.status && next.status !== "live") {
-      messages.push(next.status === "sold" ? "The auction has ended. The car is sold." : "The auction has ended.");
+      // The server has settled it: say the result, and ask for fresh server data (the contact and payment parts of the page).
+      messages.push(userId && next.status === "sold" && next.leading_bidder_id === userId && next.sold_via !== "post_auction" ? "You won the auction" : "Auction ended");
+      if (!preview) router.refresh();
     }
     if (messages.length) setAnnouncement(messages.join(" "));
     if (next.price_hidden && !before.price_hidden) setBids((list) => bidsWithoutAmounts(list));
     prev.current = next;
     if (typeof next.watch_count === "number") setWatchCount(next.id, next.watch_count);
     setAuction(next);
-  }, [refreshBids, userId]);
+  }, [refreshBids, userId, preview, router]);
 
   const refetchAll = useCallback(async () => {
     const { data } = await supabase.from("auctions").select("*").eq("id", initialAuction.id).single<Auction>();
@@ -152,10 +155,11 @@ export function AuctionLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the server sends a new auction
   }, [initialAuction]);
 
-  // Signed out: Realtime doesn't send a closed auction (0038), so when the clock runs out the
-  // page asks the server again until it has closed (the result then shows without amounts).
+  // When the clock runs out the page asks the server again until the auction has closed. Signed out, Realtime doesn't
+  // send a closed auction (0038), so this is how the result arrives (without amounts); signed in it is the safety net
+  // for a missed update. The database closes auctions once a minute (DECISIONS.md point 45).
   useEffect(() => {
-    if (preview || userId || auction.status !== "live" || !auction.ends_at) return;
+    if (preview || auction.status !== "live" || !auction.ends_at || auction.paused_at) return;
     const endsAt = Date.parse(auction.ends_at);
     let tries = 0;
     let timer: ReturnType<typeof setTimeout>;
@@ -166,7 +170,7 @@ export function AuctionLive({
     };
     timer = setTimeout(check, Math.max(0, endsAt - Date.now()) + 3_000);
     return () => clearTimeout(timer);
-  }, [preview, userId, auction.status, auction.ends_at, router]);
+  }, [preview, auction.status, auction.ends_at, auction.paused_at, router]);
 
   // Returning from a 3-D Secure redirect: record the hold, then reopen the modal at
   // "Confirm your bid". If the bank said no, say so (nothing was held).
@@ -237,6 +241,10 @@ export function AuctionLive({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+      {preview ? null : <TimerAnnouncer endsAt={auction.ends_at} live={auction.status === "live" && !auction.paused_at && !auction.is_demo} initialNow={initialNow} />}
+      {userId && auction.status === "sold" && auction.leading_bidder_id === userId && auction.sold_via !== "post_auction" && !auction.price_hidden && !preview ? (
+        <WinConfetti auctionId={auction.id} userId={userId} />
+      ) : null}
 
       <StickyBidBar {...ui} />
 
