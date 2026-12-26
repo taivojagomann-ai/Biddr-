@@ -177,7 +177,7 @@ test.describe("the result, only after the server has settled it", () => {
     await expect(panel).toHaveAttribute("data-end-view", "won", { timeout: 20_000 });
     await expect(panel.getByText("You won!")).toBeVisible();
     await expect(panel.locator("[data-ring-tone]")).toHaveAttribute("data-ring-tone", "green");
-    await expect(panel.getByText("Buyer fee")).toBeVisible();
+    await expect(panel.getByText("Buyer fee", { exact: true })).toBeVisible();
     await expect(panel.getByRole("link", { name: "Pay buyer fee to see seller" })).toHaveAttribute("href", "/account/purchases");
     await expect(page.getByRole("status").filter({ hasText: "You won the auction" })).toHaveCount(1);
     await expect.poll(() => page.evaluate((k) => window.localStorage.getItem(k), confettiKey(a.id, winner.id))).toBe("1");

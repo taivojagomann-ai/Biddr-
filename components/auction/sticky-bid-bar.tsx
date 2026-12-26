@@ -20,7 +20,7 @@ import { PriceLocked } from "./price-locked";
 import { isClosedStatus, resultLabel, soldPrice } from "@/lib/price-visibility";
 
 /** Below the lg breakpoint (no sidebar), this bar pinned to the bottom of the viewport on the auction page. */
-export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, userId, preview = false, contact = null }: BidUiState) {
+export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash, initialNow, setAmount, userId, justExtended, preview = false, contact = null }: BidUiState) {
   const view = useEndView(auction, userId, initialNow, preview);
   // Past the end time the page treats the auction as over, even before the server has settled it (DECISIONS.md point 45).
   const live = auction.status === "live" && !auction.is_demo && !preview && view.kind !== "closed";
@@ -50,7 +50,11 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
           <div className="flex items-center gap-3">
             <EndRing view={view} size="sm" />
             <div aria-hidden={view.kind === "ring" ? true : undefined} className="min-w-0 flex-1">{words}</div>
-            {auction.price_hidden ? null : (
+            {auction.price_hidden ? (
+              <div className="min-w-0 text-right">
+                <PriceLocked blurClassName="text-lg font-black leading-tight" />
+              </div>
+            ) : (
               <div className={cn("min-w-0 text-right", flash && "animate-bid-flash")}>
                 <p className="text-xs text-mute">{won ? "Winning bid" : auction.status === "sold" ? "Sold for" : auction.current_bid ? "Current bid" : "Starting bid"}</p>
                 <p className="font-wide text-lg font-black leading-tight tabular">{formatEur(price)}</p>
@@ -87,6 +91,7 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
 
   return (
     <div data-sticky-bottom="bid" data-end-view={view.kind} className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel/95 pb-safe pt-3 backdrop-blur lg:hidden">
+      {justExtended ? <p className="container pb-2 text-xs font-semibold text-signal">A late bid added 2 minutes to the clock.</p> : null}
       <div className="container flex items-center gap-3">
         <div className={cn("min-w-0 flex-1 rounded-md", flash && "animate-bid-flash")}>
           {auction.price_hidden ? (
