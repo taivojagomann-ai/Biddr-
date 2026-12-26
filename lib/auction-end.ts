@@ -78,7 +78,7 @@ export function timerAnnouncement(prevMs: number | null, nextMs: number): string
 
 /**
  * What the bid panel and the phone bar show at the end of an auction:
- * - running: the usual "Time left" (more than 60 s left, or not a live auction at all: upcoming, paused, withdrawn, demo, preview);
+ * - running: the usual "Time left" (more than 60 s left, or not a live auction at all: upcoming, paused, withdrawn, preview);
  * - ring / red: the last minute, and the last 10 seconds;
  * - closed: the end time has passed, the server has not settled it yet ("Bidding closed", no bid button);
  * - won / result: only once the server has settled it (status sold, reserve not met, ended). The win state needs
@@ -102,9 +102,25 @@ export function endView(auction: ViewFields, userId: string | null, preview: boo
   }
   if (auction.status === "reserve_not_met") return { kind: "result", label: "Reserve not met" };
   if (auction.status === "ended") return { kind: "result", label: "Ended" };
-  if (auction.status !== "live" || auction.is_demo || auction.paused_at || !auction.ends_at) return { kind: "running" };
+  // Demo auctions count down like real ones (the ring and "Bidding closed" show); they just take no bids.
+  if (auction.status !== "live" || auction.paused_at || !auction.ends_at) return { kind: "running" };
   const phase = panelPhase(remainingMs);
   if (phase === "closed") return { kind: "closed" };
   if (phase === "normal") return { kind: "running" };
   return { kind: "ring", red: phase === "red", remaining: remainingMs, progress: ringProgress(remainingMs) };
+}
+
+/**
+ * A way to see the ring on a test site without waiting for an auction to end: `?endview=ring` (45 s left), `?endview=red`
+ * (7 s) or `?endview=closed` on an auction page, optionally with `&seconds=30`. The countdown then runs from that many
+ * seconds. Only on staging and development builds (never when `production` is true), and only for a live auction;
+ * it changes what is shown, nothing else (no bid is affected). Returns the seconds to count down from, 0 for closed, or null.
+ */
+export function endViewPreview(value: string | null, seconds: string | null, production: boolean): number | null {
+  if (production) return null;
+  const given = seconds && /^\d{1,2}$/.test(seconds) ? Math.min(59, Number(seconds)) : null;
+  if (value === "ring") return given ?? 45;
+  if (value === "red") return Math.min(10, given ?? 7);
+  if (value === "closed") return 0;
+  return null;
 }

@@ -71,8 +71,8 @@ export function StickyBidBar({ auction, onPlaceBid, isLeading, wasOutbid, flash,
                   </Link>
                 </Button>
               ) : null}
-              <Button size="lg" className="h-12 flex-1" disabled={isLeading} onClick={() => { setAmount(minNextBid(auction)); onPlaceBid(); }}>
-                {isLeading ? "Leading" : "Place bid"}
+              <Button size="lg" className="h-12 flex-1" disabled={isLeading || auction.is_demo} onClick={() => { setAmount(minNextBid(auction)); onPlaceBid(); }}>
+                {auction.is_demo ? "Demo only" : isLeading ? "Leading" : "Place bid"}
               </Button>
             </div>
           ) : won ? (
