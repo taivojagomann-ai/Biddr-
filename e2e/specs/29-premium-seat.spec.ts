@@ -350,17 +350,17 @@ test.describe("premium seat", () => {
   });
 
   test("the seat is taken between starting and paying: refunded once, with a credit note and a refund receipt", async ({ page, context, request }) => {
-    await setSettings(29, 1);
+    await setSettings(29, 50);
     const seller = await createUser({ role: "seller" });
     const other = await createUser({ role: "seller" });
     const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
     const b = await createAuction({ seller: other, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
     await signIn(context, seller);
     const pi = await startIntent(page, a.id);
-    // Meanwhile somebody else buys the only place.
+    // Meanwhile somebody else buys the last place (earlier tests' seats count too, so the limit is set from the count).
+    await setSettings(29, (await activePaid()) + 1);
     await signIn(context, other);
     await buySeat(page, b.id);
-    expect(await activePaid()).toBe(1);
     await signIn(context, seller);
     markPaidInBrowser(pi);
     const done = await page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } });
