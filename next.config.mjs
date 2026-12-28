@@ -17,6 +17,7 @@ const nextConfig = {
     outputFileTracingIncludes: {
       "/admin/demo-data": ["./lib/demo/photos/**/*"],
       "/api/invoices/[id]": ["./lib/invoice/fonts/**/*"],
+      "/api/receipts/[id]": ["./lib/invoice/fonts/**/*"],
       // The winner's "premium paid" email attaches the invoice PDF.
       "/api/email/send": ["./lib/invoice/fonts/**/*"],
       // The support assistant reads Biddr's content (legal drafts, FAQ, How it works, rules).

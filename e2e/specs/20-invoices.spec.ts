@@ -2,9 +2,10 @@
 // BID-<year>-00001 without gaps, VAT included at the rate of the car's country, a
 // snapshot that can't be changed, the PDF for the winner (and nobody else), a credit
 // note after a refund, issuing missed invoices later, and the admin's list and CSV.
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
 import { createUser, service } from "../support/factory";
+import { APP_URL } from "../support/env";
 import { payment, settle, soldAuction } from "../support/premium";
 import { userDb } from "../support/supabase";
 
@@ -209,5 +210,66 @@ test.describe("admin", () => {
 
   test("the CSV is for admins only", async ({ request }) => {
     expect((await request.get("/api/admin/invoices")).status()).toBe(404);
+  });
+});
+
+// DECISIONS.md point 49: the invoice, credit note and receipt PDFs use the website's font (Archivo; Archivo Expanded
+// ExtraBold for the wordmark, title and grand total), with Liberation Sans only for characters Archivo lacks.
+test.describe("the PDFs' fonts", () => {
+  test.skip(({ isMobile }) => isMobile, "no screen involved: runs once");
+
+  /** The fonts a PDF embeds (the base font names). */
+  const fontNames = (pdf: PDFDocument) => {
+    const names: string[] = [];
+    for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
+      if (obj instanceof PDFDict && obj.get(PDFName.of("Type")) === PDFName.of("Font") && obj.get(PDFName.of("BaseFont"))) {
+        names.push(String(obj.get(PDFName.of("BaseFont"))));
+      }
+    }
+    return names;
+  };
+  const has = (names: string[], part: string) => names.some((n) => n.includes(part));
+
+  async function openBoth(page: import("@playwright/test").Page, context: import("@playwright/test").BrowserContext, request: import("@playwright/test").APIRequestContext, name: string, title: string) {
+    const s = await soldAuction(120_000, "ok");
+    await service().from("profiles").update({ full_name: name }).eq("id", s.winner.id);
+    await service().from("auctions").update({ title }).eq("id", s.auctionId);
+    await settle(request);
+    const [inv] = await invoicesFor(s.paymentId);
+    expect(inv!.details.buyer.name).toBe(name);
+    const { data: receipt } = await service().from("receipts").select("id").eq("buyer_payment_id", s.paymentId).single();
+    await signIn(context, s.winner);
+    const open = async (path: string) => {
+      const res = await page.request.get(`${APP_URL}${path}`);
+      expect(res.status(), path).toBe(200);
+      return PDFDocument.load(await res.body());
+    };
+    return { invoice: await open(`/api/invoices/${inv!.id}`), receipt: await open(`/api/receipts/${receipt!.id}`) };
+  }
+
+  test("Estonian, Finnish, German and Dutch letters, a very long name and a very long title render in Archivo, on A4, without errors", async ({ page, context, request }) => {
+    const name = "Õie-Ülle Šmidt-Žukovskaja Öhlenschläger-Åkerström Strauß van der Wijk-Ĳsselmeer, Hendrik-Jaan Mägi von Tuulemaa-Õunapuu";
+    const title = "1963 Mercedes-Benz 300 SL Roadster Gullwing Sondermodell, Südtirol-Edition ÕÄÖÜ õäöü Škoda Žižkov Łódź Ćwiek – restored 2019 by Ĳ";
+    const { invoice, receipt } = await openBoth(page, context, request, name, title);
+    for (const pdf of [invoice, receipt]) {
+      const names = fontNames(pdf);
+      expect(has(names, "Archivo-Regular"), names.join()).toBe(true);
+      expect(has(names, "Archivo-Bold"), names.join()).toBe(true);
+      expect(has(names, "ArchivoExpanded-ExtraBold"), names.join()).toBe(true);
+      expect(has(names, "Liberation"), "every letter is in Archivo, so the fallback isn't embedded").toBe(false);
+      expect(pdf.getPageCount()).toBeLessThanOrEqual(2);
+      for (const p of pdf.getPages()) expect(p.getSize()).toEqual({ width: 595.28, height: 841.89 });
+    }
+    expect(invoice.getTitle()).toMatch(/^Invoice BID-/);
+    expect(receipt.getTitle()).toMatch(/^Receipt R-/);
+  });
+
+  test("a name in a script Archivo lacks (Cyrillic, Greek) falls back to Liberation Sans instead of blanks", async ({ page, context, request }) => {
+    const { invoice, receipt } = await openBoth(page, context, request, "Жанна Щербакова Λάμπρος Παπαδόπουλος", "1987 Lada Niva Жигули");
+    for (const pdf of [invoice, receipt]) {
+      const names = fontNames(pdf);
+      expect(has(names, "Archivo-Regular")).toBe(true);
+      expect(has(names, "Liberation"), names.join()).toBe(true);
+    }
   });
 });
