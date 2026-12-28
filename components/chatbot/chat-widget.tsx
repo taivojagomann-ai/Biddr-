@@ -41,7 +41,7 @@ type Line = { role: "user" | "assistant"; text: string; error?: boolean };
 /** The gap kept between the Help button and whatever it sits above (the footer, a sticky bar), in px. */
 const HELP_GAP = 16;
 /** The button's resting distance from the bottom edge: the gap plus the bottom safe-area inset (iPhone home indicator). */
-const HELP_BASE = `calc(${HELP_GAP}px + env(safe-area-inset-bottom))`;
+const HELP_BASE = `calc(${HELP_GAP}px + var(--safe-bottom))`;
 /** Only for changes that aren't caused by scrolling (a sticky bar appearing, a resize): a transition on the scroll-driven offset would lag behind the finger. */
 const HELP_EASE = "transform 200ms ease-out";
 
@@ -252,7 +252,7 @@ export function ChatWidget({
             transform: `translateY(calc(-1 * max(0px, var(--help-need, 0px) - ${HELP_BASE})))`,
             willChange: "transform",
           }}
-          className="fixed right-4 z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
+          className="fixed right-safe z-40 grid size-14 place-items-center rounded-full border border-field bg-signal text-asphalt shadow-lg hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chalk focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt"
         >
           <MessageCircleQuestion aria-hidden className="size-6" />
         </button>

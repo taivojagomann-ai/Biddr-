@@ -27,6 +27,15 @@
     color-scheme: dark;
   }
 
+  :root {
+    /* iPhone notch / Dynamic Island / home indicator, and Android cutouts (viewport-fit=cover is set in app/layout.tsx).
+       0 on desktop and on phones without cutouts. Use the safe-* utilities below, or these in arbitrary values. */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+
   html {
     background: #0A0A0B;
     /* Keep focused elements clear of the sticky header (WCAG 2.4.11). */
@@ -34,12 +43,12 @@
   }
   /* ...and of the sticky bottom bars on small screens. */
   @media (max-width: 1023.98px) {
-    html:has([data-sticky-bottom="bid"]) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
-    body:has([data-sticky-bottom="bid"]) { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    html:has([data-sticky-bottom="bid"]) { scroll-padding-bottom: calc(6rem + var(--safe-bottom)); }
+    body:has([data-sticky-bottom="bid"]) { padding-bottom: calc(5.5rem + var(--safe-bottom)); }
   }
   @media (max-width: 767.98px) {
-    html:has([data-sticky-bottom="sell"]) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
-    body:has([data-sticky-bottom="sell"]) { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+    html:has([data-sticky-bottom="sell"]) { scroll-padding-bottom: calc(6rem + var(--safe-bottom)); }
+    body:has([data-sticky-bottom="sell"]) { padding-bottom: calc(5.5rem + var(--safe-bottom)); }
   }
   body {
     @apply bg-asphalt text-chalk antialiased;
@@ -83,5 +92,18 @@
   .font-wide { font-stretch: 125%; font-variation-settings: "wdth" 125; }
   .font-narrow { font-stretch: 85%; font-variation-settings: "wdth" 85; }
   .tabular { font-variant-numeric: tabular-nums; }
-  .pb-safe { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  /* Safe-area utilities (DECISIONS.md point 48). Backgrounds may reach the screen edge; content is inset.
+     px-safe / pl-safe / pr-safe: at least the usual 1rem, or the notch side if that is larger.
+     pt-safe / pb-inset: exactly the inset (for fixed top / bottom bars that already have their own padding).
+     pb-safe: at least 0.75rem, or the home-indicator height (bottom bars). */
+  .px-safe { padding-left: max(1rem, var(--safe-left)); padding-right: max(1rem, var(--safe-right)); }
+  .pl-safe { padding-left: max(1rem, var(--safe-left)); }
+  .pr-safe { padding-right: max(1rem, var(--safe-right)); }
+  .pt-safe { padding-top: var(--safe-top); }
+  .pb-inset { padding-bottom: var(--safe-bottom); }
+  .pb-safe { padding-bottom: max(0.75rem, var(--safe-bottom)); }
+  .right-safe { right: max(1rem, var(--safe-right)); }
+  .left-safe { left: max(1rem, var(--safe-left)); }
+  /* Page containers: the 1rem side padding grows to clear a landscape notch. */
+  .container { padding-left: max(1rem, var(--safe-left)); padding-right: max(1rem, var(--safe-right)); }
 }

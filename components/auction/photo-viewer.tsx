@@ -324,10 +324,10 @@ export function PhotoViewer({
           }}
           className="fixed inset-0 z-[60] flex flex-col bg-black text-white outline-none"
           style={{
-            paddingTop: "env(safe-area-inset-top)",
-            paddingBottom: "env(safe-area-inset-bottom)",
-            paddingLeft: "env(safe-area-inset-left)",
-            paddingRight: "env(safe-area-inset-right)",
+            paddingTop: "var(--safe-top)",
+            paddingBottom: "var(--safe-bottom)",
+            paddingLeft: "var(--safe-left)",
+            paddingRight: "var(--safe-right)",
           }}
         >
           <DialogPrimitive.Title className="sr-only">Photos of {carTitle}</DialogPrimitive.Title>

@@ -261,7 +261,7 @@ export function ChallengeCamera({
                 {camera?.guide}. The code {code} must be readable.
               </p>
             </div>
-            <div className="flex items-center justify-center gap-3 bg-black p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-center gap-3 bg-black p-4 pb-[max(1rem,var(--safe-bottom))]">
               <DialogPrimitive.Close asChild>
                 <Button type="button" variant="outline" className="min-h-12 border-white/60 text-white">
                   <X aria-hidden />

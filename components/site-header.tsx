@@ -49,7 +49,7 @@ export async function SiteHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-asphalt/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-asphalt/90 pt-safe backdrop-blur">
       <div className="container relative flex h-14 items-center justify-between gap-2">
         <Link href="/" className="inline-flex min-h-10 items-center font-wide text-lg font-extrabold tracking-tight">
           Biddr<span className="text-signal">.</span>
