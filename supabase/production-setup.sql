@@ -5298,7 +5298,13 @@ create table if not exists public.premium_seat_purchases (
 create index if not exists premium_seat_purchases_auction_idx on public.premium_seat_purchases (auction_id, created_at desc);
 create index if not exists premium_seat_purchases_status_idx on public.premium_seat_purchases (status, paid_at desc);
 -- One paid seat per auction.
-create unique index if not exists premium_seat_purchases_one_paid on public.premium_seat_purchases (auction_id) where status = 'paid';
+-- (Migration 0056 replaces this index with one that covers only active seats; on a re-run the old one is not made again.)
+do $$
+begin
+  if to_regclass('public.premium_seat_purchases_one_active_paid') is null then
+    create unique index if not exists premium_seat_purchases_one_paid on public.premium_seat_purchases (auction_id) where status = 'paid';
+  end if;
+end $$;
 
 drop trigger if exists premium_seat_purchases_touch on public.premium_seat_purchases;
 create trigger premium_seat_purchases_touch before update on public.premium_seat_purchases
