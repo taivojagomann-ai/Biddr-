@@ -110,7 +110,7 @@ export function CookieConsent({ analyticsOff = false, legalLinks = true }: { ana
     <section
       aria-labelledby="cookie-heading"
       data-cookie-banner
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-panel pb-inset shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
     >
       <div className="container flex flex-col gap-4 py-4 md:flex-row md:items-center md:justify-between">
         <div className="max-w-2xl text-sm">

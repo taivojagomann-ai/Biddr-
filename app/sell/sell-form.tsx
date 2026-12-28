@@ -755,7 +755,7 @@ export function SellForm({
             </p>
           ) : null}
 
-          <div data-sticky-bottom="sell" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-asphalt/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:static md:mt-10 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <div data-sticky-bottom="sell" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-asphalt/95 px-safe pb-safe pt-3 backdrop-blur md:static md:mt-10 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <div className="mx-auto flex max-w-3xl gap-3 md:justify-between">
               <Button
                 type="button"

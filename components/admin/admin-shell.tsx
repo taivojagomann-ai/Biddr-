@@ -120,8 +120,8 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
       >
         Skip to page content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-asphalt">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 lg:h-14 lg:flex-nowrap lg:py-0">
+      <header className="sticky top-0 z-40 border-b border-line bg-asphalt pt-safe">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-safe py-2 lg:h-14 lg:flex-nowrap lg:py-0">
           <button
             ref={menuButton}
             type="button"
@@ -177,7 +177,7 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
               e.preventDefault();
               menuButton.current?.focus();
             }}
-            className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col border-r border-line bg-panel shadow-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-left lg:hidden"
+            className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col pl-[var(--safe-left)] pt-safe pb-inset border-r border-line bg-panel shadow-2xl data-[state=open]:animate-in data-[state=open]:slide-in-from-left lg:hidden"
           >
             <div className="flex items-center justify-between border-b border-line px-4 py-2">
               <DialogPrimitive.Title className="font-wide text-lg font-extrabold">
