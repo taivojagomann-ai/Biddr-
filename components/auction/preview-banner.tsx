@@ -57,7 +57,7 @@ export const PreviewBanner = forwardRef<
         sticky ? "sticky z-30" : "rounded-md border-x",
       )}
     >
-      <div className={cn("flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4", sticky ? "container" : "px-4")}>
+      <div className={cn("flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4", sticky ? "container" : "px-safe")}>
         <div className="flex min-w-0 items-start gap-2">
           <Eye aria-hidden className="mt-0.5 size-4 shrink-0 text-signal" />
           <div className="min-w-0">

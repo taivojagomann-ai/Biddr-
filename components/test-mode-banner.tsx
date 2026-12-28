@@ -10,7 +10,7 @@ export function TestModeBanner() {
   const stripeTest = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_test_");
   if (isProduction() && !stripeTest) return null;
   return (
-    <div className="bg-signal px-4 py-1.5 text-center text-xs font-semibold text-asphalt sm:text-sm">
+    <div className="bg-signal px-safe py-1.5 text-center text-xs font-semibold text-asphalt sm:text-sm">
       <p>Test environment – payments are not real</p>
     </div>
   );

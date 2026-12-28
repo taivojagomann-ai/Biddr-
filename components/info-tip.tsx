@@ -128,7 +128,7 @@ export function InfoTip({ topic, className }: { topic: HelpTopic; className?: st
               className={cn(
                 "z-[70] block border border-line bg-panel text-left text-sm text-chalk shadow-2xl outline-none",
                 // Phones: bottom sheet. From 640px: popover placed next to the button.
-                "fixed inset-x-0 bottom-0 rounded-t-xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4",
+                "fixed inset-x-0 bottom-0 rounded-t-xl px-safe pb-[max(1rem,var(--safe-bottom))] pt-4",
                 "sm:inset-x-auto sm:bottom-auto sm:rounded-lg sm:p-4",
                 !pos && "sm:invisible",
               )}

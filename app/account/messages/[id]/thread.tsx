@@ -385,7 +385,7 @@ export function Thread({
               e.preventDefault();
               void send();
             }}
-            className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t border-line bg-asphalt px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0"
+            className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t border-line bg-asphalt px-4 pb-[max(0.75rem,var(--safe-bottom))] pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0"
           >
             <label htmlFor="message-body" className="block text-sm font-semibold">
               Message

@@ -23,7 +23,7 @@ export function PrelaunchShell({ children }: { children: React.ReactNode }) {
       <div id="content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </div>
-      <footer className="border-t border-line pb-[env(safe-area-inset-bottom)]">
+      <footer className="border-t border-line pb-inset">
         <div className="container flex items-center justify-between gap-4 py-3 text-sm">
           {logo}
           {analyticsConfigured() ? (
