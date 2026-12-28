@@ -25,7 +25,7 @@ const TYPES: readonly NotificationType[] = [
   "viewing_update", "conversation_reported", "messaging_unblocked",
   "identity_required", "identity_verified", "listing_on_hold", "listing_needs_check",
   "receipt_ready", "listing_edited",
-  "premium_seat_paid", "premium_seat_refunded", "premium_seat_available",
+  "premium_seat_paid", "premium_seat_refunded", "premium_seat_available", "premium_seat_problem",
   "post_auction_opened", "post_auction_turn", "post_auction_offer", "post_auction_accepted", "post_auction_declined", "post_auction_expiring", "post_auction_turn_passed", "post_auction_turn_ended", "post_auction_closed",
   "support_handover", "support_message", "support_reply", "chatbot_budget",
   "business_submitted", "business_checked", "business_needs_changes",
@@ -273,6 +273,15 @@ export function notificationCopy(n: NotificationRow, tz = "UTC"): NotificationCo
       return withTitle(
         "We couldn't renew your card hold. Your bids stay, but you can't bid again on this car until you add a card. Open the car to do it.",
       );
+    case "premium_seat_problem": {
+      const cents = num(n.data.amount_cents);
+      const amount = cents !== null ? ` (${formatEur(cents / 100)})` : "";
+      return titled(
+        n.data.failed
+          ? `A premium seat payment${amount} couldn't be refunded automatically and needs you: ${str(n.data.payment_intent) ?? "see Stripe"}.`
+          : `A premium seat payment${amount} was refunded automatically because the seat couldn't be given: ${str(n.data.reason) ?? "see the admin log"}`,
+      );
+    }
     case "chatbot_budget": {
       const spent = num(n.data.spent);
       const budget = num(n.data.budget);
@@ -435,6 +444,8 @@ export function notificationHref(n: NotificationRow): string {
       return str(n.data.thread_id) ? `/admin/messages/support/${str(n.data.thread_id)}` : "/admin/messages?tab=support";
     case "support_reply":
       return str(n.data.thread_id) ? `/account/messages/support/${str(n.data.thread_id)}` : "/account/messages";
+    case "premium_seat_problem":
+      return "/admin/premium-seats";
     case "chatbot_budget":
       return "/admin#assistant";
     case "business_submitted":

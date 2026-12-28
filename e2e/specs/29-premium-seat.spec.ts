@@ -9,6 +9,8 @@ import { test, expect, signIn, expectAccessible } from "../support/fixtures";
 import { createAuction, createUser, getAuction, iso, notificationsFor, service, setAuction, DAY, HOUR, type TestUser } from "../support/factory";
 import { SEAT_MESSAGES, seatPaymentError } from "../../lib/premium-seat-messages";
 import { markPaidInBrowser } from "../support/premium";
+import { sendWebhook } from "../support/stripe";
+import { existsSync, readFileSync } from "node:fs";
 
 test.describe.configure({ mode: "serial" });
 test.skip(({ isMobile }) => isMobile, "payments and settings: runs once (the dialog is checked on desktop)");
@@ -44,6 +46,23 @@ async function buySeat(page: Page, auctionId: string): Promise<string> {
   expect(done.status()).toBe(200);
   expect(await done.json()).toEqual({ status: "paid" });
   return pi;
+}
+
+/** Starts a payment as the signed-in seller; returns the PaymentIntent (not paid yet). */
+async function startIntent(page: Page, auctionId: string): Promise<string> {
+  const intent = await page.request.post("/api/premium-seat/intent", { data: { auctionId } });
+  expect(intent.status()).toBe(200);
+  return ((await intent.json()) as { clientSecret: string }).clientSecret.replace(/_secret_.*$/, "");
+}
+
+/** How many refunds the Stripe simulator made for this payment. */
+function refundsMade(pi: string): number {
+  const file = "e2e/.state/stripe-sim-seat-refunds.json";
+  return existsSync(file) ? ((JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown[]>)[pi]?.length ?? 0) : 0;
+}
+
+function webhookObject(pi: string, auctionId: string, sellerId: string, purchaseId: string | null) {
+  return { id: pi, object: "payment_intent", status: "succeeded", amount: 2900, currency: "eur", metadata: { kind: "premium_seat", auction_id: auctionId, user_id: sellerId, ...(purchaseId ? { purchase_id: purchaseId } : {}) } };
 }
 
 async function purchaseOf(auctionId: string) {
@@ -282,5 +301,95 @@ test.describe("premium seat", () => {
     expect(seatPaymentError({ type: "validation_error", message: "Your card number is incomplete." })).toBe("Your card number is incomplete.");
     expect(seatPaymentError({ type: "api_connection_error", message: "Network error" })).not.toMatch(/declined/);
     expect(seatPaymentError({ type: "invalid_request_error" })).not.toMatch(/declined/);
+  });
+  test("the purchase row is gone when the payment succeeds: refunded on its own, once, the seller is told how much, the admins are told", async ({ page, context, request }) => {
+    await setSettings(29, 50);
+    const seller = await createUser({ role: "seller" });
+    const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await signIn(context, seller);
+    const pi = await startIntent(page, a.id);
+    const { data: row } = await service().from("premium_seat_purchases").select("id").eq("payment_intent_id", pi).single();
+    // Someone deletes the row while the payment form is open.
+    await service().from("premium_seat_purchases").delete().eq("id", row!.id);
+    markPaidInBrowser(pi);
+    // The browser's confirm and two webhooks arrive at the same time.
+    const [one, two, hook1, hook2] = await Promise.all([
+      page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } }),
+      page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } }),
+      sendWebhook(request, "payment_intent.succeeded", webhookObject(pi, a.id, seller.id, row!.id)),
+      sendWebhook(request, "payment_intent.succeeded", webhookObject(pi, a.id, seller.id, row!.id)),
+    ]);
+    for (const r of [one, two]) {
+      expect(r.status()).toBe(200);
+      expect(await r.json()).toEqual({ status: "refunded", amountEur: 29 });
+    }
+    expect([hook1.res.status(), hook2.res.status()]).toEqual([200, 200]);
+    // Exactly one refund, no seat, a log entry and a notification for the admins.
+    expect(refundsMade(pi)).toBe(1);
+    const again = await sendWebhook(request, "payment_intent.succeeded", webhookObject(pi, a.id, seller.id, row!.id));
+    expect(again.res.status()).toBe(200);
+    expect(refundsMade(pi)).toBe(1);
+    expect((await getAuction(a.id)).premium_seat_until).toBeNull();
+    const { data: logs } = await service().from("admin_actions").select("action, details").eq("action", "premium_seat.auto_refund");
+    expect((logs ?? []).filter((l) => (l.details as { payment_intent?: string }).payment_intent === pi).length).toBeGreaterThanOrEqual(1);
+    const { data: alerts } = await service().from("notifications").select("data").eq("type", "premium_seat_problem");
+    expect((alerts ?? []).some((n) => (n.data as { payment_intent?: string }).payment_intent === pi)).toBe(true);
+  });
+
+  test("the webhook alone is enough: no browser, no purchase row → refunded", async ({ page, context, request }) => {
+    await setSettings(29, 50);
+    const seller = await createUser({ role: "seller" });
+    const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await signIn(context, seller);
+    const pi = await startIntent(page, a.id);
+    await service().from("premium_seat_purchases").delete().eq("payment_intent_id", pi);
+    markPaidInBrowser(pi);
+    const hook = await sendWebhook(request, "payment_intent.succeeded", webhookObject(pi, a.id, seller.id, null));
+    expect(hook.res.status()).toBe(200);
+    expect(refundsMade(pi)).toBe(1);
+  });
+
+  test("the seat is taken between starting and paying: refunded once, with a credit note and a refund receipt", async ({ page, context, request }) => {
+    await setSettings(29, 1);
+    const seller = await createUser({ role: "seller" });
+    const other = await createUser({ role: "seller" });
+    const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    const b = await createAuction({ seller: other, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await signIn(context, seller);
+    const pi = await startIntent(page, a.id);
+    // Meanwhile somebody else buys the only place.
+    await signIn(context, other);
+    await buySeat(page, b.id);
+    expect(await activePaid()).toBe(1);
+    await signIn(context, seller);
+    markPaidInBrowser(pi);
+    const done = await page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } });
+    expect(await done.json()).toEqual({ status: "refunded", amountEur: 29 });
+    const hook = await sendWebhook(request, "payment_intent.succeeded", webhookObject(pi, a.id, seller.id, null));
+    expect(hook.res.status()).toBe(200);
+    expect(refundsMade(pi)).toBe(1);
+    const p = await purchaseOf(a.id);
+    expect(p.status).toBe("refunded");
+    const docs = await documentsOf(p.id);
+    expect(docs.invoices.map((i) => i.kind).sort()).toEqual(["credit_note", "invoice"]);
+    expect(docs.receipts.map((r) => r.type).sort()).toEqual(["payment", "refund"]);
+    expect((await getAuction(a.id)).premium_seat_until).toBeNull();
+    await setSettings(29, 50);
+  });
+
+  test("a new seat can be bought after the earlier one expired (one ACTIVE paid seat per auction)", async ({ page, context }) => {
+    await setSettings(29, 50);
+    const seller = await createUser({ role: "seller" });
+    const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await signIn(context, seller);
+    await buySeat(page, a.id);
+    // The seat lapses (the seller relisted the car, or it simply ended).
+    await setAuction(a.id, { premium_seat_until: iso(-HOUR) });
+    const second = await buySeat(page, a.id);
+    const { data: purchases } = await service().from("premium_seat_purchases").select("status, expired_at, payment_intent_id").eq("auction_id", a.id);
+    expect(purchases?.filter((p) => p.status === "paid")).toHaveLength(2);
+    expect(purchases?.filter((p) => p.status === "paid" && p.expired_at === null).map((p) => p.payment_intent_id)).toEqual([second]);
+    expect((await getAuction(a.id)).premium_seat_until).not.toBeNull();
+    expect(refundsMade(second)).toBe(0);
   });
 });
