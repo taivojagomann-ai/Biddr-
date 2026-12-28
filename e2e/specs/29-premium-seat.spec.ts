@@ -6,7 +6,8 @@
 // admin removes the seat; after going live only by hand.
 import type { BrowserContext, Page } from "@playwright/test";
 import { test, expect, signIn, expectAccessible } from "../support/fixtures";
-import { createAuction, createUser, getAuction, iso, notificationsFor, service, DAY, HOUR, type TestUser } from "../support/factory";
+import { createAuction, createUser, getAuction, iso, notificationsFor, service, setAuction, DAY, HOUR, type TestUser } from "../support/factory";
+import { SEAT_MESSAGES, seatPaymentError } from "../../lib/premium-seat-messages";
 import { markPaidInBrowser } from "../support/premium";
 
 test.describe.configure({ mode: "serial" });
@@ -124,7 +125,7 @@ test.describe("premium seat", () => {
     await expect(row.locator('[data-feature-state="full"]')).toContainText("All featured places are taken right now.");
     const refused = await page.request.post("/api/premium-seat/intent", { data: { auctionId: a.id } });
     expect(refused.status()).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: "All featured places are taken right now.", full: true });
+    expect(await refused.json()).toMatchObject({ error: SEAT_MESSAGES.full, full: true });
     await row.getByRole("button", { name: `Notify me when a place frees up: ${a.title}` }).click();
     await expect(row.getByText("We'll notify you when a place frees up.")).toBeVisible();
     const { data: waiting } = await service().from("premium_seat_waitlist").select("seller_id, notified_at").eq("auction_id", a.id).single();
@@ -204,10 +205,82 @@ test.describe("premium seat", () => {
     await expect(offer).toContainText('labelled "Featured"');
     const refused = await page.request.post("/api/premium-seat/intent", { data: { auctionId: draft.id } });
     expect(refused.status()).toBe(409);
-    expect(await refused.json()).toMatchObject({ error: "Only a scheduled or live auction can be featured." });
+    expect(await refused.json()).toMatchObject({ error: SEAT_MESSAGES.notAvailable });
     const upcoming = await createAuction({ seller, status: "upcoming", startsAt: iso(HOUR), endsAt: iso(DAY) });
     await page.goto("/account/listings");
     await expect(page.getByRole("button", { name: `Feature this car: ${upcoming.title}` })).toBeVisible();
     await expect(page.getByRole("button", { name: `Feature this car: ${draft.title}` })).toHaveCount(0);
+  });
+
+  test("the messages, one per reason and shown before the card is charged: already featured (with the date), not scheduled or live, all places taken, ends too soon", async ({ page, context }) => {
+    await setSettings(29, 50);
+    const seller = await createUser({ role: "seller" });
+    await signIn(context, seller);
+    const intent = async (auctionId: string) => {
+      const res = await page.request.post("/api/premium-seat/intent", { data: { auctionId } });
+      return { status: res.status(), body: (await res.json()) as { error?: string; full?: boolean; clientSecret?: string } };
+    };
+
+    // Already featured: the message names the date the seat lasts until.
+    const featured = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await buySeat(page, featured.id);
+    const until = (await getAuction<{ premium_seat_until: string }>(featured.id)).premium_seat_until;
+    const again = await intent(featured.id);
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe(SEAT_MESSAGES.featured(until));
+    expect(again.body.error).toMatch(/^This car is already featured until \d{1,2} \w+ \d{4}\.$/);
+
+    // Not scheduled or live: a draft, and an auction whose end time has passed.
+    const draft = await createAuction({ seller, status: "draft" });
+    expect((await intent(draft.id)).body.error).toBe("Only a scheduled or live auction can be featured.");
+    const over = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(-HOUR) });
+    expect((await intent(over.id)).body.error).toBe("Only a scheduled or live auction can be featured.");
+
+    // Less than an hour left: too soon, with no waitlist offered; with an hour and a bit left it can be bought.
+    const soon = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(30 * 60_000) });
+    const tooSoon = await intent(soon.id);
+    expect(tooSoon.status).toBe(409);
+    expect(tooSoon.body).toEqual({ error: "This auction ends too soon to be featured.", full: false });
+    await page.goto("/account/listings");
+    const row = page.locator("li", { has: page.locator(`a[href="/auctions/${soon.id}"]`) }).first();
+    await expect(row.locator('[data-feature-state="too_soon"]')).toContainText("This auction ends too soon to be featured.");
+    await expect(row.getByRole("button", { name: /Feature this car/ })).toHaveCount(0);
+    const enough = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(HOUR + 5 * 60_000) });
+    expect((await intent(enough.id)).status).toBe(200);
+
+    // All places taken: the waitlist message (an auction that ends too soon still gets "too soon", not the waitlist).
+    const waiting = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await setSettings(29, Math.max(1, await activePaid()));
+    expect(await intent(waiting.id)).toEqual({ status: 409, body: { error: "All featured places are taken right now. Join the waitlist and we'll tell you when one frees up.", full: true } });
+    expect((await intent(soon.id)).body.error).toBe("This auction ends too soon to be featured.");
+    await setSettings(29, 50);
+  });
+
+  test("a payment that can't give the seat is refunded and says how much; a card error says declined, other errors don't", async ({ page, context }) => {
+    await setSettings(29, 50);
+    const seller = await createUser({ role: "seller" });
+    const a = await createAuction({ seller, startsAt: iso(-DAY), endsAt: iso(2 * DAY) });
+    await signIn(context, seller);
+    const intent = await page.request.post("/api/premium-seat/intent", { data: { auctionId: a.id } });
+    const { clientSecret } = (await intent.json()) as { clientSecret: string };
+    const pi = clientSecret.replace(/_secret_.*$/, "");
+    // The auction ends while the seller is paying: the payment goes through, the seat can't be given.
+    await setAuction(a.id, { ends_at: iso(-1000) });
+    markPaidInBrowser(pi);
+    const done = await page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } });
+    expect(done.status()).toBe(200);
+    expect(await done.json()).toEqual({ status: "refunded", amountEur: 29 });
+    expect((await purchaseOf(a.id)).status).toBe("refunded");
+    // Confirming again (the webhook got there first, or a reload) gives the same answer instead of an error.
+    const twice = await page.request.post("/api/premium-seat/confirm", { data: { paymentIntentId: pi } });
+    expect(await twice.json()).toEqual({ status: "refunded", amountEur: 29 });
+
+    expect(SEAT_MESSAGES.refunded(29)).toBe("We couldn't feature this car, so we've refunded €29 to your card.");
+    expect(SEAT_MESSAGES.refunded(29.5)).toBe("We couldn't feature this car, so we've refunded €29.50 to your card.");
+    // Stripe's real card errors say declined; a typo in the card number keeps Stripe's own words; the rest is a connection problem.
+    expect(seatPaymentError({ type: "card_error", message: "Your card has insufficient funds." })).toBe("Your card was declined. Try another card.");
+    expect(seatPaymentError({ type: "validation_error", message: "Your card number is incomplete." })).toBe("Your card number is incomplete.");
+    expect(seatPaymentError({ type: "api_connection_error", message: "Network error" })).not.toMatch(/declined/);
+    expect(seatPaymentError({ type: "invalid_request_error" })).not.toMatch(/declined/);
   });
 });

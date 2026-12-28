@@ -8,6 +8,7 @@ import { splitVat, vatRateFor } from "@/lib/invoice/vat";
 import { getBusinessProfile } from "@/lib/business-profile";
 import { vatCountry } from "@/lib/vies";
 import { cardOf, storeAndNotify, type ReceiptCharge, type ReceiptDetails, type ReceiptRow } from "@/lib/receipts/issue";
+import { SEAT_MESSAGES, SEAT_MIN_REMAINING_MS } from "@/lib/premium-seat-messages";
 import { stripe } from "@/lib/stripe";
 
 /**
@@ -25,7 +26,6 @@ export const SEAT_DEFAULTS = { priceEur: 29, limit: 5 } as const;
 export const SEAT_DESCRIPTION = "Premium seat: featured on Biddr's home page, labelled \"Featured\", until the auction ends";
 export const SEAT_REFUND_RULES =
   "If you withdraw the auction before it goes live, or Biddr removes the seat, you get your money back automatically. Once the auction has gone live there's no automatic refund.";
-export const SEATS_FULL = "All featured places are taken right now";
 
 export interface SeatPurchase {
   id: string;
@@ -86,8 +86,10 @@ export async function seatOffer(
   if (!a || a.seller_id !== sellerId) return { state: "not_eligible", priceEur: settings.priceEur, reason: "This listing isn't yours." };
   if (a.premium_seat_until && Date.parse(a.premium_seat_until) > Date.now()) return { state: "featured", priceEur: settings.priceEur, until: a.premium_seat_until };
   if ((a.status !== "upcoming" && a.status !== "live") || !a.ends_at || Date.parse(a.ends_at) <= Date.now()) {
-    return { state: "not_eligible", priceEur: settings.priceEur, reason: "Only a scheduled or live auction can be featured." };
+    return { state: "not_eligible", priceEur: settings.priceEur, reason: SEAT_MESSAGES.notAvailable };
   }
+  // Checked before the places: a waitlist for a car that is about to end would be pointless.
+  if (Date.parse(a.ends_at) - Date.now() < SEAT_MIN_REMAINING_MS) return { state: "not_eligible", priceEur: settings.priceEur, reason: SEAT_MESSAGES.endsTooSoon };
   if ((await activePaidSeats(admin)) >= settings.limit) return { state: "full", priceEur: settings.priceEur };
   return { state: "available", priceEur: settings.priceEur };
 }
@@ -95,8 +97,8 @@ export async function seatOffer(
 /** Starts (or resumes) the payment: a one-time PaymentIntent with automatic capture. */
 export async function startSeatPayment(admin: Admin, sellerId: string, auctionId: string): Promise<{ clientSecret: string; amountEur: number } | { error: string; full?: boolean }> {
   const offer = await seatOffer(admin, sellerId, auctionId);
-  if (offer.state === "full") return { error: `${SEATS_FULL}.`, full: true };
-  if (offer.state === "featured") return { error: "This car is already featured." };
+  if (offer.state === "full") return { error: SEAT_MESSAGES.full, full: true };
+  if (offer.state === "featured") return { error: SEAT_MESSAGES.featured(offer.until ?? null) };
   if (offer.state !== "available") return { error: offer.reason ?? "This car can't be featured." };
   const amountCents = Math.round(offer.priceEur * 100);
 
@@ -167,13 +169,18 @@ export async function finishSeatPayment(admin: Admin, pi: Stripe.PaymentIntent):
     .eq("id", purchase.id)
     .in("status", ["pending", "failed"])
     .select("id");
-  if (!claimed?.length) return null; // another caller finished it
+  if (!claimed?.length) {
+    // Another caller (the webhook, or the confirm route) finished it first: say what it came to.
+    const { data: now } = await admin.from("premium_seat_purchases").select("status").eq("id", purchase.id).maybeSingle<{ status: SeatPurchase["status"] }>();
+    return now?.status === "paid" || now?.status === "refunded" ? now.status : null;
+  }
   await ensureSeatInvoice(admin, purchase.id);
   await ensureSeatReceipt(admin, purchase.id);
 
   if (!usable || !room) {
-    await refundSeat(admin, purchase.id, { reason: !usable ? "The auction couldn't be featured any more." : `${SEATS_FULL}.`, by: null, removeSeat: false });
-    return "refunded";
+    const refunded = await refundSeat(admin, purchase.id, { reason: !usable ? "The auction couldn't be featured any more." : "All featured places were taken.", by: null, removeSeat: false });
+    // Never say "refunded" when Stripe refused the refund: the purchase stays "paid" for an admin to refund by hand.
+    return "ok" in refunded ? "refunded" : null;
   }
   await admin.from("auctions").update({ premium_seat_until: a!.ends_at, premium_seat_source: "paid" }).eq("id", a!.id);
   await admin.from("premium_seat_waitlist").delete().eq("auction_id", a!.id);

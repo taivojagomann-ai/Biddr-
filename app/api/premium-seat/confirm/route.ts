@@ -24,5 +24,6 @@ export async function POST(req: Request): Promise<Response> {
   const pi = await stripe.paymentIntents.retrieve(parsed.data.paymentIntentId);
   if (pi.status !== "succeeded") return jsonError("The payment didn't go through. Try again or use another card.", 409);
   const status = await finishSeatPayment(admin, pi);
-  return status ? Response.json({ status }) : jsonError("The payment couldn't be recorded. Reload the page.", 422);
+  // A refunded seat says how much, so the seller is told exactly what went back to the card.
+  return status ? Response.json(status === "refunded" ? { status, amountEur: pi.amount / 100 } : { status }) : jsonError("The payment couldn't be recorded. Reload the page.", 422);
 }

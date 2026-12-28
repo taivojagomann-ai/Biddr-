@@ -35,6 +35,7 @@ import { loadVerificationModels } from "@/lib/listing-checks/load-model";
 import type { VerificationModel } from "@/lib/listing-checks/verification-model";
 import { Suspense } from "react";
 import { activePaidSeats, seatSettings } from "@/lib/premium-seat";
+import { SEAT_MIN_REMAINING_MS } from "@/lib/premium-seat-messages";
 import { FeatureCar, SeatPaymentReturn, type FeatureOffer } from "./feature-car";
 
 export const metadata: Metadata = { title: "My listings" };
@@ -163,7 +164,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
           receipt: rec ? { id: rec.id, number: rec.number } : null,
         });
       } else if ((l.status === "upcoming" || l.status === "live") && l.ends_at && Date.parse(l.ends_at) > now) {
-        offers.set(l.id, active >= settings.limit ? { state: "full", priceEur: settings.priceEur, waitlisted: waitingSet.has(l.id) } : { state: "available", priceEur: settings.priceEur });
+        if (Date.parse(l.ends_at) - now < SEAT_MIN_REMAINING_MS) offers.set(l.id, { state: "too_soon", priceEur: settings.priceEur });
+        else offers.set(l.id, active >= settings.limit ? { state: "full", priceEur: settings.priceEur, waitlisted: waitingSet.has(l.id) } : { state: "available", priceEur: settings.priceEur });
       }
     }
   }
