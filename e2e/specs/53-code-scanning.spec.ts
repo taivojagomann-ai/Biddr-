@@ -43,6 +43,12 @@ test.describe("markup stripper", () => {
     expect(stripHtmlTags("<p>1 < 2 and <b>bold</b></p>")).toBe("1 < 2 and bold");
     expect(stripHtmlComments("a<!-- x -->b<!-- y")).toBe("ab");
   });
+
+  test("nesting deeper than the repeat limit still leaves no comment opener", () => {
+    const deep = "<!".repeat(80) + "--" + "-->".repeat(80);
+    expect(stripHtmlComments(deep)).not.toContain("<!--");
+    expect(stripHtmlTags(deep)).not.toMatch(/<[A-Za-z/!]/);
+  });
 });
 
 test.describe("pre-launch cookie", () => {
