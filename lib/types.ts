@@ -243,7 +243,8 @@ export interface BidHistoryRow {
   /** null for a signed-out visitor on a closed auction (0038; the server removes it too). */
   amount: number | null;
   created_at: string;
-  bidder_id: string;
+  /** True for the signed-in member's own bids. The bidder's user id is not sent (0058). */
+  is_mine: boolean;
   username: string | null;
   country: Country | null;
 }
