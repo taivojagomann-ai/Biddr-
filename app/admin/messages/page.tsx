@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { LocalDateTime } from "@/components/local-date-time";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { MESSAGE_COLUMNS, TOPIC_LABELS, VIEWING_COLUMNS, senderLabel, type MessageRow, type Topic, type ViewingRequestRow } from "@/lib/messages";
 import { cn } from "@/lib/utils";
 import { ConversationActions } from "./conversation-actions";
-import { MessagesTabs, SupportList } from "./support-tabs";
+import { SupportList } from "./support-tabs";
 
 export const metadata: Metadata = { title: "Reported conversations" };
 export const dynamic = "force-dynamic";
@@ -36,16 +37,9 @@ type Report = {
  */
 export default async function AdminMessagesPage({ searchParams }: { searchParams?: { tab?: string } }) {
   const ctx = (await requireAdmin())!;
-  const { count: openSupport } = await ctx.db.from("support_threads").select("id", { count: "exact", head: true }).eq("status", "open");
   if (searchParams?.tab === "support") {
     return (
-      <main className="container max-w-4xl py-8 sm:py-12">
-        <Link href="/admin" className="text-sm text-mute underline underline-offset-4 hover:text-chalk">
-          Back to admin
-        </Link>
-        <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Support conversations</h2>
-        <p className="mt-1 text-sm text-mute">Members who asked the assistant to talk to the Biddr team. Every admin can reply; members see the reply from &quot;Biddr team&quot;.</p>
-        <MessagesTabs active="support" openSupport={openSupport ?? 0} />
+      <main className="container max-w-4xl py-8 sm:py-10">
         <SupportList ctx={ctx} />
       </main>
     );
@@ -90,16 +84,11 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
   await Promise.all(conversations.map((c) => logAdminAction(ctx, c.conv.auction_id, "conversation.view", { conversation_id: c.conv.id, source: "admin_messages" })));
 
   return (
-    <main className="container max-w-4xl py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">
-        ← All auctions
-      </Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Reported conversations</h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container max-w-4xl py-8 sm:py-10">
+      <AdminPageHeading title="Reported conversations" count={conversations.length}>
         Conversations a buyer or seller reported. You see the original text, including contact details hidden from the other party.
         Each view is logged.
-      </p>
-      <MessagesTabs active="reported" openSupport={openSupport ?? 0} />
+      </AdminPageHeading>
       {conversations.length === 0 ? (
         <p className="mt-8 rounded-lg border border-line bg-panel p-4 text-sm text-mute">No reported conversations.</p>
       ) : (

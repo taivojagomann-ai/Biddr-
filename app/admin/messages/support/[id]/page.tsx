@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminBackLink } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -53,10 +54,8 @@ export default async function AdminSupportThreadPage({ params }: { params: { id:
 
   return (
     <main className="container max-w-2xl py-8 sm:py-12">
-      <Link href="/admin/messages?tab=support" className="text-sm text-mute underline underline-offset-4 hover:text-chalk">
-        Back to support conversations
-      </Link>
-      <h1 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Support: {memberName}</h1>
+      <AdminBackLink href="/admin/messages?tab=support">Support chats</AdminBackLink>
+      <h1 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Support: {memberName}</h1>
       <p className="mt-1 text-sm text-mute">
         {member?.country ? `${member.country} · ` : ""}Started <LocalDateTime iso={thread.created_at} /> · {thread.status === "open" ? "Open" : "Closed"}
       </p>

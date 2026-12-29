@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -33,14 +34,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { f
   const csvHref = `/api/admin/invoices?from=${period.from}&to=${period.to}`;
 
   return (
-    <main className="container py-8 sm:py-12">
-      <Link href="/admin/payments" className="text-sm text-mute hover:text-chalk">
-        ← Payments
-      </Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Invoices</h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container py-8 sm:py-10">
+      <AdminPageHeading title="Invoices">
         Invoices and credit notes for buyer&apos;s premiums. Dates are Estonian time, as on the invoices.
-      </p>
+      </AdminPageHeading>
 
       <form method="get" className="mt-6 flex flex-wrap items-end gap-3" aria-label="Period">
         <div>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -31,12 +32,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: { st
   const rows = data ?? [];
 
   return (
-    <main className="container max-w-4xl py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">
-        ← All auctions
-      </Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Reports</h2>
-      <p className="mt-1 text-sm text-mute">Problems reported by buyers and sellers after a sale.</p>
+    <main className="container max-w-4xl py-8 sm:py-10">
+      <AdminPageHeading title="Reports" count={rows.length}>
+        Problems reported by buyers and sellers after a sale.
+      </AdminPageHeading>
       <nav aria-label="Report status" className="mt-6 flex flex-wrap gap-2 text-sm">
         {FILTERS.map((f) => (
           <Link

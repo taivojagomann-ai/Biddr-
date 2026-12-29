@@ -178,6 +178,58 @@ test.describe("admin layout, desktop", () => {
     await expect(page).toHaveURL(/\/admin\/auctions\?tab=review$/);
   });
 
+  test("list pages have no back links and look alike: tab heading, one line, then the content", async ({ page, context, seed }) => {
+    await signIn(context, seed.admin);
+    const lists = [
+      "/admin/auctions?tab=review", "/admin/auctions?tab=live", "/admin/listing-reports", "/admin/premium-seats", "/admin/users",
+      "/admin/payments", "/admin/invoices", "/admin/finance", "/admin/cancellations", "/admin/messages?tab=support", "/admin/messages",
+      "/admin/reports", "/admin/legal", "/admin/usage", "/admin/demo-data", "/admin/activity",
+    ];
+    for (const path of lists) {
+      await page.goto(path);
+      const content = page.locator("#admin-content");
+      // No leftover back links ("← All auctions", "Back to admin", "← Admin"); the tabs are the way around.
+      await expect(content.getByRole("link", { name: /All auctions|Back to|←/ }), path).toHaveCount(0);
+      await expect(content.locator("main").getByRole("link", { name: "Admin", exact: true }), path).toHaveCount(0);
+      // One h1 (the section), then the tab's own h2 straight after the tab bar, and a one-line description right under it.
+      await expect(page.getByRole("heading", { level: 1 }), path).toHaveCount(1);
+      const h2 = content.locator("main h2").first();
+      await expect(h2, path).toBeVisible();
+      expect(await h2.evaluate((el) => (el.nextElementSibling as HTMLElement | null)?.tagName), path).toBe("P");
+      // Same spacing as Auctions → To review: the heading starts 32 px (phone) or 40 px (desktop) under the tab bar.
+      const gap = await page.evaluate(() => {
+        const bar = document.querySelector("#admin-content nav")!.closest("div.border-b")!.getBoundingClientRect().bottom;
+        const h = document.querySelector("#admin-content main h2")!.getBoundingClientRect().top;
+        return Math.round(h - bar);
+      });
+      expect([32, 40], path).toContain(gap);
+    }
+  });
+
+  test("detail pages have one back link, to the tab the item belongs to, keeping the list's filters", async ({ page, context, seed }) => {
+    const seller = await createUser({ role: "seller" });
+    const draft = await createAuction({ seller, status: "draft" });
+    const live = await createAuction({ seller, status: "live" });
+    await signIn(context, seed.admin);
+    const back = page.locator("#admin-content main > a").first();
+    // Straight to the page: the auction's own status tab.
+    await page.goto(`/admin/auctions/${draft.id}`);
+    await expect(back).toHaveText("To review");
+    await expect(back).toHaveAttribute("href", "/admin/auctions?tab=review");
+    await page.goto(`/admin/auctions/${live.id}`);
+    await expect(back).toHaveText("Live");
+    await expect(back).toHaveAttribute("href", "/admin/auctions?tab=live");
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(back.locator("svg")).toBeVisible();
+    // Opened from a list: back to that list as it was.
+    await page.goto("/admin/auctions?tab=live");
+    await page.locator(`a[href="/admin/auctions/${live.id}"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/admin/auctions/${live.id}$`));
+    await expect(back).toHaveAttribute("href", "/admin/auctions?tab=live");
+    await back.click();
+    await expect(page).toHaveURL(/\/admin\/auctions\?tab=live$/);
+  });
+
   test("the dashboard: glance numbers, AI usage and recent activity", async ({ page, context, seed }) => {
     await signIn(context, seed.admin);
     await page.goto("/admin");

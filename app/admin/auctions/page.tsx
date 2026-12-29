@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import { stillRunningFilter } from "@/lib/auction-end";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -73,17 +74,14 @@ export default async function AdminAuctionsPage({ searchParams }: { searchParams
   const now = Date.now();
 
   return (
-    <main className="container py-8 sm:py-10">
-      <h2 className="font-wide text-2xl font-extrabold tracking-tight">
-        {active.label} <span className="font-sans text-xl font-semibold text-mute tabular">({tabCount ?? 0})</span>
-      </h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container py-8 sm:py-8 sm:py-10">
+      <AdminPageHeading title={active.label} count={tabCount ?? 0}>
         {active.key === "review"
           ? "Review submitted cars and schedule auctions."
           : active.key === "checks"
             ? "Listings whose automated fake-listing checks need an admin."
             : "Open an auction to manage it."}
-      </p>
+      </AdminPageHeading>
 
       {active.key === "finished" ? (
         <nav aria-label="Finished auction filter" className="mt-4 flex flex-wrap gap-2 text-sm">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -62,15 +63,11 @@ export default async function AdminCancellationsPage({ searchParams }: { searchP
   const now = Date.now();
 
   return (
-    <main className="container max-w-5xl py-10">
-      <Link href="/admin" className="text-sm underline underline-offset-4">
-        Admin
-      </Link>
-      <h2 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Cancellations</h2>
-      <p className="mt-2 max-w-3xl text-sm text-mute">
+    <main className="container max-w-5xl py-8 sm:py-10">
+      <AdminPageHeading title="Cancellations" count={cases.length}>
         The seller cancellation fee (Terms and Conditions section 5.6): the buyer fee on the final or highest bid, at least €350 (€350 with no bids). Withdrawing a live auction opens a draft here. Issue the invoice, or record why no fee is
         payable. The seller pays by bank transfer within 14 days. When it is overdue, the seller can&apos;t create listings, bid or buy paid features until you mark it paid.
-      </p>
+      </AdminPageHeading>
 
       <section aria-labelledby="open-case" className="mt-8 rounded-lg border border-line bg-panel p-4">
         <h2 id="open-case" className="font-bold">

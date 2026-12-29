@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -27,12 +28,10 @@ export default async function AdminListingReportsPage({ searchParams }: { search
   const auctionOf = new Map((auctions ?? []).map((a) => [a.id, a]));
 
   return (
-    <main className="container max-w-4xl py-10">
-      <Link href="/admin" className="text-sm underline underline-offset-4">Admin</Link>
-      <h2 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Listing reports</h2>
-      <p className="mt-2 max-w-3xl text-sm text-mute">
+    <main className="container max-w-4xl py-8 sm:py-10">
+      <AdminPageHeading title="Listing reports" count={rows.length}>
         Reports sent with “Report this listing” (Terms section 14). Review each one promptly, take the action on the listing yourself (withdraw it or restrict the seller), then record the decision here. The reporter gets your message by email.
-      </p>
+      </AdminPageHeading>
       <nav aria-label="Reports" className="mt-6 flex gap-4 text-sm">
         {(["open", "resolved"] as const).map((t) => (
           <Link key={t} href={`/admin/listing-reports?tab=${t}`} aria-current={t === tab ? "page" : undefined} className={t === tab ? "font-bold underline underline-offset-4" : "underline underline-offset-4"}>
