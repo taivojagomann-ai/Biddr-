@@ -294,7 +294,7 @@ test.describe("admin: reports", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("The seller won't hand over the car");
     await expect(page.getByText("The seller stopped answering after I paid.")).toBeVisible();
     // The one back link goes to the tab the report belongs to (with the filter it was opened from).
-    await expect(page.locator("#admin-content").getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/admin/reports");
+    await expect(page.locator("#admin-content main").getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/admin/reports");
     await expect(page.getByRole("list", { name: "Messages" })).toContainText("The car is exactly as listed.");
     await expectAccessible(page, "Admin report");
     const views = async () => ((await service().from("admin_actions").select("action, details").eq("auction_id", s.auctionId)).data ?? []).filter((a) => a.action === "conversation.view").length;

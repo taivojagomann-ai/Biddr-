@@ -230,7 +230,7 @@ test.describe("support assistant", () => {
     await expect(adminPage.locator("[data-support-messages]")).toContainText("Started from the Biddr assistant");
     await expect(adminPage.locator("[data-support-messages]")).toContainText("only admins see this");
     // The one back link of a conversation returns to the Support chats tab.
-    await expect(adminPage.locator("#admin-content").getByRole("link", { name: "Support chats", exact: true }).first()).toHaveAttribute("href", "/admin/messages?tab=support");
+    await expect(adminPage.locator("#admin-content main").getByRole("link", { name: "Support chats", exact: true })).toHaveAttribute("href", "/admin/messages?tab=support");
     await adminPage.getByText("Assistant conversation").click();
     await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("What does it cost to buy?");
     await expect(adminPage.locator("[data-assistant-transcript]")).toContainText("My hold wasn't released after the auction.");

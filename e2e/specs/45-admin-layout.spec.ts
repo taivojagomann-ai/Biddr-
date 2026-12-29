@@ -239,7 +239,8 @@ test.describe("admin layout, desktop", () => {
     await expect(page.locator("[data-assistant-stats]")).toContainText("Support assistant");
     await expect(page.locator("[data-check-stats]")).toContainText("Fake-listing checks, last 30 days");
     const db = service();
-    const live = (await db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live")).count ?? 0;
+    // Like the dashboard: a live auction past its end time is over, even before the job closes it (other specs leave some).
+    const live = (await db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "live").or(`ends_at.gt.${new Date().toISOString()},paused_at.not.is.null`)).count ?? 0;
     await expect(page.locator('[data-glance="glance-live"]')).toHaveText(String(live));
     await expectAccessible(page, "Admin dashboard");
   });
