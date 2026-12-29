@@ -1,4 +1,5 @@
 "use client";
+import { rpcValue } from "@/lib/supabase/rpc-rows";
 import { PRIVATE_BUYER_NOTE } from "@/lib/business";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -368,9 +369,9 @@ function ConfirmBid({
         return;
       }
     }
-    const { data, error: rpcError } = await getBrowserSupabase()
-      .rpc("place_bid", { p_auction_id: auction.id, p_amount: amount })
-      .returns<PlaceBidResult>();
+    const { data, error: rpcError } = await rpcValue<PlaceBidResult>(
+      getBrowserSupabase().rpc("place_bid", { p_auction_id: auction.id, p_amount: amount }),
+    );
     setBusy(false);
 
     if (rpcError) {

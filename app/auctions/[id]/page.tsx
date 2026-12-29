@@ -1,4 +1,5 @@
 import { contactAvailable, type ContactLink } from "@/components/auction/contact-seller";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -93,7 +94,7 @@ export default async function AuctionPage({ params }: { params: { id: string } }
 
   const [{ data: { user } }, bidsRes, commentsRes] = await Promise.all([
     supabase.auth.getUser(),
-    supabase.rpc("get_bid_history", { p_auction_id: auction.id, p_limit: 100 }).returns<BidHistoryRow[]>(),
+    rpcRows<BidHistoryRow>(supabase.rpc("get_bid_history", { p_auction_id: auction.id, p_limit: 100 })),
     supabase.from("comments").select(COMMENT_COLUMNS).eq("auction_id", auction.id)
       .order("created_at", { ascending: true }).returns<CommentRow[]>(),
   ]);

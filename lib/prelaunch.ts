@@ -45,9 +45,26 @@ export function isExempt(pathname: string): boolean {
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 
-async function sign(password: string, expires: number): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(`biddr-preview:${expires}`)));
+/**
+ * The secret the cookie is signed with. It is NOT the password: a cookie signed with the password alone would let anyone
+ * holding a cookie guess the password offline. The key is HMAC(server secret, password), so a new password still ends
+ * every old cookie, and the cookie can't be derived from the password without the server's secret. With no server
+ * secret at all nothing is signed (the gate stays shut).
+ */
+function serverSecret(): string {
+  return process.env.PRELAUNCH_COOKIE_SECRET || process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+}
+
+const hmac = async (key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayBuffer> => {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", k, enc.encode(data));
+};
+
+async function sign(password: string, expires: number): Promise<string | null> {
+  const secret = serverSecret();
+  if (!secret) return null;
+  const key = await hmac(enc.encode(secret), `biddr-preview-key:${password}`);
+  return hex(await hmac(key, `biddr-preview:${expires}`));
 }
 
 /** Same-length strings compared without stopping at the first difference. */
@@ -58,10 +75,10 @@ export function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** The cookie value: "<expiry>.<signature>". Signed with the password, so a new password ends every old cookie. */
+/** The cookie value: "<expiry>.<signature>". Signed with a key made from the server's secret and the password (see sign()), so a new password ends every old cookie. */
 export async function previewCookieValue(password: string, now = Date.now()): Promise<string> {
   const expires = Math.floor(now / 1000) + PREVIEW_MAX_AGE_SECONDS;
-  return `${expires}.${await sign(password, expires)}`;
+  return `${expires}.${(await sign(password, expires)) ?? "unsigned"}`;
 }
 
 export async function hasPreviewAccess(cookieValue: string | undefined, password = process.env.PRELAUNCH_PASSWORD, now = Date.now()): Promise<boolean> {
@@ -69,5 +86,6 @@ export async function hasPreviewAccess(cookieValue: string | undefined, password
   const [exp, signature] = cookieValue.split(".");
   const expires = Number(exp);
   if (!signature || !Number.isInteger(expires) || expires * 1000 < now) return false;
-  return constantTimeEqual(signature, await sign(password, expires));
+  const expected = await sign(password, expires);
+  return expected !== null && constantTimeEqual(signature, expected);
 }

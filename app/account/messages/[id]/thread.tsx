@@ -1,4 +1,5 @@
 "use client";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CalendarPlus, Loader2, Send } from "lucide-react";
@@ -97,7 +98,7 @@ export function Thread({
     if (data) setViewings(data);
   }, [conversationId]);
   const reloadPhones = useCallback(async () => {
-    const { data } = await getBrowserSupabase().rpc("conversation_shared_phones", { p_conversation: conversationId }).returns<SharedPhone[]>();
+    const { data } = await rpcRows<SharedPhone>(getBrowserSupabase().rpc("conversation_shared_phones", { p_conversation: conversationId }));
     if (Array.isArray(data)) setPhones(data);
   }, [conversationId]);
 

@@ -6,6 +6,7 @@
 //   npm run chat-content            write the file
 //   npm run chat-content -- --check exit 1 if the file differs from the page
 import React from "react";
+import { stripHtmlTags } from "../lib/strip-html";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -21,7 +22,7 @@ const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#x27|#39|nbsp);/g, (m)
 export function toMarkdown(html: string): string {
   let s = html;
   s = s.replace(/<nav[\s\S]*?<\/nav>/g, ""); // the table of contents repeats the headings
-  s = s.replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_m, href: string, text: string) => `[${text.replace(/<[^>]+>/g, "")}](${href})`);
+  s = s.replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_m, href: string, text: string) => `[${stripHtmlTags(text)}](${href})`);
   s = s.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/g, "\n# $1\n");
   s = s.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/g, "\n## $1\n");
   s = s.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/g, "\n### $1\n");
@@ -29,7 +30,7 @@ export function toMarkdown(html: string): string {
   s = s.replace(/<\/dt>/g, ": ").replace(/<\/dd>/g, "\n").replace(/<\/t[dh]>/g, " | ").replace(/<\/tr>/g, "\n");
   s = s.replace(/<\/(p|ul|ol|section|div)>/g, "\n");
   s = s.replace(/<br\s*\/?>/g, "\n");
-  s = s.replace(/<[^>]+>/g, "");
+  s = stripHtmlTags(s);
   s = decode(s);
   return (
     s

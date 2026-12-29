@@ -1,4 +1,5 @@
 "use client";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimePostgresInsertPayload, RealtimePostgresUpdatePayload } from "@supabase/supabase-js";
@@ -71,7 +72,7 @@ export function AuctionLive({
   const prev = useRef(initialAuction);
 
   const refreshBids = useCallback(async () => {
-    const { data } = await supabase.rpc("get_bid_history", { p_auction_id: initialAuction.id, p_limit: 100 }).returns<BidHistoryRow[]>();
+    const { data } = await rpcRows<BidHistoryRow>(supabase.rpc("get_bid_history", { p_auction_id: initialAuction.id, p_limit: 100 }));
     // A signed-out visitor never keeps amounts of a closed auction (0038 already leaves them out).
     if (data) setBids(pricesHidden(prev.current.status, Boolean(userId)) ? bidsWithoutAmounts(data) : data);
   }, [supabase, initialAuction.id, userId]);
