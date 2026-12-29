@@ -1,33 +1,62 @@
-// Area 45: the admin area's shared layout (DECISIONS.md point 32): top bar, grouped sidebar, dashboard.
-// - Every admin page is reachable from the sidebar; the current one has aria-current="page".
+// Area 45: the admin area's shared layout (DECISIONS.md points 32 and 53): top bar, a sidebar of main sections, the
+// section's sub-pages as links at the top of the page, dashboard.
+// - Sidebar: Dashboard, Auctions, People, Money, Support, a divider, Settings; the current section is marked; a section's
+//   badge is the sum of its tabs' action badges.
+// - Top of the page: the section's name is the h1; its tabs are links in a nav named after the section, the current one has
+//   aria-current="page"; every admin page is reachable from them. Opening a section opens its first tab.
 // - Badges show only action items and match the data; the dashboard lists what needs attention.
-// - Under 1024 px the sidebar is a drawer. Old /admin?tab=... links still work. Non-admins get 404.
-import { test, expect, signIn, expectAccessible } from "../support/fixtures";
+// - Under 1024 px the sidebar is a drawer, the tabs scroll sideways. Old /admin?tab=... links still work. Non-admins get 404.
+import { test, expect, signIn, expectAccessible, expectNoHorizontalScroll } from "../support/fixtures";
 import { APP_URL } from "../support/env";
 import { createAuction, createUser, service } from "../support/factory";
 
-const INVENTORY: { item: string; href: string; heading: RegExp }[] = [
-  { item: "To review", href: "/admin/auctions?tab=review", heading: /^To review/ },
-  { item: "Needs a check", href: "/admin/auctions?tab=checks", heading: /^Needs a check/ },
-  { item: "Scheduled", href: "/admin/auctions?tab=scheduled", heading: /^Scheduled/ },
-  { item: "Live", href: "/admin/auctions?tab=live", heading: /^Live/ },
-  { item: "Finished", href: "/admin/auctions?tab=finished", heading: /^Finished/ },
-  { item: "Rejected or withdrawn", href: "/admin/auctions?tab=closed", heading: /^Rejected or withdrawn/ },
-  { item: "Listing reports", href: "/admin/listing-reports", heading: /Listing reports|reports/i },
-  { item: "Premium seats", href: "/admin/premium-seats", heading: /Premium seats/i },
-  { item: "Users", href: "/admin/users", heading: /^Users/ },
-  { item: "Business profiles", href: "/admin/users#business", heading: /^Users/ },
-  { item: "Payments", href: "/admin/payments", heading: /Payments/i },
-  { item: "Invoices", href: "/admin/invoices", heading: /Invoices/i },
-  { item: "Finance", href: "/admin/finance", heading: /Finance/i },
-  { item: "Cancellations", href: "/admin/cancellations", heading: /Cancellations/i },
-  { item: "Support chats", href: "/admin/messages?tab=support", heading: /./ },
-  { item: "Reported conversations", href: "/admin/messages", heading: /./ },
-  { item: "Reports", href: "/admin/reports", heading: /Reports/i },
-  { item: "Legal texts", href: "/admin/legal", heading: /Legal/i },
-  { item: "Usage and costs", href: "/admin/usage", heading: /^Usage and costs/ },
-  { item: "Demo data", href: "/admin/demo-data", heading: /^Demo data/ },
-  { item: "Activity log", href: "/admin/activity", heading: /^Activity log/ },
+const SECTIONS: { section: string; tabs: { item: string; href: string; heading: RegExp }[] }[] = [
+  {
+    section: "Auctions",
+    tabs: [
+      { item: "To review", href: "/admin/auctions?tab=review", heading: /^To review/ },
+      { item: "Needs a check", href: "/admin/auctions?tab=checks", heading: /^Needs a check/ },
+      { item: "Scheduled", href: "/admin/auctions?tab=scheduled", heading: /^Scheduled/ },
+      { item: "Live", href: "/admin/auctions?tab=live", heading: /^Live/ },
+      { item: "Finished", href: "/admin/auctions?tab=finished", heading: /^Finished/ },
+      { item: "Rejected or withdrawn", href: "/admin/auctions?tab=closed", heading: /^Rejected or withdrawn/ },
+      { item: "Listing reports", href: "/admin/listing-reports", heading: /Listing reports|reports/i },
+      { item: "Premium seats", href: "/admin/premium-seats", heading: /Premium seats/i },
+    ],
+  },
+  {
+    section: "People",
+    tabs: [
+      { item: "Users", href: "/admin/users", heading: /^Users/ },
+      { item: "Business profiles", href: "/admin/users#business", heading: /^Users/ },
+    ],
+  },
+  {
+    section: "Money",
+    tabs: [
+      { item: "Payments", href: "/admin/payments", heading: /Payments/i },
+      { item: "Invoices", href: "/admin/invoices", heading: /Invoices/i },
+      { item: "Finance", href: "/admin/finance", heading: /Finance/i },
+      { item: "Cancellations", href: "/admin/cancellations", heading: /Cancellations/i },
+    ],
+  },
+  {
+    section: "Support",
+    tabs: [
+      { item: "Support chats", href: "/admin/messages?tab=support", heading: /./ },
+      { item: "Reported conversations", href: "/admin/messages", heading: /./ },
+      { item: "Reports", href: "/admin/reports", heading: /Reports/i },
+    ],
+  },
+  {
+    section: "Settings",
+    tabs: [
+      { item: "Legal texts", href: "/admin/legal", heading: /Legal/i },
+      { item: "Usage and costs", href: "/admin/usage", heading: /^Usage and costs/ },
+      { item: "Demo data", href: "/admin/demo-data", heading: /^Demo data/ },
+      { item: "Activity log", href: "/admin/activity", heading: /^Activity log/ },
+    ],
+  },
 ];
 
 const ACTION_BADGES = ["review", "checks", "listingReports", "business", "support", "cancellations"] as const;
@@ -35,7 +64,7 @@ const ACTION_BADGES = ["review", "checks", "listingReports", "business", "suppor
 test.describe("admin layout, desktop", () => {
   test.skip(({ isMobile }) => isMobile, "the sidebar is shown from 1024px; the drawer is tested on phones");
 
-  test("every admin page is reachable from the sidebar and the current one is marked", async ({ page, context, seed }) => {
+  test("every admin page is reachable from the sidebar's sections and their tabs, and the current ones are marked", async ({ page, context, seed }) => {
     await signIn(context, seed.admin);
     await page.goto("/admin");
     await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
@@ -44,41 +73,101 @@ test.describe("admin layout, desktop", () => {
     await expect(page.locator("header").getByText("Admin", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "View site" })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Search/ })).toBeVisible();
-    for (const g of ["Auctions", "People", "Money", "Support", "Settings"]) await expect(nav.getByText(g, { exact: true })).toBeVisible();
+    // The sidebar: the sections in order, a divider before Settings; the dashboard has no tabs.
+    await expect(nav.locator("a[data-section]")).toHaveText([/^Dashboard/, /^Auctions/, /^People/, /^Money/, /^Support/, /^Settings/]);
+    await expect(nav.locator("li[aria-hidden=true]")).toHaveCount(1);
+    for (const section of ["Auctions", "People", "Money", "Support", "Settings"]) await expect(page.getByRole("navigation", { name: section })).toHaveCount(0);
 
-    for (const { item, href, heading } of INVENTORY) {
-      const link = nav.getByRole("link", { name: new RegExp(`^${item}`) }).first();
-      await expect(link, item).toHaveAttribute("href", href);
-      await link.click();
-      await expect(page.getByRole("heading", { level: 1 }).first(), item).toBeVisible();
-      await expect(page.getByRole("heading", { level: 1 }).first(), item).toHaveText(heading);
-      await expect(nav.locator("[aria-current=page]"), item).toHaveCount(1);
-      await expect(nav.getByRole("link", { name: new RegExp(`^${item}`) }).first(), item).toHaveAttribute("aria-current", "page");
+    for (const { section, tabs } of SECTIONS) {
+      // Opening a section opens its first tab.
+      await nav.getByRole("link", { name: new RegExp(`^${section}`) }).click();
+      await expect(page, section).toHaveURL(new RegExp(`${tabs[0]!.href.replace(/[?.]/g, "\\$&")}$`));
+      const bar = page.getByRole("navigation", { name: section });
+      await expect(page.getByRole("heading", { level: 1 }), section).toHaveText(section);
+      await expect(page.getByRole("heading", { level: 1 }), section).toHaveCount(1);
+      await expect(nav.locator("[aria-current]"), section).toHaveCount(1);
+      await expect(nav.getByRole("link", { name: new RegExp(`^${section}`) }), section).toHaveAttribute("aria-current", "true");
+      await expect(bar.getByRole("link")).toHaveCount(tabs.length);
+      for (const { item, href, heading } of tabs) {
+        const link = bar.getByRole("link", { name: new RegExp(`^${item}`) });
+        await expect(link, item).toHaveAttribute("href", href);
+        await link.click();
+        await expect(page.getByRole("heading", { level: 1 }), item).toHaveText(section);
+        await expect(page.getByRole("heading", { level: 2 }).first(), item).toHaveText(heading);
+        await expect(bar.locator("[aria-current=page]"), item).toHaveCount(1);
+        await expect(bar.getByRole("link", { name: new RegExp(`^${item}`) }), item).toHaveAttribute("aria-current", "page");
+        await expect(nav.getByRole("link", { name: new RegExp(`^${section}`) }), item).toHaveAttribute("aria-current", "true");
+      }
     }
   });
 
-  test("badges are only on action items and match the data; the dashboard lists them", async ({ page, context, seed }) => {
+  test("the tabs are 44 px tall at least, the active one is bold with an orange underline, and the section keeps its place on one auction's page", async ({ page, context, seed }) => {
+    const a = await createAuction({ seller: await createUser({ role: "seller" }), status: "draft" });
+    await signIn(context, seed.admin);
+    await page.goto("/admin/auctions?tab=live");
+    const bar = page.getByRole("navigation", { name: "Auctions" });
+    for (const link of await bar.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const active = bar.locator("[aria-current=page]");
+    await expect(active).toHaveCSS("font-weight", "700");
+    await expect(active).toHaveCSS("border-bottom-width", "2px");
+    await expect(bar.getByRole("link", { name: /^Scheduled/ })).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+    // One auction's page: the sidebar still shows Auctions, the tabs are there with none marked, and the page keeps its own h1.
+    await page.goto(`/admin/auctions/${a.id}`);
+    await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: /^Auctions/ })).toHaveAttribute("aria-current", "true");
+    await expect(bar.getByRole("link")).toHaveCount(8);
+    await expect(bar.locator("[aria-current]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expectAccessible(page, "Admin auction page with tabs");
+  });
+
+  test("badges are only on action items and match the data; a section's badge is the sum of its tabs'; the dashboard lists them", async ({ page, context, seed }) => {
     const db = service();
     await createAuction({ seller: await createUser({ role: "seller" }), status: "draft" });
     await signIn(context, seed.admin);
     await page.goto("/admin");
     const nav = page.getByRole("navigation", { name: "Admin" });
 
-    const draft = (await db.from("auctions").select("id", { count: "exact", head: true }).eq("status", "draft")).count ?? 0;
-    const openReports = (await db.from("listing_reports").select("id", { count: "exact", head: true }).eq("status", "open")).count ?? 0;
-    const cancellations = (await db.from("cancellation_cases").select("id", { count: "exact", head: true }).eq("status", "draft")).count ?? 0;
+    const count = async (table: string, col: string, value: string) => (await db.from(table).select("*", { count: "exact", head: true }).eq(col, value)).count ?? 0;
+    const draft = await count("auctions", "status", "draft");
+    const openReports = await count("listing_reports", "status", "open");
+    const cancellations = await count("cancellation_cases", "status", "draft");
+    const business = await count("business_profiles", "status", "not_checked");
+    const support = await count("support_threads", "status", "open");
+    const { count: checks } = await db.from("listing_verifications").select("auction_id, auction:auctions!inner(status)", { count: "exact", head: true }).eq("needs_admin", true).eq("auction.status", "draft");
     expect(draft).toBeGreaterThan(0);
-    await expect(nav.locator('[data-badge="review"]')).toContainText(String(draft));
-    if (openReports) await expect(nav.locator('[data-badge="listing-reports"]')).toContainText(String(openReports));
-    else await expect(nav.locator('[data-badge="listing-reports"]')).toHaveCount(0);
-    if (cancellations) await expect(nav.locator('[data-badge="cancellations"]')).toContainText(String(cancellations));
-    else await expect(nav.locator('[data-badge="cancellations"]')).toHaveCount(0);
 
-    // Informational items never carry a badge.
-    for (const key of ["live", "scheduled", "finished", "payments", "users", "conversations", "reports", "legal", "activity", "dashboard"]) {
-      await expect(nav.locator(`[data-badge="${key}"]`)).toHaveCount(0);
+    // A section's badge: its tabs' action counts added up; none when that is 0.
+    const sums = { auctions: draft + (checks ?? 0) + openReports, people: business, money: cancellations, support, settings: 0, dashboard: 0 };
+    for (const [section, n] of Object.entries(sums)) {
+      const badge = nav.locator(`[data-badge="section-${section}"]`);
+      if (n) await expect(badge, section).toContainText(String(n));
+      else await expect(badge, section).toHaveCount(0);
     }
-    const allowed = new Set(["review", "checks", "listing-reports", "business", "support", "cancellations"]);
+
+    // The tabs carry their own badges.
+    await page.goto("/admin/auctions?tab=review");
+    const bar = page.getByRole("navigation", { name: "Auctions" });
+    await expect(bar.locator('[data-badge="review"]')).toContainText(String(draft));
+    if (openReports) await expect(bar.locator('[data-badge="listing-reports"]')).toContainText(String(openReports));
+    else await expect(bar.locator('[data-badge="listing-reports"]')).toHaveCount(0);
+    await page.goto("/admin/cancellations");
+    const money = page.getByRole("navigation", { name: "Money" });
+    if (cancellations) await expect(money.locator('[data-badge="cancellations"]')).toContainText(String(cancellations));
+    else await expect(money.locator('[data-badge="cancellations"]')).toHaveCount(0);
+
+    // Informational tabs never carry a badge.
+    for (const [path, section, keys] of [
+      ["/admin/auctions?tab=live", "Auctions", ["live", "scheduled", "finished", "closed", "premium-seats"]],
+      ["/admin/payments", "Money", ["payments", "invoices", "finance"]],
+      ["/admin/users", "People", ["users"]],
+      ["/admin/messages", "Support", ["conversations", "reports"]],
+      ["/admin/legal", "Settings", ["legal", "usage", "demo", "activity"]],
+    ] as const) {
+      await page.goto(path);
+      for (const key of keys) await expect(page.getByRole("navigation", { name: section }).locator(`[data-badge="${key}"]`), `${section}/${key}`).toHaveCount(0);
+    }
+    await page.goto("/admin");
+    const allowed = new Set(["section-auctions", "section-people", "section-money", "section-support"]);
     for (const el of await nav.locator("[data-badge]").all()) expect(allowed.has((await el.getAttribute("data-badge"))!)).toBe(true);
     expect(ACTION_BADGES.length).toBe(6);
 
@@ -113,7 +202,9 @@ test.describe("admin layout, desktop", () => {
     ] as const) {
       await page.goto(old);
       await expect(page, old).toHaveURL(now);
-      await expect(page.getByRole("heading", { level: 1 }), old).toHaveText(h);
+      await expect(page.getByRole("heading", { level: 2 }).first(), old).toHaveText(h);
+      await expect(page.getByRole("navigation", { name: "Auctions" }).locator("[aria-current=page]"), old).toHaveText(h);
+      await expect(page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: /^Auctions/ }), old).toHaveAttribute("aria-current", "true");
     }
   });
 
@@ -168,9 +259,27 @@ test.describe("admin layout, phone", () => {
     await expect(drawer).toBeHidden();
     await expect(open).toBeFocused();
     await open.click();
-    await drawer.getByRole("link", { name: /^Live/ }).click();
-    await expect(page).toHaveURL(/\/admin\/auctions\?tab=live$/);
+    await drawer.getByRole("link", { name: /^Auctions/ }).click();
+    await expect(page).toHaveURL(/\/admin\/auctions\?tab=review$/);
     await expect(drawer).toBeHidden();
     await expectAccessible(page, "Admin on a phone");
+  });
+
+  test("the tabs stay on the page as a bar that scrolls sideways; the page itself doesn't", async ({ page, context, seed }) => {
+    await signIn(context, seed.admin);
+    await page.goto("/admin/auctions?tab=live");
+    const bar = page.getByRole("navigation", { name: "Auctions" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Auctions");
+    await expect(bar.getByRole("link", { name: /^Live/ })).toHaveAttribute("aria-current", "page");
+    // Eight tabs don't fit a phone: the bar scrolls, the page doesn't.
+    expect(await bar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await expectNoHorizontalScroll(page, "Admin tabs on a phone");
+    // The last tab can be reached and opened.
+    const last = bar.getByRole("link", { name: /^Premium seats/ });
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await expect(page).toHaveURL(/\/admin\/premium-seats$/);
+    await expect(page.getByRole("navigation", { name: "Auctions" }).getByRole("link", { name: /^Premium seats/ })).toHaveAttribute("aria-current", "page");
+    await expectNoHorizontalScroll(page, "Premium seats on a phone");
   });
 });

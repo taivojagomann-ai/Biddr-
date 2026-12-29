@@ -78,7 +78,7 @@ export default async function AdminUsersPage() {
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
         ← All auctions
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Users</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Users</h2>
       <p className="mt-1 text-sm text-mute">
         Members blocked from bidding (a buyer&apos;s premium not paid in time, or after a report), from selling or from
         messaging (after a report). Only an admin can lift a block.

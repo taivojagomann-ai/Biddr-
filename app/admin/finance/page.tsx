@@ -32,7 +32,7 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
         ← Admin
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Finance</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Finance</h2>
       <p className="mt-1 text-sm text-mute">
         Revenue and costs for one month or a longer period (up to {MAX_MONTHS} months). Dates are Estonian time, as on the invoices.
       </p>

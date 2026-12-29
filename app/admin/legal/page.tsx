@@ -23,7 +23,7 @@ export default async function AdminLegalPage() {
   return (
     <main className="container max-w-3xl py-8 sm:py-12">
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">← All auctions</Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Legal documents</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Legal documents</h2>
       <p className="mt-1 text-sm text-mute">
         Record when a new text of the Terms, Bidding Terms or Privacy Policy is published. Members who haven&apos;t accepted the new Terms or
         Privacy Policy are asked to when it applies. A change that applies later needs 15 days&apos; notice (Terms, section 18).

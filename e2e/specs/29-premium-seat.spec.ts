@@ -153,7 +153,7 @@ test.describe("premium seat", () => {
     // An admin raises the limit (Admin → Premium seats, logged): the waiting seller is told.
     await asAdmin(context, seed.admin);
     await page.goto("/admin/premium-seats");
-    await expect(page.getByRole("heading", { level: 1, name: "Premium seats" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Premium seats" })).toBeVisible();
     await page.getByLabel("Paid seats at the same time").fill(String((await activePaid()) + 5));
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText(/^Saved\./)).toBeVisible();

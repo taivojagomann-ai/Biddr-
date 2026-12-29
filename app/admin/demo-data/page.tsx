@@ -17,7 +17,7 @@ export default async function AdminDemoDataPage() {
   const demoAuctions = enabled ? await countDemoAuctions(ctx.db) : 0;
   return (
     <main className="container max-w-3xl py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Demo data</h1>
+      <h2 className="font-wide text-2xl font-extrabold tracking-tight">Demo data</h2>
       {enabled ? (
         <DemoDataPanel demoAuctions={demoAuctions} />
       ) : (

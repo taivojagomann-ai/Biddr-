@@ -43,7 +43,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
         <Link href="/admin" className="text-sm text-mute underline underline-offset-4 hover:text-chalk">
           Back to admin
         </Link>
-        <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Support conversations</h1>
+        <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Support conversations</h2>
         <p className="mt-1 text-sm text-mute">Members who asked the assistant to talk to the Biddr team. Every admin can reply; members see the reply from &quot;Biddr team&quot;.</p>
         <MessagesTabs active="support" openSupport={openSupport ?? 0} />
         <SupportList ctx={ctx} />
@@ -94,7 +94,7 @@ export default async function AdminMessagesPage({ searchParams }: { searchParams
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
         ← All auctions
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Reported conversations</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Reported conversations</h2>
       <p className="mt-1 text-sm text-mute">
         Conversations a buyer or seller reported. You see the original text, including contact details hidden from the other party.
         Each view is logged.

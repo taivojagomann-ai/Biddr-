@@ -22,7 +22,7 @@ export default async function AdminUsagePage() {
 
   return (
     <main className="container max-w-4xl py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Usage and costs</h1>
+      <h2 className="font-wide text-2xl font-extrabold tracking-tight">Usage and costs</h2>
       <p className="mt-1 text-sm text-mute">Estimates from list prices. The providers&apos; invoices are the record.</p>
 
       <section aria-labelledby="assistant-heading" className="mt-8 rounded-lg border border-line bg-panel p-4 sm:p-5">

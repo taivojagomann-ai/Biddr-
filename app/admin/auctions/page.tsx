@@ -74,9 +74,9 @@ export default async function AdminAuctionsPage({ searchParams }: { searchParams
 
   return (
     <main className="container py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">
+      <h2 className="font-wide text-2xl font-extrabold tracking-tight">
         {active.label} <span className="font-sans text-xl font-semibold text-mute tabular">({tabCount ?? 0})</span>
-      </h1>
+      </h2>
       <p className="mt-1 text-sm text-mute">
         {active.key === "review"
           ? "Review submitted cars and schedule auctions."

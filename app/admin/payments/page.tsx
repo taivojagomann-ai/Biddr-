@@ -68,7 +68,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
         ← All auctions
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Payments</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Payments</h2>
       <p className="mt-1 text-sm text-mute">
         Buyer&apos;s premiums for sold cars. Links open the payment in Stripe&apos;s dashboard.{" "}
         <Link href="/admin/invoices" className="font-semibold text-chalk underline underline-offset-4">

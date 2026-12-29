@@ -35,7 +35,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: { st
       <Link href="/admin" className="text-sm text-mute hover:text-chalk">
         ← All auctions
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Reports</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Reports</h2>
       <p className="mt-1 text-sm text-mute">Problems reported by buyers and sellers after a sale.</p>
       <nav aria-label="Report status" className="mt-6 flex flex-wrap gap-2 text-sm">
         {FILTERS.map((f) => (

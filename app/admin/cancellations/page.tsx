@@ -66,7 +66,7 @@ export default async function AdminCancellationsPage({ searchParams }: { searchP
       <Link href="/admin" className="text-sm underline underline-offset-4">
         Admin
       </Link>
-      <h1 className="mt-2 font-wide text-3xl font-extrabold tracking-tight">Cancellations</h1>
+      <h2 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Cancellations</h2>
       <p className="mt-2 max-w-3xl text-sm text-mute">
         The seller cancellation fee (Terms and Conditions section 5.6): the buyer fee on the final or highest bid, at least €350 (€350 with no bids). Withdrawing a live auction opens a draft here. Issue the invoice, or record why no fee is
         payable. The seller pays by bank transfer within 14 days. When it is overdue, the seller can&apos;t create listings, bid or buy paid features until you mark it paid.
