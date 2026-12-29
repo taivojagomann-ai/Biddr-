@@ -18,6 +18,7 @@ import { HistoryRejectedPanel } from "./history-panel";
 import { nextBidder, type SecondChanceOffer } from "@/lib/after-sale";
 import { contactForPaidPayment } from "@/lib/contacts";
 import type { BuyerPaymentRow } from "@/lib/settlement";
+import { ResetForTesting } from "./reset-for-testing";
 import { SalePanel, type SaleState } from "./sale-panel";
 import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
 import { loadPostAuction, type PostAuctionView } from "@/lib/post-auction";
@@ -397,6 +398,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
                     />
                   ) : null}
                   {l.status === "sold" && sales.has(l.id) ? <SalePanel auctionId={l.id} title={l.title} state={sales.get(l.id)!} /> : null}
+                  {l.status !== "draft" && l.status !== "rejected" ? <ResetForTesting auctionId={l.id} title={l.title} /> : null}
                   {postAuction.has(l.id) ? (
                     <div className="mt-3">
                       <PostAuctionPanel view={postAuction.get(l.id)!} initialNow={renderedAt} anchorId={`after-auction-${l.id}`} />
