@@ -1,11 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { teamReply } from "@/lib/support";
 
-const replyInput = z.object({ threadId: z.string().uuid(), body: z.string().trim().min(1, "Write a message first.").max(4000, "Keep it under 4,000 characters.") });
-const statusInput = z.object({ threadId: z.string().uuid(), status: z.enum(["open", "closed"]) });
+const replyInput = z.object({ threadId: uuidString(), body: z.string().trim().min(1, "Write a message first.").max(4000, "Keep it under 4,000 characters.") });
+const statusInput = z.object({ threadId: uuidString(), status: z.enum(["open", "closed"]) });
 
 /** An admin replies as "Biddr team"; the member gets a notification. Logged. */
 export async function replyAsTeam(raw: unknown): Promise<{ ok: true } | { error: string }> {

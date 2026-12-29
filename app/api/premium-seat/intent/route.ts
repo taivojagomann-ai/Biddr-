@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { FEE_BLOCKED_MESSAGE, isFeeBlocked } from "@/lib/cancellation";
 import { jsonError } from "@/lib/holds";
 import { startSeatPayment } from "@/lib/premium-seat";
@@ -6,7 +6,7 @@ import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ auctionId: z.string().uuid() });
+const Body = z.object({ auctionId: uuidString() });
 
 /** "Feature this car": starts the premium seat's payment (Stripe Payment Element). */
 export async function POST(req: Request): Promise<Response> {

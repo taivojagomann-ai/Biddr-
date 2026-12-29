@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { jsonError } from "@/lib/holds";
 import { finishSeatPayment } from "@/lib/premium-seat";
 import { stripe } from "@/lib/stripe";

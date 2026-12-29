@@ -1,7 +1,7 @@
 // Admin panel: zod schemas, labels and limits shared by server actions and client forms.
 // No "use client" here; server code imports this.
 import { findMake } from "@/lib/data/car-makes";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { EU_CODES } from "@/lib/countries";
 import { fromZonedInputs, isValidTimeZone } from "@/lib/zoned-time";
 import {
@@ -53,7 +53,7 @@ export const REPORT_PATH_RE =
 // -----------------------------------------------------------------------------
 // Field helpers
 // -----------------------------------------------------------------------------
-const id = z.string().uuid("This link is broken. Reload the page.");
+const id = uuidString("This link is broken. Reload the page.");
 /** An IANA time zone sent by the admin's browser (Intl). */
 const timeZone = z.string().refine(isValidTimeZone, "Your browser's time zone wasn't recognised. Reload the page.");
 
@@ -88,7 +88,7 @@ export const auctionIdSchema = z.object({ auctionId: id });
 /** Premium seat settings (0036): price in whole euros (VAT included) and how many paid seats at once. */
 export const premiumSettingsSchema = z.object({
   priceEur: wholeEuros("Enter the price.", 1, 10_000, "Enter a price from €1 to €10,000."),
-  limit: z.coerce.number({ invalid_type_error: "Enter a whole number." }).int("Enter a whole number.").min(1, "At least 1.").max(50, "At most 50."),
+  limit: z.coerce.number({ error: "Enter a whole number." }).int("Enter a whole number.").min(1, "At least 1.").max(50, "At most 50."),
 });
 
 /** Refund (and remove) a paid premium seat, with a reason for the log. */
@@ -124,11 +124,11 @@ export const listingSchema = z.object({
   variant: optionalText(40, "variant"),
   engine: text("engine", 3, 120),
   transmission: text("transmission", 2, 60),
-  drivetrain: z.enum(DRIVETRAINS, { errorMap: () => ({ message: "Choose the drivetrain." }) }),
+  drivetrain: z.enum(DRIVETRAINS, { error: () => "Choose the drivetrain." }),
   exteriorColor: text("colour", 2, 40),
   mileageKm: wholeEuros("Enter the mileage.", 0, 1_000_000, "Enter the mileage in km, from 0 to 1,000,000."),
   city: text("city", 2, 60),
-  country: z.enum(EU_CODES, { errorMap: () => ({ message: "Choose the country." }) }),
+  country: z.enum(EU_CODES, { error: () => "Choose the country." }),
   damageSummary: optionalText(4000, "summary"),
   videoUrl: z
     .string()
@@ -182,7 +182,7 @@ export const REPORT_CHECKS = [
 ] as const;
 export type ReportCheckKey = (typeof REPORT_CHECKS)[number]["key"];
 
-const tick = z.literal(true, { errorMap: () => ({ message: "Confirm this before accepting the report." }) });
+const tick = z.literal(true, { error: () => "Confirm this before accepting the report." });
 
 export const acceptReportSchema = z.object({
   auctionId: id,
@@ -280,7 +280,7 @@ export type ScheduleInput = z.input<typeof scheduleSchema>;
 
 /** The reason an admin gives for a decision people are told about (statement of reasons): a category and a message. */
 export const noticeShape = {
-  category: z.enum(NOTICE_CATEGORY_KEYS, { errorMap: () => ({ message: "Choose a reason." }) }),
+  category: z.enum(NOTICE_CATEGORY_KEYS, { error: () => "Choose a reason." }),
   note: z.string().trim().max(1000, "Keep the message under 1,000 characters."),
 };
 /** "Other" needs a message that says what the reason is. */

@@ -1,12 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { loadVerification, runListingChecks } from "@/lib/listing-checks/run";
 import { CHECKED_COLUMNS, diffColumns, parseDetailsEdit, parseListingEdit, parsePriceEdit, retitle, type FieldErrors } from "@/lib/seller-edit";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
-const idSchema = z.object({ auctionId: z.string().uuid("This link is broken. Reload the page.") });
+const idSchema = z.object({ auctionId: uuidString("This link is broken. Reload the page.") });
 const LOCKED = "This listing can't be changed any more. If something is wrong, write to Biddr.";
 const FAILED = "That didn't save. Check your connection and try again.";
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import type Stripe from "stripe";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
@@ -11,7 +11,7 @@ import type { HoldResponse } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ auctionId: z.string().uuid(), bidAmount: z.number().int().min(1).max(10_000_000) });
+const Body = z.object({ auctionId: uuidString(), bidAmount: z.number().int().min(1).max(10_000_000) });
 const RESUMABLE = new Set(["requires_payment_method", "requires_confirmation", "requires_action"]);
 
 type HoldRow = {

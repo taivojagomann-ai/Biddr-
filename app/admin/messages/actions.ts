@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { noticeRefine, noticeShape, type AdminResult } from "@/lib/admin-schemas";
 import { NOTICE_CATEGORIES } from "@/lib/notice-shared";
@@ -16,12 +16,12 @@ async function loadConversation(db: Db, id: string) {
   return data;
 }
 
-function fail(parsed: z.SafeParseError<unknown>): AdminResult {
+function fail(parsed: z.ZodSafeParseError<unknown>): AdminResult {
   const issue = parsed.error.issues[0];
   return { ok: false, error: issue?.message ?? "Check the form.", fieldErrors: issue ? { [String(issue.path[0])]: issue.message } : {} };
 }
 
-const closeSchema = z.object({ conversationId: z.string().uuid(), reason });
+const closeSchema = z.object({ conversationId: uuidString(), reason });
 
 /**
  * Close conversation: no new messages, viewings or phone numbers from either party.
@@ -49,7 +49,7 @@ export async function closeConversation(input: unknown): Promise<AdminResult> {
   return { ok: true, message: "Closed. Neither party can write in it any more." };
 }
 
-const blockSchema = z.object({ conversationId: z.string().uuid(), userId: z.string().uuid(), ...noticeShape }).superRefine(noticeRefine);
+const blockSchema = z.object({ conversationId: uuidString(), userId: uuidString(), ...noticeShape }).superRefine(noticeRefine);
 
 /** Block user from messaging: they can't contact sellers or send messages anywhere until an admin lifts it (Admin → Users). */
 export async function blockMessaging(input: unknown): Promise<AdminResult> {
@@ -85,7 +85,7 @@ export async function blockMessaging(input: unknown): Promise<AdminResult> {
   return { ok: true, message: "Blocked from messaging. They've been told; lift it on Admin → Users." };
 }
 
-const resolveSchema = z.object({ conversationId: z.string().uuid() });
+const resolveSchema = z.object({ conversationId: uuidString() });
 
 /** Nothing to do: the open reports on this conversation are marked handled (it leaves the list). */
 export async function resolveConversationReports(input: unknown): Promise<AdminResult> {

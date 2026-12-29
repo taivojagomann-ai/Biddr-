@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { closeAccount } from "@/lib/account-closure";
 import type { ClosureBlocker } from "@/lib/account-closure-shared";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";

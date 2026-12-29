@@ -2,7 +2,7 @@
 import { loadVerification, schedulingBlockers } from "@/lib/listing-checks/run";
 import { findMake } from "@/lib/data/car-makes";
 import { revalidatePath } from "next/cache";
-import type { z } from "zod";
+import type { z } from "@/lib/zod";
 import { logAdminAction, requireAdmin, type AdminContext } from "@/lib/admin";
 import {
   DB_ERROR_MESSAGES,

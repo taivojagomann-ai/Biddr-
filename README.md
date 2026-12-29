@@ -151,6 +151,7 @@ lib/
   photo-upload.ts               browser-only: resize to WebP, upload with progress
   admin.ts                      server-only: requireAdmin(), logAdminAction()
   admin-schemas.ts              admin zod schemas, tabs and labels (client + server)
+  zod.ts                        the one place `z` is imported from: keeps zod 3's message wording, `uuidString()` (DECISIONS 58)
   zoned-time.ts                 date + time in a given time zone <-> UTC, and display with the zone abbreviation
   countries.ts                  the 27 EU countries
   demo/                         demo data: seed/remove, cover photos (demo/photos/), placeholder photos and PDF, bid generator
