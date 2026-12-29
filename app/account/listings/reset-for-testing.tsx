@@ -48,7 +48,7 @@ export function ResetForTesting({ auctionId, title }: { auctionId: string; title
             <span className="rounded bg-signal/15 px-1.5 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-signal">Test only</span>
           </span>
         }
-        ariaLabel={`${RESET_LABEL}: ${title}`}
+        ariaLabel={`${RESET_LABEL} Test only: ${title}`}
         size="sm"
         title={`${RESET_LABEL}?`}
         description={<p>{RESET_CONFIRM}</p>}
