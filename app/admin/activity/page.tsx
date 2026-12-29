@@ -15,7 +15,7 @@ export default async function AdminActivityPage() {
   const rows = await recentActivity(ctx.db, 100);
   return (
     <main className="container max-w-5xl py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Activity log</h1>
+      <h2 className="font-wide text-2xl font-extrabold tracking-tight">Activity log</h2>
       <p className="mt-1 text-sm text-mute">Admin actions and key events (auctions ending, buyer&apos;s premiums paid). The latest 100.</p>
       {rows.length === 0 ? (
         <p className="mt-8 text-sm text-mute">Nothing has happened yet.</p>

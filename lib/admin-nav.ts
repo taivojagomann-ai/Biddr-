@@ -11,13 +11,18 @@ export type NavItem = {
   /** Which action count this item shows as a badge; none for information-only items. */
   badge?: CountKey;
 };
-export type NavGroup = { label: string | null; items: NavItem[] };
 
-export const ADMIN_NAV: NavGroup[] = [
-  { label: null, items: [{ key: "dashboard", label: "Dashboard", href: "/admin" }] },
+export type SectionKey = "dashboard" | "auctions" | "people" | "money" | "support" | "settings";
+
+/** A main section (the left sidebar); its sub-pages are the tabs at the top of the page. The dashboard has none. */
+export type Section = { key: SectionKey; label: string; tabs: NavItem[] };
+
+export const ADMIN_SECTIONS: Section[] = [
+  { key: "dashboard", label: "Dashboard", tabs: [] },
   {
+    key: "auctions",
     label: "Auctions",
-    items: [
+    tabs: [
       { key: "review", label: "To review", href: "/admin/auctions?tab=review", badge: "review" },
       { key: "checks", label: "Needs a check", href: "/admin/auctions?tab=checks", badge: "checks" },
       { key: "scheduled", label: "Scheduled", href: "/admin/auctions?tab=scheduled" },
@@ -29,15 +34,17 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
+    key: "people",
     label: "People",
-    items: [
+    tabs: [
       { key: "users", label: "Users", href: "/admin/users" },
       { key: "business", label: "Business profiles", href: "/admin/users#business", badge: "business" },
     ],
   },
   {
+    key: "money",
     label: "Money",
-    items: [
+    tabs: [
       { key: "payments", label: "Payments", href: "/admin/payments" },
       { key: "invoices", label: "Invoices", href: "/admin/invoices" },
       { key: "finance", label: "Finance", href: "/admin/finance" },
@@ -45,16 +52,18 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
   {
+    key: "support",
     label: "Support",
-    items: [
+    tabs: [
       { key: "support", label: "Support chats", href: "/admin/messages?tab=support", badge: "support" },
       { key: "conversations", label: "Reported conversations", href: "/admin/messages" },
       { key: "reports", label: "Reports", href: "/admin/reports" },
     ],
   },
   {
+    key: "settings",
     label: "Settings",
-    items: [
+    tabs: [
       { key: "legal", label: "Legal texts", href: "/admin/legal" },
       { key: "usage", label: "Usage and costs", href: "/admin/usage" },
       { key: "demo", label: "Demo data", href: "/admin/demo-data" },
@@ -62,6 +71,30 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** Where a section's sidebar link goes: its first tab (the dashboard has none). Fixed, so the address never depends on the counts. */
+export function sectionHref(section: Section): string {
+  return section.tabs[0]?.href ?? "/admin";
+}
+
+/** A section's badge: the action counts of its tabs added up. */
+export function sectionBadge(section: Section, counts: Record<CountKey, { count: number }>): number {
+  return section.tabs.reduce((sum, t) => sum + (t.badge ? counts[t.badge].count : 0), 0);
+}
+
+/** The section and tab of the current page. A tab is null on a page that belongs to a section but is no tab (one auction, one report). */
+export function activeNav(pathname: string, params: URLSearchParams, hash: string): { section: Section; tab: string | null } | null {
+  const dashboard = ADMIN_SECTIONS[0]!;
+  const key = activeNavKey(pathname, params, hash);
+  if (key === "dashboard") return { section: dashboard, tab: null };
+  if (key) {
+    const section = ADMIN_SECTIONS.find((s) => s.tabs.some((t) => t.key === key));
+    return section ? { section, tab: key } : null;
+  }
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (p.startsWith("/admin/auctions/")) return { section: ADMIN_SECTIONS.find((s) => s.key === "auctions")!, tab: null };
+  return null;
+}
 
 /** The key of the item that is the current page, or null (for example on a single auction's page). */
 export function activeNavKey(pathname: string, params: URLSearchParams, hash: string): string | null {

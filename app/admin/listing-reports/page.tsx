@@ -29,7 +29,7 @@ export default async function AdminListingReportsPage({ searchParams }: { search
   return (
     <main className="container max-w-4xl py-10">
       <Link href="/admin" className="text-sm underline underline-offset-4">Admin</Link>
-      <h1 className="mt-2 font-wide text-3xl font-extrabold tracking-tight">Listing reports</h1>
+      <h2 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">Listing reports</h2>
       <p className="mt-2 max-w-3xl text-sm text-mute">
         Reports sent with “Report this listing” (Terms section 14). Review each one promptly, take the action on the listing yourself (withdraw it or restrict the seller), then record the decision here. The reporter gets your message by email.
       </p>

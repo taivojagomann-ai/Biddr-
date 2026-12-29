@@ -53,7 +53,7 @@ export default async function AdminPremiumSeatsPage() {
         <Link href="/admin" className="inline-flex min-h-11 items-center text-sm text-mute hover:text-chalk">
           ← Admin
         </Link>
-        <h1 className="font-wide text-3xl font-extrabold tracking-tight">Premium seats</h1>
+        <h2 className="font-wide text-2xl font-extrabold tracking-tight">Premium seats</h2>
         <p className="mt-1 text-sm text-mute">
           Optional paid places in the home page&apos;s featured carousel, always labelled &quot;Featured&quot;. Paid seats active now: {active} of{" "}
           {settings.limit}.

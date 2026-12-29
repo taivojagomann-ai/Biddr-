@@ -37,7 +37,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { f
       <Link href="/admin/payments" className="text-sm text-mute hover:text-chalk">
         ← Payments
       </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Invoices</h1>
+      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Invoices</h2>
       <p className="mt-1 text-sm text-mute">
         Invoices and credit notes for buyer&apos;s premiums. Dates are Estonian time, as on the invoices.
       </p>
