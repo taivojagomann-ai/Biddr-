@@ -59,7 +59,7 @@ const HELP_EASE = "transform 200ms ease-out";
  * listeners and no React state, so nothing re-renders. Scroll-driven updates have no transition;
  * other changes ease over 200 ms, and not at all with prefers-reduced-motion.
  */
-function useBottomClearance(button: RefObject<HTMLElement>) {
+function useBottomClearance(button: RefObject<HTMLElement | null>) {
   const pathname = usePathname();
   useEffect(() => {
     const el = button.current;

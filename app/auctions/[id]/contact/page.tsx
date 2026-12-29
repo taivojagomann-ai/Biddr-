@@ -23,7 +23,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * complete profile, accepted bidding terms, not blocked), no card hold. A buyer who
  * already has a conversation about this car goes straight to it.
  */
-export default async function ContactSellerPage({ params }: { params: { id: string } }) {
+export default async function ContactSellerPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) notFound();
   const self = `/auctions/${params.id}/contact`;
   const supabase = getServerSupabase();

@@ -25,8 +25,8 @@ export function AuctionSearch() {
   const [active, setActive] = useState(-1);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
-  const suggestTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const suggestRequest = useRef(0);
   // The query this component last put in the URL, to tell our own changes from
   // outside ones (a "Clear search" link, the back button).

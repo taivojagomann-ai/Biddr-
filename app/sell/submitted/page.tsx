@@ -26,7 +26,8 @@ const STEPS_WITHOUT_INSPECTION = [
   { title: "We schedule the auction", body: "Once we approve the listing, we agree the dates with you and it goes live." },
 ];
 
-export default async function SellSubmittedPage({ searchParams }: { searchParams: { id?: string | string[] } }) {
+export default async function SellSubmittedPage(props: { searchParams: Promise<{ id?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const id = typeof searchParams.id === "string" && UUID_RE.test(searchParams.id) ? searchParams.id : null;
   const seatPrice = (await seatSettings(getAdminSupabase())).priceEur;
 

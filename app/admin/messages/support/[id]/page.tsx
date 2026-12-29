@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Admin → Messages → Support → one conversation: reply as "Biddr team", close or reopen. */
-export default async function AdminSupportThreadPage({ params }: { params: { id: string } }) {
+export default async function AdminSupportThreadPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireAdmin();
   if (!ctx || !UUID_RE.test(params.id)) notFound();
   const { data: thread } = await ctx.db.from("support_threads").select("*").eq("id", params.id).maybeSingle<SupportThread>();

@@ -29,7 +29,10 @@ type OwnProfile = {
 type TermsStatus = { bidding_terms_version: string | null; bidding_terms_accepted_at: string | null };
 
 
-export default async function AccountSetupPage({ searchParams }: { searchParams: { next?: string | string[]; identity?: string } }) {
+export default async function AccountSetupPage(
+  props: { searchParams: Promise<{ next?: string | string[]; identity?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const next = safeNext(searchParams.next);
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();

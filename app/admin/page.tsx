@@ -41,7 +41,8 @@ const ROWS: Omit<Row, "count" | "oldest">[] = [
   { key: "cancellations", text: (n) => `${n} cancellation ${n === 1 ? "case needs" : "cases need"} a decision`, action: "Open", href: "/admin/cancellations" },
 ];
 
-export default async function AdminDashboardPage({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+export default async function AdminDashboardPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const searchParams = await props.searchParams;
   // The auction lists used to be the tabs of this page: old links keep working.
   if (searchParams.tab || searchParams.requests || searchParams.post) {
     const params = new URLSearchParams();

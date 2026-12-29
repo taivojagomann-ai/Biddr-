@@ -33,7 +33,8 @@ function homeHref(values: Record<string, string | null | undefined>): string {
   return qs ? `/?${qs}` : "/";
 }
 
-export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+export default async function HomePage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const status = parseFeedStatus(searchParams.status);
   const q = parseSearchQuery(searchParams.q);

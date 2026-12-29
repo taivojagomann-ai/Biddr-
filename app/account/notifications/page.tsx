@@ -20,7 +20,8 @@ function hrefFor(filter: "all" | "unread", page: number) {
   return qs ? `/account/notifications?${qs}` : "/account/notifications";
 }
 
-export default async function NotificationsPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function NotificationsPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath("/account/notifications"));

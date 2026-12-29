@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "Sign in" };
 
 type SearchParams = { next?: string | string[]; error?: string | string[] };
 
-export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function LoginPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const next = safeNext(searchParams.next);
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();

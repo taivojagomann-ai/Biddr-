@@ -8,6 +8,9 @@ const supabaseHost = supabaseUrl ? supabaseUrl.hostname : "localhost";
 const supabaseProtocol = supabaseUrl?.protocol === "http:" ? "http" : "https";
 
 const nextConfig = {
+  // Next.js 15.2+ streams the page's metadata after the content for normal browsers, which leaves <link rel="manifest"> in the
+  // body (browsers ignore it there). A pattern that matches every user agent keeps the metadata in <head> for everyone.
+  htmlLimitedBots: /.*/,
   // The end-to-end build uses its own folder so it never overwrites the normal one.
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   experimental: {
