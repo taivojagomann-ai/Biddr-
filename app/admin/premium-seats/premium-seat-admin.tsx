@@ -4,7 +4,7 @@ import { ActionMessage, FieldNote, useAdminAction } from "@/app/admin/auctions/[
 import { Label } from "@/app/admin/auctions/[id]/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { refundPremiumSeat, savePremiumSettings, setPremiumSeat } from "../actions";
+import { checkSeatPayments, refundPremiumSeat, savePremiumSettings, setPremiumSeat } from "../actions";
 
 export function PremiumSettingsForm({ initial }: { initial: { priceEur: number; limit: number } }) {
   const [price, setPrice] = useState(String(initial.priceEur));
@@ -61,6 +61,24 @@ export function PremiumSeatRowActions({ purchaseId, auctionId, title, live }: { 
         </Button>
         <ActionMessage result={result} />
       </div>
+    </div>
+  );
+}
+
+/** Looks for charged seat payments with neither a seat nor a refund (also refunds them, in test mode too). */
+export function SeatPaymentCheck() {
+  const { run, pending, result } = useAdminAction();
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void run(checkSeatPayments, { fix: false })}>
+          {pending ? "Checking…" : "Check Stripe payments"}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void run(checkSeatPayments, { fix: true })}>
+          Check and fix
+        </Button>
+      </div>
+      <ActionMessage result={result} />
     </div>
   );
 }

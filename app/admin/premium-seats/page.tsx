@@ -5,7 +5,7 @@ import { LocalDateTime } from "@/components/local-date-time";
 import { requireAdmin } from "@/lib/admin";
 import { formatEur } from "@/lib/format";
 import { activePaidSeats, seatSettings } from "@/lib/premium-seat";
-import { PremiumSeatRowActions, PremiumSettingsForm } from "./premium-seat-admin";
+import { PremiumSeatRowActions, PremiumSettingsForm, SeatPaymentCheck } from "./premium-seat-admin";
 
 export const metadata: Metadata = { title: "Premium seats" };
 export const dynamic = "force-dynamic";
@@ -65,6 +65,16 @@ export default async function AdminPremiumSeatsPage() {
           Settings
         </h2>
         <PremiumSettingsForm initial={settings} />
+      </section>
+
+      <section aria-labelledby="check-heading" className="space-y-2 rounded-lg border border-line bg-panel p-4">
+        <h2 id="check-heading" className="text-lg font-bold">
+          Check payments
+        </h2>
+        <p className="text-sm text-mute">
+          Looks at every premium-seat payment Stripe took in the last 60 days. A charge with neither a seat nor a refund is listed; &quot;Check and fix&quot; gives the seat if it still can be given, otherwise refunds it. This also runs on its own every 5 minutes for payments that are still open.
+        </p>
+        <SeatPaymentCheck />
       </section>
 
       <section aria-labelledby="paid-heading" className="space-y-3">

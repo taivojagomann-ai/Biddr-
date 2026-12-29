@@ -284,7 +284,7 @@ export type NotificationType =
   | "bidding_unblocked" | "new_message" | "report_opened" | "report_resolved" | "account_blocked" | "selling_unblocked"
   | "viewing_update" | "conversation_reported" | "messaging_unblocked"
   | "identity_required" | "identity_verified" | "listing_on_hold" | "listing_needs_check" | "listing_edited"
-  | "premium_seat_paid" | "premium_seat_refunded" | "premium_seat_available"
+  | "premium_seat_paid" | "premium_seat_refunded" | "premium_seat_available" | "premium_seat_problem"
   | "receipt_ready"
   | "post_auction_opened" | "post_auction_turn" | "post_auction_offer" | "post_auction_accepted" | "post_auction_declined"
   | "post_auction_expiring" | "post_auction_turn_passed" | "post_auction_turn_ended" | "post_auction_closed"

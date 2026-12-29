@@ -22,6 +22,9 @@ const SEAT_TEXT = "Shown in the featured carousel on Biddr's home page, labelled
 const REFUND_TEXT =
   "If you withdraw the auction before it goes live, or Biddr removes the seat, you get your money back automatically. Once the auction has gone live there's no automatic refund.";
 
+/** Charged, but the server hasn't answered yet (the webhook and the safety net finish it, with a seat or a refund). */
+const PENDING_TEXT = "Your payment went through, but we couldn't finish featuring this car yet. Reload this page in a moment.";
+
 type SeatResult = { status: "paid" } | { status: "refunded"; amountEur: number };
 
 /** What the seller is told after a payment that went through. */
@@ -227,7 +230,8 @@ function SeatPayForm({ auctionId, amountEur, onPaid }: { auctionId: string; amou
     setBusy(false);
     if (result) onPaid(result);
     // The card was charged but the server couldn't finish yet (the webhook will): never tell the seller to pay again.
-    else if (paymentIntent?.status === "succeeded") setError("Your payment went through, but we couldn't finish featuring this car yet. Reload this page in a moment.");
+    else if (paymentIntent?.status === "succeeded") setError(PENDING_TEXT);
+    else if (paymentIntent?.status === "processing") setError("Your payment is still being processed. Reload this page in a moment.");
     else setError("The payment didn't go through. Try again or use another card.");
   }
 
@@ -261,14 +265,15 @@ export function SeatPaymentReturn() {
   const router = useRouter();
   const pathname = usePathname();
   const handled = useRef(false);
-  const [result, setResult] = useState<SeatResult | "failed" | null>(null);
+  const [result, setResult] = useState<SeatResult | "failed" | "pending" | null>(null);
   useEffect(() => {
     const pi = params.get("payment_intent");
     if (handled.current || params.get("seat") !== "return" || !pi) return;
     handled.current = true;
     void (async () => {
-      const confirmed = params.get("redirect_status") === "failed" ? null : await confirmOnServer(pi);
-      setResult(confirmed ?? "failed");
+      const failed = params.get("redirect_status") === "failed";
+      const confirmed = failed ? null : await confirmOnServer(pi);
+      setResult(confirmed ?? (failed ? "failed" : "pending"));
       router.replace(pathname, { scroll: false });
       router.refresh();
     })();
@@ -276,7 +281,7 @@ export function SeatPaymentReturn() {
   if (!result) return null;
   return (
     <p role="status" className="mt-6 rounded-md border border-line bg-panel p-3 text-sm">
-      {result === "failed" ? "The payment didn't go through. Nothing was charged; you can try again." : resultText(result)}
+      {result === "failed" ? "The payment didn't go through. Nothing was charged; you can try again." : result === "pending" ? PENDING_TEXT : resultText(result)}
     </p>
   );
 }

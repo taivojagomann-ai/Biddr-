@@ -38,6 +38,8 @@ export interface SeatPurchase {
   refunded_at: string | null;
   refund_id: string | null;
   refund_reason: string | null;
+  /** Migration 0056: set when a paid seat no longer counts (its auction ended or was withdrawn, or it lapsed). */
+  expired_at: string | null;
   created_at: string;
 }
 
@@ -101,6 +103,8 @@ export async function startSeatPayment(admin: Admin, sellerId: string, auctionId
   if (offer.state === "featured") return { error: SEAT_MESSAGES.featured(offer.until ?? null) };
   if (offer.state !== "available") return { error: offer.reason ?? "This car can't be featured." };
   const amountCents = Math.round(offer.priceEur * 100);
+  // An earlier paid seat that is over no longer counts (migration 0056), so a new one can be bought.
+  await expireLapsedSeats(admin, auctionId);
 
   // A pending attempt for the same amount is resumed.
   const { data: pending } = await admin
@@ -147,50 +151,334 @@ export async function startSeatPayment(admin: Admin, sellerId: string, auctionId
   return { clientSecret: pi.client_secret, amountEur: amountCents / 100 };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REASONS = {
+  gone: "The auction couldn't be featured any more.",
+  full: "All featured places were taken.",
+  featured: "The car was already featured.",
+  problem: "The seat couldn't be given because of a technical problem.",
+  noRecord: "The purchase record was missing.",
+  amount: "The amount paid didn't match the purchase.",
+} as const;
+
+/** Credit note and refund receipt for a refunded seat payment (each only if an invoice exists; both are idempotent). */
+async function refundDocuments(admin: Admin, purchase: { id: string }, refund: { id: string; at: string }): Promise<void> {
+  await ensureSeatCreditNote(admin, purchase.id);
+  await ensureSeatRefundReceipt(admin, purchase.id, refund);
+}
+
+type Refunded = { id: string };
+
+/** Refunds a premium-seat PaymentIntent in full, once: Stripe's idempotency key, and an "already refunded" answer counts as done. */
+async function refundPaymentIntent(pi: Stripe.PaymentIntent, key: string): Promise<Refunded> {
+  const amount = pi.amount_received || pi.amount;
+  try {
+    const refund = await stripe.refunds.create({ payment_intent: pi.id, amount }, { idempotencyKey: key });
+    return { id: refund.id };
+  } catch (e) {
+    if ((e as { code?: string }).code === "charge_already_refunded") {
+      const { data } = await stripe.refunds.list({ payment_intent: pi.id, limit: 1 });
+      if (data[0]) return { id: data[0].id };
+    }
+    throw e;
+  }
+}
+
+/** Logged in the admin log and told to every admin: a seat payment that was refunded on its own (or couldn't be). */
+async function alertAdmins(
+  admin: Admin,
+  i: { pi: Stripe.PaymentIntent; amountCents: number; reason: string; auctionId: string | null; sellerId: string | null; purchaseId: string | null; refundId: string | null; failed?: string },
+): Promise<void> {
+  try {
+    let auctionId = i.auctionId;
+    if (auctionId) {
+      const { data } = await admin.from("auctions").select("id").eq("id", auctionId).maybeSingle<{ id: string }>();
+      if (!data) auctionId = null;
+    }
+    await admin.from("admin_actions").insert({
+      admin_id: null,
+      auction_id: auctionId,
+      action: i.failed ? "premium_seat.auto_refund_failed" : "premium_seat.auto_refund",
+      details: { payment_intent: i.pi.id, amount_cents: i.amountCents, reason: i.reason, seller_id: i.sellerId, purchase_id: i.purchaseId, refund_id: i.refundId, error: i.failed ?? null },
+    });
+    const { data: admins } = await admin.from("profiles").select("id").eq("role", "admin").returns<{ id: string }[]>();
+    if (admins?.length) {
+      await admin.from("notifications").insert(
+        admins.map((a) => ({
+          user_id: a.id,
+          type: "premium_seat_problem",
+          auction_id: auctionId,
+          data: { payment_intent: i.pi.id, amount_cents: i.amountCents, reason: i.reason, failed: Boolean(i.failed) },
+        })),
+      );
+    }
+  } catch (e) {
+    console.error("premium seat: couldn't alert the admins", i.pi.id, e);
+  }
+}
+
 /**
- * The payment succeeded (the confirm route or Stripe's webhook; both re-read the
- * PaymentIntent from Stripe). Idempotent. If the auction can no longer use the seat (it
- * ended or was withdrawn meanwhile) or every place was taken meanwhile, it's refunded.
+ * A charged payment with no purchase row to finish (it was deleted, or the amount doesn't match): refund it from the
+ * PaymentIntent alone. The invoice's credit note and the refund receipt follow if an invoice for it exists.
+ */
+async function refundWithoutPurchase(admin: Admin, pi: Stripe.PaymentIntent, reason: string, row: SeatPurchase | null): Promise<"refunded" | null> {
+  const meta = pi.metadata ?? {};
+  const purchaseId = row?.id ?? (UUID.test(meta.purchase_id ?? "") ? meta.purchase_id! : null);
+  const base = { pi, amountCents: pi.amount_received || pi.amount, reason, auctionId: row?.auction_id ?? (UUID.test(meta.auction_id ?? "") ? meta.auction_id! : null), sellerId: row?.seller_id ?? (UUID.test(meta.user_id ?? "") ? meta.user_id! : null), purchaseId };
+  let refund: Refunded;
+  try {
+    refund = await refundPaymentIntent(pi, `premium-seat-orphan-refund:${pi.id}`);
+  } catch (e) {
+    console.error("premium seat: refund failed", pi.id, e);
+    await alertAdmins(admin, { ...base, refundId: null, failed: e instanceof Error ? e.message : String(e) });
+    return null;
+  }
+  const at = new Date().toISOString();
+  if (row) {
+    await admin.from("premium_seat_purchases").update({ status: "refunded", refunded_at: at, refund_id: refund.id, refund_reason: reason, expired_at: at }).eq("id", row.id).in("status", ["pending", "failed", "canceled"]);
+  }
+  if (purchaseId) {
+    try {
+      await refundDocuments(admin, { id: purchaseId }, { id: refund.id, at });
+    } catch (e) {
+      console.error("premium seat: refund documents failed", pi.id, e);
+    }
+  }
+  await alertAdmins(admin, { ...base, refundId: refund.id });
+  return "refunded";
+}
+
+/**
+ * The payment succeeded (the confirm route or Stripe's webhook; both re-read the PaymentIntent from
+ * Stripe). Idempotent, and it never leaves a charged card without the seat or a refund: whatever is
+ * wrong (no purchase row, the auction is over or was withdrawn, every place is taken, the car already
+ * has a seat, a database error) the payment is refunded at once, once, with the credit note and the
+ * refund receipt if there is an invoice. Returns what it came to; null only when Stripe refused the
+ * refund (the admins are told, and the next settlement run tries again).
  */
 export async function finishSeatPayment(admin: Admin, pi: Stripe.PaymentIntent): Promise<"paid" | "refunded" | null> {
   if (pi.status !== "succeeded") return null;
-  const { data: purchase } = await admin.from("premium_seat_purchases").select("*").eq("payment_intent_id", pi.id).maybeSingle<SeatPurchase>();
-  if (!purchase || pi.amount !== purchase.amount_cents) return null;
-  if (purchase.status === "paid" || purchase.status === "refunded") return purchase.status;
+  try {
+    return await finishPayment(admin, pi);
+  } catch (e) {
+    console.error("premium seat: finishing failed", pi.id, e);
+    return rescueSeatPayment(admin, pi);
+  }
+}
 
+async function purchaseByIntent(admin: Admin, pi: Stripe.PaymentIntent): Promise<SeatPurchase | null> {
+  const { data } = await admin.from("premium_seat_purchases").select("*").eq("payment_intent_id", pi.id).maybeSingle<SeatPurchase>();
+  return data ?? null;
+}
+
+/** An unexpected error after the payment: keep what was granted, otherwise refund. */
+async function rescueSeatPayment(admin: Admin, pi: Stripe.PaymentIntent): Promise<"paid" | "refunded" | null> {
+  try {
+    const purchase = await purchaseByIntent(admin, pi);
+    if (purchase?.status === "refunded") return "refunded";
+    if (purchase?.status === "paid" && !purchase.expired_at) {
+      const { data: a } = await admin.from("auctions").select("premium_seat_until, premium_seat_source").eq("id", purchase.auction_id).maybeSingle<{ premium_seat_until: string | null; premium_seat_source: string | null }>();
+      if (a?.premium_seat_source === "paid" && a.premium_seat_until && Date.parse(a.premium_seat_until) > Date.now()) return "paid";
+    }
+    if (purchase?.status === "paid") {
+      const r = await refundSeat(admin, purchase.id, { reason: REASONS.problem, by: null, removeSeat: false });
+      if ("ok" in r) {
+        await alertAdmins(admin, { pi, amountCents: purchase.amount_cents, reason: REASONS.problem, auctionId: purchase.auction_id, sellerId: purchase.seller_id, purchaseId: purchase.id, refundId: purchase.refund_id });
+        return "refunded";
+      }
+      await alertAdmins(admin, { pi, amountCents: purchase.amount_cents, reason: REASONS.problem, auctionId: purchase.auction_id, sellerId: purchase.seller_id, purchaseId: purchase.id, refundId: null, failed: r.error });
+      return null;
+    }
+    return await refundWithoutPurchase(admin, pi, REASONS.problem, purchase);
+  } catch (e) {
+    console.error("premium seat: rescue failed", pi.id, e);
+    await alertAdmins(admin, { pi, amountCents: pi.amount, reason: REASONS.problem, auctionId: null, sellerId: null, purchaseId: null, refundId: null, failed: e instanceof Error ? e.message : String(e) });
+    return null;
+  }
+}
+
+/** Marks paid seats that no longer count as expired, so the car can get a new seat (migration 0056). */
+async function expireLapsedSeats(admin: Admin, auctionId: string): Promise<void> {
+  const { data: a } = await admin.from("auctions").select("status, premium_seat_until, premium_seat_source").eq("id", auctionId).maybeSingle<{ status: string; premium_seat_until: string | null; premium_seat_source: string | null }>();
+  const active = a && a.premium_seat_source === "paid" && a.premium_seat_until && Date.parse(a.premium_seat_until) > Date.now() && (a.status === "upcoming" || a.status === "live");
+  if (active) return;
+  await admin.from("premium_seat_purchases").update({ expired_at: new Date().toISOString() }).eq("auction_id", auctionId).eq("status", "paid").is("expired_at", null);
+}
+
+async function finishPayment(admin: Admin, pi: Stripe.PaymentIntent): Promise<"paid" | "refunded" | null> {
+  let purchase = await purchaseByIntent(admin, pi);
+  // The row is missing (someone deleted it): the payment can't be matched to a purchase, so it is refunded.
+  if (!purchase) return refundWithoutPurchase(admin, pi, REASONS.noRecord, null);
+  if (purchase.status === "paid" || purchase.status === "refunded") return purchase.status;
+  if (pi.amount !== purchase.amount_cents) return refundWithoutPurchase(admin, pi, REASONS.amount, purchase);
+
+  await expireLapsedSeats(admin, purchase.auction_id);
   const { data: a } = await admin.from("auctions").select(AUCTION_COLUMNS).eq("id", purchase.auction_id).maybeSingle<SeatAuction>();
   const { limit } = await seatSettings(admin);
-  const usable = a && (a.status === "upcoming" || a.status === "live") && a.ends_at && Date.parse(a.ends_at) > Date.now();
+  const usable = Boolean(a && (a.status === "upcoming" || a.status === "live") && a.ends_at && Date.parse(a.ends_at) > Date.now());
+  const alreadyFeatured = Boolean(a?.premium_seat_until && Date.parse(a.premium_seat_until) > Date.now());
   const room = (await activePaidSeats(admin)) < limit;
+  let reason: string | null = !usable ? REASONS.gone : alreadyFeatured ? REASONS.featured : !room ? REASONS.full : null;
 
-  const { data: claimed } = await admin
-    .from("premium_seat_purchases")
-    .update({ status: "paid", paid_at: new Date().toISOString() })
-    .eq("id", purchase.id)
-    .in("status", ["pending", "failed"])
-    .select("id");
+  // Claim it: paid and active when the seat can be given, paid and already expired when it can't (so a second
+  // active paid seat can never block the claim, and the unique index only ever counts real seats).
+  const claim = (expired: boolean) =>
+    admin
+      .from("premium_seat_purchases")
+      .update({ status: "paid", paid_at: new Date().toISOString(), expired_at: expired ? new Date().toISOString() : null })
+      .eq("id", purchase!.id)
+      .in("status", ["pending", "failed", "canceled"])
+      .select("id");
+  let { data: claimed, error } = await claim(reason !== null);
+  if (error?.code === "23505" && reason === null) {
+    // Another paid seat for this car won the race.
+    reason = REASONS.featured;
+    ({ data: claimed, error } = await claim(true));
+  }
+  if (error) throw new Error(error.message);
   if (!claimed?.length) {
     // Another caller (the webhook, or the confirm route) finished it first: say what it came to.
-    const { data: now } = await admin.from("premium_seat_purchases").select("status").eq("id", purchase.id).maybeSingle<{ status: SeatPurchase["status"] }>();
+    const now = await purchaseByIntent(admin, pi);
     return now?.status === "paid" || now?.status === "refunded" ? now.status : null;
   }
-  await ensureSeatInvoice(admin, purchase.id);
-  await ensureSeatReceipt(admin, purchase.id);
+  purchase = { ...purchase, status: "paid" };
 
-  if (!usable || !room) {
-    const refunded = await refundSeat(admin, purchase.id, { reason: !usable ? "The auction couldn't be featured any more." : "All featured places were taken.", by: null, removeSeat: false });
-    // Never say "refunded" when Stripe refused the refund: the purchase stays "paid" for an admin to refund by hand.
-    return "ok" in refunded ? "refunded" : null;
+  if (reason === null) {
+    // The seat first, so nothing after it can make the payment look unfinished.
+    const { data: granted, error: grantError } = await admin
+      .from("auctions")
+      .update({ premium_seat_until: a!.ends_at, premium_seat_source: "paid" })
+      .eq("id", a!.id)
+      .or(`premium_seat_until.is.null,premium_seat_until.lte.${new Date().toISOString()}`)
+      .select("id");
+    if (grantError) throw new Error(grantError.message);
+    if (!granted?.length) {
+      // The car got a seat meanwhile (an admin's, or another payment): this one is refunded.
+      await admin.from("premium_seat_purchases").update({ expired_at: new Date().toISOString() }).eq("id", purchase.id);
+      reason = REASONS.featured;
+    }
   }
-  await admin.from("auctions").update({ premium_seat_until: a!.ends_at, premium_seat_source: "paid" }).eq("id", a!.id);
-  await admin.from("premium_seat_waitlist").delete().eq("auction_id", a!.id);
-  await admin.from("notifications").insert({
-    user_id: purchase.seller_id,
-    type: "premium_seat_paid",
-    auction_id: purchase.auction_id,
-    data: { amount_cents: purchase.amount_cents, until: a!.ends_at },
-  });
-  return "paid";
+
+  if (reason === null) {
+    await admin.from("premium_seat_waitlist").delete().eq("auction_id", a!.id);
+    try {
+      await ensureSeatInvoice(admin, purchase.id);
+      await ensureSeatReceipt(admin, purchase.id);
+    } catch (e) {
+      console.error("premium seat: documents failed (the next settlement run issues them)", purchase.id, e);
+    }
+    await admin.from("notifications").insert({
+      user_id: purchase.seller_id,
+      type: "premium_seat_paid",
+      auction_id: purchase.auction_id,
+      data: { amount_cents: purchase.amount_cents, until: a!.ends_at },
+    });
+    return "paid";
+  }
+
+  // The seat can't be given: invoice and receipt for the payment, then the refund with its credit note and receipt.
+  try {
+    await ensureSeatInvoice(admin, purchase.id);
+    await ensureSeatReceipt(admin, purchase.id);
+  } catch (e) {
+    console.error("premium seat: documents failed", purchase.id, e);
+  }
+  const refunded = await refundSeat(admin, purchase.id, { reason, by: null, removeSeat: false });
+  if ("ok" in refunded) {
+    await alertAdmins(admin, { pi, amountCents: purchase.amount_cents, reason, auctionId: purchase.auction_id, sellerId: purchase.seller_id, purchaseId: purchase.id, refundId: null });
+    return "refunded";
+  }
+  // Stripe refused the refund: the purchase stays "paid" (expired), the admins are told and the settlement run retries.
+  await alertAdmins(admin, { pi, amountCents: purchase.amount_cents, reason, auctionId: purchase.auction_id, sellerId: purchase.seller_id, purchaseId: purchase.id, refundId: null, failed: refunded.error });
+  return null;
+}
+
+/**
+ * The settlement run's safety net (every 5 minutes): payments whose browser and webhook both never finished, and seat
+ * payments that were charged but whose refund didn't go through. Returns how many it dealt with.
+ */
+export async function retrySeatPayments(admin: Admin): Promise<number> {
+  const cutoff = new Date(Date.now() - 3 * 60_000).toISOString();
+  let n = 0;
+  // Started a while ago and never recorded: ask Stripe.
+  const { data: pending } = await admin
+    .from("premium_seat_purchases")
+    .select("*")
+    .in("status", ["pending", "failed"])
+    .not("payment_intent_id", "is", null)
+    .lt("created_at", cutoff)
+    .gt("created_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString())
+    .limit(25)
+    .returns<SeatPurchase[]>();
+  for (const p of pending ?? []) {
+    const pi = await stripe.paymentIntents.retrieve(p.payment_intent_id!).catch(() => null);
+    if (pi?.status === "succeeded" && (await finishSeatPayment(admin, pi))) n += 1;
+  }
+  // Paid but expired without a seat and not refunded (the refund failed): try again.
+  const { data: stuck } = await admin
+    .from("premium_seat_purchases")
+    .select("*")
+    .eq("status", "paid")
+    .not("expired_at", "is", null)
+    .is("refund_id", null)
+    .not("refund_reason", "is", null)
+    .limit(25)
+    .returns<SeatPurchase[]>();
+  for (const p of stuck ?? []) {
+    const r = await refundSeat(admin, p.id, { reason: p.refund_reason ?? REASONS.problem, by: null, removeSeat: false });
+    if ("ok" in r) n += 1;
+  }
+  return n;
+}
+
+export type SeatScanRow = { paymentIntent: string; amountCents: number; created: string; seller: string | null; auctionId: string | null; outcome: "ok" | "refunded_in_stripe" | "refunded" | "seated" | "refund_failed" | "found" };
+
+/**
+ * Admin tool (Admin → Premium seats): looks at every premium-seat payment Stripe took in the last 60 days and lists the
+ * ones that ended with neither a seat nor a refund. With `fix`, each is finished the normal way (seat if it still can be
+ * given, otherwise refunded once); without, they are only listed.
+ */
+export async function scanSeatPayments(admin: Admin, { fix }: { fix: boolean }): Promise<SeatScanRow[]> {
+  const rows: SeatScanRow[] = [];
+  const since = Math.floor(Date.now() / 1000) - 60 * 24 * 3600;
+  let seen = 0;
+  for await (const pi of stripe.paymentIntents.list({ created: { gte: since }, limit: 100, expand: ["data.latest_charge"] })) {
+    if (++seen > 2000) break;
+    if (pi.metadata?.kind !== "premium_seat" || pi.status !== "succeeded") continue;
+    const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+    const base = { paymentIntent: pi.id, amountCents: pi.amount_received || pi.amount, created: new Date(pi.created * 1000).toISOString(), seller: pi.metadata.user_id ?? null, auctionId: pi.metadata.auction_id ?? null };
+    if (charge?.refunded || (charge?.amount_refunded ?? 0) > 0) {
+      // Refunded in Stripe already; make sure our row says so.
+      const { data: p } = await admin.from("premium_seat_purchases").select("id, status").eq("payment_intent_id", pi.id).maybeSingle<{ id: string; status: string }>();
+      if (p && p.status !== "refunded" && fix) {
+        const at = new Date().toISOString();
+        await admin.from("premium_seat_purchases").update({ status: "refunded", refunded_at: at, refund_reason: "Refunded in Stripe.", expired_at: at }).eq("id", p.id).in("status", ["pending", "failed", "paid"]);
+        const auctionId = p.status === "paid" ? base.auctionId : null;
+        if (auctionId) await admin.from("auctions").update({ premium_seat_until: null, premium_seat_source: null }).eq("id", auctionId).eq("premium_seat_source", "paid");
+      }
+      rows.push({ ...base, outcome: "refunded_in_stripe" });
+      continue;
+    }
+    const { data: p } = await admin
+      .from("premium_seat_purchases")
+      .select("id, status, expired_at, refund_id, refund_reason")
+      .eq("payment_intent_id", pi.id)
+      .maybeSingle<{ id: string; status: string; expired_at: string | null; refund_id: string | null; refund_reason: string | null }>();
+    // Fine: refunded, or paid and either still active or over after a seat that was given. Stuck: paid, expired because it
+    // couldn't be given, and the refund didn't go through.
+    const stuck = p?.status === "paid" && p.expired_at !== null && p.refund_id === null && p.refund_reason !== null;
+    if (p?.status === "refunded" || (p?.status === "paid" && !stuck)) {
+      rows.push({ ...base, outcome: "ok" });
+      continue;
+    }
+    if (!fix) {
+      rows.push({ ...base, outcome: "found" });
+      continue;
+    }
+    const result = stuck ? ("ok" in (await refundSeat(admin, p!.id, { reason: p!.refund_reason ?? REASONS.problem, by: null, removeSeat: false })) ? "refunded" : null) : await finishSeatPayment(admin, pi);
+    rows.push({ ...base, outcome: result === "refunded" ? "refunded" : result === "paid" ? "seated" : "refund_failed" });
+  }
+  return rows;
 }
 
 /** Refunds a paid seat in full (credit note and refund receipt) and, unless told not to, removes the seat. */
@@ -203,24 +491,37 @@ export async function refundSeat(
   if (!purchase) return { error: "This purchase no longer exists." };
   if (purchase.status === "refunded") return { ok: true };
   if (purchase.status !== "paid" || !purchase.payment_intent_id) return { error: "Only a paid seat can be refunded." };
-  let refund: Stripe.Refund;
+  let refund: Refunded;
   try {
-    refund = await stripe.refunds.create({ payment_intent: purchase.payment_intent_id, amount: purchase.amount_cents }, { idempotencyKey: `premium-seat-refund:${purchase.id}` });
+    const amount = purchase.amount_cents;
+    try {
+      refund = { id: (await stripe.refunds.create({ payment_intent: purchase.payment_intent_id, amount }, { idempotencyKey: `premium-seat-refund:${purchase.id}` })).id };
+    } catch (e) {
+      // Already refunded in Stripe (an earlier attempt got through, or it was done in the dashboard): that is the refund.
+      if ((e as { code?: string }).code !== "charge_already_refunded") throw e;
+      const { data } = await stripe.refunds.list({ payment_intent: purchase.payment_intent_id, limit: 1 });
+      if (!data[0]) throw e;
+      refund = { id: data[0].id };
+    }
   } catch (e) {
     console.error("premium seat: refund failed", purchase.id, e);
+    // Remember why, so the settlement run can try again.
+    await admin.from("premium_seat_purchases").update({ refund_reason: reason }).eq("id", purchase.id).is("refund_reason", null);
     return { error: "Stripe couldn't refund it. Try again, or refund it in Stripe's dashboard." };
   }
   const at = new Date().toISOString();
-  await admin
+  const { data: marked } = await admin
     .from("premium_seat_purchases")
-    .update({ status: "refunded", refunded_at: at, refund_id: refund.id, refund_reason: reason, refunded_by: by })
+    .update({ status: "refunded", refunded_at: at, refund_id: refund.id, refund_reason: reason, refunded_by: by, expired_at: at })
     .eq("id", purchase.id)
-    .eq("status", "paid");
+    .eq("status", "paid")
+    .select("id");
+  // A second caller got here first: it issues the documents and the notification, once.
+  if (!marked?.length) return { ok: true };
   if (removeSeat) {
     await admin.from("auctions").update({ premium_seat_until: null, premium_seat_source: null }).eq("id", purchase.auction_id).eq("premium_seat_source", "paid");
   }
-  await ensureSeatCreditNote(admin, purchase.id);
-  await ensureSeatRefundReceipt(admin, purchase.id, { id: refund.id, at });
+  await refundDocuments(admin, purchase, { id: refund.id, at });
   await admin.from("notifications").insert({
     user_id: purchase.seller_id,
     type: "premium_seat_refunded",
@@ -233,7 +534,7 @@ export async function refundSeat(
 
 /** The auction's paid seat (if any). */
 export async function paidSeatOf(admin: Admin, auctionId: string): Promise<SeatPurchase | null> {
-  const { data } = await admin.from("premium_seat_purchases").select("*").eq("auction_id", auctionId).eq("status", "paid").maybeSingle<SeatPurchase>();
+  const { data } = await admin.from("premium_seat_purchases").select("*").eq("auction_id", auctionId).eq("status", "paid").is("expired_at", null).maybeSingle<SeatPurchase>();
   return data ?? null;
 }
 

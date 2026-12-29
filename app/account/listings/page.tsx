@@ -134,7 +134,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
       seatSettings(admin),
       activePaidSeats(admin),
       ids.length
-        ? admin.from("premium_seat_purchases").select("id, auction_id").in("auction_id", ids).eq("seller_id", user.id).in("status", ["paid"]).returns<{ id: string; auction_id: string }[]>()
+        ? admin.from("premium_seat_purchases").select("id, auction_id").in("auction_id", ids).eq("seller_id", user.id).in("status", ["paid"]).is("expired_at", null).returns<{ id: string; auction_id: string }[]>()
         : Promise.resolve({ data: [] as { id: string; auction_id: string }[] }),
       seatable.length
         ? admin.from("premium_seat_waitlist").select("auction_id").in("auction_id", seatable.map((l) => l.id)).is("notified_at", null).returns<{ auction_id: string }[]>()

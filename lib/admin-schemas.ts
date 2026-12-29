@@ -103,6 +103,9 @@ export const premiumRefundSchema = z.object({
   reason: text("reason", 3, 300),
 });
 
+/** Check Stripe's premium-seat payments (DECISIONS.md point 51): only list, or also finish them. */
+export const premiumScanSchema = z.object({ fix: z.boolean() });
+
 /** Premium seat on or off by hand (0035), always with a reason for the log. */
 export const premiumSeatSchema = z.object({
   auctionId: id,

@@ -75,6 +75,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   premium_seat_paid: CircleCheck,
   premium_seat_refunded: Receipt,
   premium_seat_available: Star,
+  premium_seat_problem: TriangleAlert,
   post_auction_opened: Handshake,
   post_auction_turn: Handshake,
   post_auction_offer: Handshake,

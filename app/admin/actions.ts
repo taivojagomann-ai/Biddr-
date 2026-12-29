@@ -26,6 +26,7 @@ import {
   auctionIdSchema,
   premiumSeatSchema,
   premiumRefundSchema,
+  premiumScanSchema,
   postAuctionCloseSchema,
   premiumSettingsSchema,
   type AdminResult,
@@ -38,7 +39,7 @@ import { noticeAuctionParties } from "@/lib/notices";
 import { detailsColumns } from "@/lib/listing-details";
 import { PHOTO_BUCKET, publicBucketPrefix } from "@/lib/sell";
 import type { Auction, AuctionStatus, GalleryUrls } from "@/lib/types";
-import { notifyFreedSeats, paidSeatOf, refundSeat, refundSeatOnWithdrawal, seatSettings } from "@/lib/premium-seat";
+import { notifyFreedSeats, paidSeatOf, refundSeat, scanSeatPayments, refundSeatOnWithdrawal, seatSettings } from "@/lib/premium-seat";
 
 // -----------------------------------------------------------------------------
 // Helpers (not exported: a "use server" file may only export async actions)
@@ -1011,6 +1012,26 @@ export async function refundPremiumSeat(input: unknown): Promise<AdminResult> {
   revalidatePath("/admin/premium-seats");
   refresh(p.auction_id);
   return { ok: true, message: "Refunded, and the seat removed. The seller gets a credit note and a refund receipt." };
+}
+
+/** Looks at Stripe's premium-seat payments for charges with neither a seat nor a refund; `fix` refunds or seats them. Logged. */
+export async function checkSeatPayments(input: unknown): Promise<AdminResult> {
+  const g = await guard(premiumScanSchema, input);
+  if ("result" in g) return g.result;
+  const { ctx, data: v } = g;
+  let rows;
+  try {
+    rows = await scanSeatPayments(ctx.db, { fix: v.fix });
+  } catch (e) {
+    console.error("premium seat scan failed", e);
+    return { ok: false, error: "Couldn't read the payments from Stripe. Try again." };
+  }
+  const problems = rows.filter((r) => r.outcome !== "ok" && r.outcome !== "refunded_in_stripe");
+  await logAdminAction(ctx, null, v.fix ? "premium_seat.scan_fix" : "premium_seat.scan", { checked: rows.length, problems: problems.map((r) => ({ payment_intent: r.paymentIntent, outcome: r.outcome })) });
+  revalidatePath("/admin/premium-seats");
+  if (!problems.length) return { ok: true, message: `Checked ${rows.length} premium-seat payments from the last 60 days. Every one has a seat or a refund.` };
+  const list = problems.map((r) => `${r.paymentIntent} (${(r.amountCents / 100).toFixed(2)} €, ${r.outcome.replace("_", " ")})`).join("; ");
+  return { ok: true, message: `${v.fix ? "Dealt with" : "Found"} ${problems.length} of ${rows.length}: ${list}.` };
 }
 
 // -----------------------------------------------------------------------------
