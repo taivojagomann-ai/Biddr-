@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 const date = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: INVOICE_TZ }).format(new Date(iso));
 const country = (c: string) => (COUNTRY_NAMES as Record<string, string>)[c] ?? c;
 
-export default async function InvoicesPage({ searchParams }: { searchParams: { from?: string; to?: string } }) {
+export default async function InvoicesPage(props: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const period = invoicePeriod(searchParams);

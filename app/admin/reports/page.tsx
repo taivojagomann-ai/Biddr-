@@ -18,7 +18,8 @@ const FILTERS: { key: ReportStatus | "all"; label: string }[] = [
 ];
 const LABEL: Record<ReportStatus, string> = { open: "Open", in_review: "In review", resolved: "Resolved" };
 
-export default async function ReportsPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function ReportsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const filter = FILTERS.find((f) => f.key === searchParams.status)?.key ?? "open";

@@ -189,7 +189,7 @@ export async function verifyIdentity(input?: unknown): Promise<VerifyResult> {
   if (!consent.success) return { ok: false, error: "Tick the box to agree to the selfie check before you continue." };
   await getAdminSupabase().from("profiles").update({ identity_selfie_consent_at: new Date().toISOString() }).eq("id", user.id);
   // The address the member is on right now (Next checks that a server action's Origin matches its host).
-  const h = headers();
+  const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const origin = h.get("origin") ?? (host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : undefined);
   const r = await startIdentityVerification(getAdminSupabase(), user.id, returnTo.success ? returnTo.data.returnTo : undefined, origin);

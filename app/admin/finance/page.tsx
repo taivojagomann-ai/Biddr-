@@ -19,7 +19,10 @@ const linkClass = "underline underline-offset-4 hover:text-signal";
 const scrollRegion = "mt-3 overflow-x-auto rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal";
 
 /** Admin → Finance: revenue (from the invoices) and costs (APIs and Stripe) for a period of months, with a CSV. */
-export default async function AdminFinancePage({ searchParams }: { searchParams: { from?: string; to?: string; month?: string } }) {
+export default async function AdminFinancePage(
+  props: { searchParams: Promise<{ from?: string; to?: string; month?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const period = financePeriod(searchParams);

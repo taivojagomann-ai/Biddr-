@@ -14,7 +14,11 @@ export const dynamic = "force-dynamic";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A member's conversation with the Biddr team (DECISIONS.md point 19). */
-export default async function SupportThreadPage({ params, searchParams }: { params: { id: string }; searchParams: { focus?: string } }) {
+export default async function SupportThreadPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ focus?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const supabase = getServerSupabase();
   const {
     data: { user },

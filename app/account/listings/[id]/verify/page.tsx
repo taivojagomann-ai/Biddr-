@@ -38,7 +38,11 @@ const ROW_WORD: Record<RowStatus, string> = { waiting: "Waiting", passed: "Passe
  * works, what we need from you (inputs: added or not), and the check results (only after
  * submitting). Adding something is never shown as passing.
  */
-export default async function VerifyPage({ params, searchParams }: { params: { id: string }; searchParams?: { identity?: string } }) {
+export default async function VerifyPage(
+  props: { params: Promise<{ id: string }>; searchParams?: Promise<{ identity?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) notFound();
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();

@@ -40,7 +40,11 @@ type Conv = ConversationRow & {
  * ("Contact seller", contact details hidden, viewing requests) and, for the winner, after
  * the buyer's premium is paid (the same thread, contact details shared, Report a problem).
  */
-export default async function ConversationPage({ params, searchParams }: { params: { id: string }; searchParams: { viewing?: string } }) {
+export default async function ConversationPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ viewing?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath(`/account/messages/${params.id}`));

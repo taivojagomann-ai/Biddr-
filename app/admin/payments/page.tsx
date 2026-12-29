@@ -32,7 +32,8 @@ type Row = BuyerPaymentRow & {
 };
 
 /** Every buyer's premium, with status filters, Stripe links and admin actions. */
-export default async function AdminPaymentsPage({ searchParams }: { searchParams: { status?: string } }) {
+export default async function AdminPaymentsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const filter = FILTERS.find((f) => f.key === searchParams.status)?.key ?? "all";

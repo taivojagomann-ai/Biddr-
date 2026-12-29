@@ -15,6 +15,7 @@ import { ACCEPT_PHOTOS_AND_PDF, FORMATS_TEXT, isPdfFile, isPhotoFile } from "@/l
 import { PhotoError, resizePhoto } from "@/lib/photo-upload";
 import { PROFILE_COUNTRIES } from "@/lib/profile";
 import { getBrowserSupabase } from "@/lib/supabase/client";
+import { useKeepFormValues } from "@/hooks/use-keep-form-values";
 import { saveBusinessProfile } from "./business-actions";
 
 export interface BusinessDefaults {
@@ -158,6 +159,8 @@ export function BusinessForm({
   userId, exists, defaults,
 }: { userId: string; exists: boolean; defaults: BusinessDefaults }) {
   const [state, formAction] = useFormState(saveBusinessProfile, initial);
+  const formRef = useRef<HTMLFormElement>(null);
+  const remember = useKeepFormValues(formRef, state); // React 19 would clear the form after an error
   const fe = state.fieldErrors ?? {};
 
   useEffect(() => {
@@ -168,7 +171,7 @@ export function BusinessForm({
   const d = (id: string, f: BusinessField) => (fe[f] ? `${id}-error` : `${id}-hint`);
 
   return (
-    <form action={formAction} className="mt-4 space-y-5" noValidate>
+    <form ref={formRef} onSubmit={remember} action={formAction} className="mt-4 space-y-5" noValidate>
             <Field id="company_name" label="Company name" error={fe.company_name} hint="Shown on your listings once Biddr has checked the business.">
         <Input id="company_name" name="company_name" defaultValue={defaults.company_name} maxLength={120} autoComplete="organization" required aria-invalid={Boolean(fe.company_name)} aria-describedby={d("company_name", "company_name")} />
       </Field>

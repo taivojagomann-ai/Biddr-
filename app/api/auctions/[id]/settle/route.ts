@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
  * function as the schedule (idempotent: rows already taken by another run are skipped), so a visitor can never close an
  * auction early or change a result. Bidding rules, fees and settlement are untouched.
  */
-export async function POST(_req: Request, { params }: { params: { id: string } }): Promise<Response> {
+export async function POST(_req: Request, props: { params: Promise<{ id: string }> }): Promise<Response> {
+  const params = await props.params;
   if (!z.string().uuid().safeParse(params.id).success) return Response.json({ error: "Unknown auction." }, { status: 400 });
   const admin = getAdminSupabase();
   const { data: before } = await admin

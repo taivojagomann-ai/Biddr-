@@ -9,7 +9,7 @@ import { useLayoutEffect, type RefObject } from "react";
  * position against the header, not the screen. A smaller max-height from the
  * element's own CSS (e.g. 70vh on desktop) still applies.
  */
-export function useFitToViewport(ref: RefObject<HTMLElement>, open: boolean) {
+export function useFitToViewport(ref: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!open || !el) return;

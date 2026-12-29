@@ -42,7 +42,8 @@ function result(a: Watched): string {
   }
 }
 
-export default async function WatchlistPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function WatchlistPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath("/account/watchlist"));

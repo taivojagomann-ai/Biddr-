@@ -16,7 +16,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * The copy stored in the private bucket at issue time stays as the archived original and
  * is what the email attached.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }): Promise<Response> {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }): Promise<Response> {
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) return new Response("Not found", { status: 404 });
   const supabase = getServerSupabase();
   const {

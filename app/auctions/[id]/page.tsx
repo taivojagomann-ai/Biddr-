@@ -69,7 +69,8 @@ function shareDescription(a: Auction): string {
   return `${a.is_demo ? "Demo listing. " : ""}${facts} ${result}`;
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const a = (await loadAuction(params.id))?.auction;
   if (!a) return { title: "Auction not found" };
   const description = shareDescription(a);
@@ -86,7 +87,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function AuctionPage({ params }: { params: { id: string } }) {
+export default async function AuctionPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const supabase = getServerSupabase();
   const loaded = await loadAuction(params.id);
   if (!loaded) notFound();

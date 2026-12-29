@@ -12,7 +12,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * An invoice or credit note as a PDF. The buyer gets their own (RLS: "buyers read
  * their invoices"); an admin with two-step verification can open any. Everyone else: 404.
  */
-export async function GET(_req: Request, { params }: { params: { id: string } }): Promise<Response> {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }): Promise<Response> {
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) return new Response("Not found", { status: 404 });
   const supabase = getServerSupabase();
   const {

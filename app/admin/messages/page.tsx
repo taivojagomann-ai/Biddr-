@@ -35,7 +35,8 @@ type Report = {
  * hidden from the parties. Admins see a conversation only while a report on it is open,
  * and every view is logged ("conversation.view").
  */
-export default async function AdminMessagesPage({ searchParams }: { searchParams?: { tab?: string } }) {
+export default async function AdminMessagesPage(props: { searchParams?: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = (await requireAdmin())!;
   if (searchParams?.tab === "support") {
     return (

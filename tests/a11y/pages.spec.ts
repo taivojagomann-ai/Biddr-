@@ -233,6 +233,26 @@ test.describe("signed-in pages", () => {
     await expectNoSeriousViolations(page, "Profile business section errors");
   });
 
+  test("profile form: what was typed stays after a save that comes back with errors (React 19 resets forms)", async ({ page }) => {
+    await page.goto("/account/setup");
+    const business = page.locator("form").filter({ has: page.getByLabel("Company name") });
+    await business.getByLabel("Company name").fill("Kept Motors OÜ");
+    await business.getByLabel("Registry code").fill("");
+    await page.getByRole("button", { name: "Save business profile" }).click();
+    await expect(page.getByText(/Enter the registry code|Enter the company/).first()).toBeVisible();
+    await expect(business.getByLabel("Company name")).toHaveValue("Kept Motors OÜ");
+
+    const profile = page.locator("form").filter({ has: page.getByLabel("Username") }).first();
+    await profile.getByLabel("Username").fill("keep_me_please");
+    await profile.getByLabel("Full name").fill("Kept Person");
+    await profile.getByLabel("Phone", { exact: true }).fill("12345");
+    await profile.getByRole("button", { name: /Save and continue|Save changes/ }).click();
+    await expect(page.getByText(/Enter the number with its country code/)).toBeVisible();
+    await expect(profile.getByLabel("Username")).toHaveValue("keep_me_please");
+    await expect(profile.getByLabel("Full name")).toHaveValue("Kept Person");
+    await expect(profile.getByLabel("Phone", { exact: true })).toHaveValue("12345");
+  });
+
   test("sell step 1 as a business has no serious axe violations", async ({ page }) => {
     await page.goto("/sell");
     await page.getByRole("radio", { name: "Business" }).check();
