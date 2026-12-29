@@ -64,7 +64,7 @@ test("the button on My listings: label, badge, confirm text; the reset clears ev
 
   await signIn(context, s.seller);
   await page.goto("/account/listings");
-  const button = page.getByRole("button", { name: `${RESET_LABEL} Test only: ${s.title}` });
+  const button = page.getByRole("button", { name: new RegExp(`^${RESET_LABEL}`) }).filter({ hasText: s.title });
   await expect(button).toBeVisible();
   await expect(button).toContainText("Test only");
   await button.click();
