@@ -244,9 +244,11 @@ test.describe("signed-in pages", () => {
     await expectNoSeriousViolations(page, "Sell step 1 as a business");
   });
 
-  test("admin sidebar: grouped navigation, current page marked, drawer under 1024px", async ({ page, isMobile }) => {
+  test("admin sidebar: sections, tabs, current page marked, drawer under 1024px", async ({ page, isMobile }) => {
     await page.goto("/admin/auctions?tab=live");
-    await expect(page.getByRole("heading", { level: 1, name: /^Live/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Auctions" })).toBeVisible();
+    const tabs = page.getByRole("navigation", { name: "Auctions" });
+    await expect(tabs.getByRole("link", { name: /^Live/ })).toHaveAttribute("aria-current", "page");
     if (isMobile) {
       await expect(page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
       const open = page.getByRole("button", { name: "Open admin menu" });
@@ -265,11 +267,11 @@ test.describe("signed-in pages", () => {
       return;
     }
     const nav = page.getByRole("navigation", { name: "Admin" });
-    await expect(nav.getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "page");
-    await expect(nav.locator("[aria-current=page]")).toHaveCount(1);
+    await expect(nav.getByRole("link", { name: "Auctions" })).toHaveAttribute("aria-current", "true");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
     expect((await nav.boundingBox())?.width).toBeLessThanOrEqual(248);
-    for (const g of ["Auctions", "People", "Money", "Support", "Settings"]) await expect(nav.getByText(g, { exact: true })).toBeVisible();
-    await expectNoSeriousViolations(page, "Admin sidebar");
+    for (const g of ["Dashboard", "Auctions", "People", "Money", "Support", "Settings"]) await expect(nav.getByRole("link", { name: new RegExp(`^${g}`) })).toBeVisible();
+    await expectNoSeriousViolations(page, "Admin sidebar and tabs");
   });
 
   test("admin search is a keyboard-operable combobox", async ({ page }) => {
