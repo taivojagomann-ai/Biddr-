@@ -12,7 +12,8 @@ export function stripHtmlComments(input: string): string {
     if (next === prev) return next;
     prev = next;
   }
-  return prev.replace(/<!--/g, "");
+  // Pathological nesting: drop every angle bracket rather than risk leaving a comment opener.
+  return prev.replace(/[<>]/g, "");
 }
 
 function stripCommentsOnce(input: string): string {
