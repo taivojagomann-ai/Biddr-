@@ -422,7 +422,7 @@ const server = http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
     const id = JSON.parse(body || "{}").p_auction_id;
-    return send(res, 200, BIDS.filter((b) => b.auction_id === id));
+    return send(res, 200, BIDS.filter((b) => b.auction_id === id).map(({ bidder_id, bidder, auction_id, ...b }) => ({ ...b, is_mine: bidder_id === ME })));
   }
   const TERMS_VERSION = "2026-11-draft-1";
   if (path === "/rest/v1/rpc/current_bidding_terms_version") return send(res, 200, TERMS_VERSION);

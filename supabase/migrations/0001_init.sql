@@ -415,6 +415,8 @@ grant execute on function public.place_bid(uuid, integer) to authenticated;
 -- =============================================================================
 -- RPC: public bid history (usernames, never payment data)
 -- =============================================================================
+-- (0058 changes what this returns; the old one is dropped first so this file can still be run again.)
+drop function if exists public.get_bid_history(uuid, integer);
 create or replace function public.get_bid_history(p_auction_id uuid, p_limit integer default 50)
 returns table (id uuid, amount integer, created_at timestamptz, bidder_id uuid, username text, country public.baltic_country)
 language sql stable security definer set search_path = public as $$

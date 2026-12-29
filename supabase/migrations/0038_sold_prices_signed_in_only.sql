@@ -29,6 +29,8 @@ drop policy if exists "signed-out visitors see upcoming and live auctions" on pu
 create policy "signed-out visitors see upcoming and live auctions" on public.auctions for select to anon
   using (status::text in ('upcoming', 'live') and not withdrawn_before_review);
 
+-- (0058 changes what this returns; the old one is dropped first so this file can still be run again.)
+drop function if exists public.get_bid_history(uuid, integer);
 create or replace function public.get_bid_history(p_auction_id uuid, p_limit integer default 50)
 returns table (id uuid, amount integer, created_at timestamptz, bidder_id uuid, username text, country public.baltic_country)
 language sql stable security definer set search_path = public as $$

@@ -230,7 +230,7 @@ export function AuctionLive({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-10">
           {children}
-          <div className="lg:hidden"><BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} /></div>
+          <div className="lg:hidden"><BidHistory bids={bids} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} /></div>
           <Comments auctionId={auction.id} sellerId={auction.seller_id} comments={comments} currentUserId={userId} canComment={canComment}
             initialNow={initialNow} closedReason={preview ? PREVIEW_TEXT.comments : undefined}
             onPosted={(c) => setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, c]))} />
@@ -239,7 +239,7 @@ export function AuctionLive({
         <aside className="hidden lg:block">
           <div className="sticky top-20 flex flex-col gap-4">
             <BidBox {...ui} />
-            <BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} />
+            <BidHistory bids={bids} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} />
           </div>
         </aside>
       </div>
