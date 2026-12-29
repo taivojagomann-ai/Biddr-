@@ -83,16 +83,23 @@ export function sectionBadge(section: Section, counts: Record<CountKey, { count:
 }
 
 /** The section and tab of the current page. A tab is null on a page that belongs to a section but is no tab (one auction, one report). */
-export function activeNav(pathname: string, params: URLSearchParams, hash: string): { section: Section; tab: string | null } | null {
+export function activeNav(
+  pathname: string,
+  params: URLSearchParams,
+  hash: string,
+): { section: Section; tab: string | null; detail: boolean } | null {
   const dashboard = ADMIN_SECTIONS[0]!;
   const key = activeNavKey(pathname, params, hash);
-  if (key === "dashboard") return { section: dashboard, tab: null };
+  const p = pathname.replace(/\/+$/, "") || "/";
+  if (key === "dashboard") return { section: dashboard, tab: null, detail: false };
   if (key) {
     const section = ADMIN_SECTIONS.find((s) => s.tabs.some((t) => t.key === key));
-    return section ? { section, tab: key } : null;
+    if (!section) return null;
+    // A page below a tab's own address (one report, one support chat) keeps the tab marked but has its own h1.
+    const tabPath = section.tabs.find((t) => t.key === key)!.href.split(/[?#]/)[0];
+    return { section, tab: key, detail: p !== tabPath };
   }
-  const p = pathname.replace(/\/+$/, "") || "/";
-  if (p.startsWith("/admin/auctions/")) return { section: ADMIN_SECTIONS.find((s) => s.key === "auctions")!, tab: null };
+  if (p.startsWith("/admin/auctions/")) return { section: ADMIN_SECTIONS.find((s) => s.key === "auctions")!, tab: null, detail: true };
   return null;
 }
 

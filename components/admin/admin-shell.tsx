@@ -90,16 +90,17 @@ function NavList({ counts, current, onNavigate }: { counts: Counts; current: Sec
 
 /**
  * The top of the page: the section's name as the page's h1 and its sub-pages as links (each tab is its own page, so
- * these are links with aria-current, not ARIA tabs). One auction's page and the like are no tab: the bar shows with none
- * marked, and the page keeps its own heading. Scrolls sideways on narrow screens.
+ * these are links with aria-current, not ARIA tabs). A detail page (one auction, one report) has its own h1: the bar still shows, with the current tab
+ * marked where there is one, and the page keeps its own heading. Scrolls sideways on narrow screens.
  */
-function SectionHeader({ section, tab, counts }: { section: Section; tab: string | null; counts: Counts }) {
+function SectionHeader({ section, tab, detail, counts }: { section: Section; tab: string | null; detail: boolean; counts: Counts }) {
   if (!section.tabs.length) return null;
   return (
     <div className="border-b border-line">
       <div className="container pb-0 pt-6 sm:pt-8">
-        {tab ? <h1 className="font-wide text-3xl font-extrabold tracking-tight">{section.label}</h1> : null}
-        <nav aria-label={section.label} className={cn("-mx-4 overflow-x-auto px-4", tab ? "mt-4" : "")}>
+        {!detail ? <h1 className="font-wide text-3xl font-extrabold tracking-tight">{section.label}</h1> : null}
+        {/* relative: the screen-reader-only text of a badge is positioned against this bar, so it is clipped with it and never widens the page */}
+        <nav aria-label={section.label} className={cn("relative -mx-4 overflow-x-auto px-4", detail ? "" : "mt-4")}>
           <ul className="flex min-w-max gap-1">
             {section.tabs.map((t) => {
               const active = t.key === tab;
@@ -210,7 +211,7 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
           </div>
         </aside>
         <div id="admin-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 outline-none">
-          {active ? <SectionHeader section={active.section} tab={active.tab} counts={counts} /> : null}
+          {active ? <SectionHeader section={active.section} tab={active.tab} detail={active.detail} counts={counts} /> : null}
           {children}
         </div>
       </div>
