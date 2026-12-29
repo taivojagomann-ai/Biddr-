@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -21,13 +22,11 @@ export default async function AdminLegalPage() {
     .returns<{ id: string; doc: string; published_at: string; effective_at: string; notice_sent_at: string | null }[]>();
   const rows = data ?? [];
   return (
-    <main className="container max-w-3xl py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">← All auctions</Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Legal documents</h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container max-w-3xl py-8 sm:py-10">
+      <AdminPageHeading title="Legal documents">
         Record when a new text of the Terms, Bidding Terms or Privacy Policy is published. Members who haven&apos;t accepted the new Terms or
         Privacy Policy are asked to when it applies. A change that applies later needs 15 days&apos; notice (Terms, section 18).
-      </p>
+      </AdminPageHeading>
       <LegalPublishForm />
       <h2 className="mt-10 font-wide text-xl font-extrabold">History</h2>
       {rows.length === 0 ? (

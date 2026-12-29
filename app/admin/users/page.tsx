@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -74,15 +75,11 @@ export default async function AdminUsersPage() {
   }
 
   return (
-    <main className="container max-w-4xl py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">
-        ← All auctions
-      </Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Users</h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container max-w-4xl py-8 sm:py-10">
+      <AdminPageHeading title="Users">
         Members blocked from bidding (a buyer&apos;s premium not paid in time, or after a report), from selling or from
         messaging (after a report). Only an admin can lift a block.
-      </p>
+      </AdminPageHeading>
       <h2 id="business" className="mt-8 text-lg font-bold">Business profiles ({businesses.length})</h2>
       {businesses.length === 0 ? (
         <p className="mt-3 text-sm text-mute">No business has set up a profile yet.</p>

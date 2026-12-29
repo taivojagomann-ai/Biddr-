@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { getAdminUsage } from "@/lib/admin-usage";
@@ -21,9 +22,8 @@ export default async function AdminUsagePage() {
   const share = Math.min(1, assistant.budget > 0 ? assistant.cost / assistant.budget : 0);
 
   return (
-    <main className="container max-w-4xl py-8 sm:py-10">
-      <h2 className="font-wide text-2xl font-extrabold tracking-tight">Usage and costs</h2>
-      <p className="mt-1 text-sm text-mute">Estimates from list prices. The providers&apos; invoices are the record.</p>
+    <main className="container max-w-4xl py-8 sm:py-8 sm:py-10">
+      <AdminPageHeading title="Usage and costs">Estimates from list prices. The providers&apos; invoices are the record.</AdminPageHeading>
 
       <section aria-labelledby="assistant-heading" className="mt-8 rounded-lg border border-line bg-panel p-4 sm:p-5">
         <h2 id="assistant-heading" className="text-lg font-bold">

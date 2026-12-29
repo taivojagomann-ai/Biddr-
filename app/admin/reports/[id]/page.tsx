@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AdminBackLink } from "@/components/admin/page-heading";
+import { backToList } from "@/lib/admin-back";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -58,10 +60,8 @@ export default async function ReportPage({ params }: { params: { id: string } })
 
   return (
     <main className="container max-w-4xl py-8 sm:py-12">
-      <Link href="/admin/reports" className="text-sm text-mute hover:text-chalk">
-        ← Reports
-      </Link>
-      <h1 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">
+      <AdminBackLink href={backToList("/admin/reports", "/admin/reports")}>Reports</AdminBackLink>
+      <h1 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">
         {title}: {REASON_LABELS[report.reason]}
       </h1>
       <p className="mt-1 text-sm text-mute">

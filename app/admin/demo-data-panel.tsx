@@ -16,7 +16,7 @@ export function DemoDataPanel({ demoAuctions }: { demoAuctions: number }) {
       <div className="flex items-start gap-3">
         <FlaskConical aria-hidden className="mt-0.5 size-5 shrink-0 text-mute" />
         <div className="min-w-0 flex-1">
-          <h2 id="demo-heading" className="font-wide text-lg font-bold">
+          <h2 id="demo-heading" className="sr-only">
             Demo data
           </h2>
           <p className="mt-1 text-sm text-mute">

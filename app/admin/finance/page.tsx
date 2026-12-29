@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -28,14 +29,10 @@ export default async function AdminFinancePage({ searchParams }: { searchParams:
   const several = r.months.length > 1;
 
   return (
-    <main className="container max-w-3xl py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">
-        ← Admin
-      </Link>
-      <h2 className="mt-4 font-wide text-2xl font-extrabold tracking-tight">Finance</h2>
-      <p className="mt-1 text-sm text-mute">
+    <main className="container max-w-3xl py-8 sm:py-10">
+      <AdminPageHeading title="Finance">
         Revenue and costs for one month or a longer period (up to {MAX_MONTHS} months). Dates are Estonian time, as on the invoices.
-      </p>
+      </AdminPageHeading>
 
       <form method="get" className="mt-6 flex flex-wrap items-end gap-3" aria-label="Choose a period">
         <div>
