@@ -1,4 +1,5 @@
 "use client";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
@@ -76,9 +77,9 @@ export function AuctionSearch() {
     }
     suggestTimer.current = setTimeout(async () => {
       const request = ++suggestRequest.current;
-      const { data } = await getBrowserSupabase()
-        .rpc("search_suggestions", { p_query: q, p_limit: 6 })
-        .returns<SearchSuggestion[]>();
+      const { data } = await rpcRows<SearchSuggestion>(
+        getBrowserSupabase().rpc("search_suggestions", { p_query: q, p_limit: 6 }),
+      );
       if (request !== suggestRequest.current) return; // an older answer arriving late
       setSuggestions(data ?? []);
       setActive(-1);

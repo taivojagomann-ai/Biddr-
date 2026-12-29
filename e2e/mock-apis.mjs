@@ -124,6 +124,7 @@ createServer(async (req, res) => {
     }
     send(res, 404, { error: "not mocked" });
   } catch (e) {
-    send(res, 500, { type: "error", error: { type: "api_error", message: String(e) } });
+    console.error("mock APIs:", e);
+    send(res, 500, { type: "error", error: { type: "api_error", message: "mock API error" } });
   }
 }).listen(PORT, "127.0.0.1", () => console.log(`mock APIs on ${PORT}`));

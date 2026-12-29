@@ -1,13 +1,17 @@
 import "server-only";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, scryptSync, timingSafeEqual } from "node:crypto";
 import { getAdminSupabase } from "@/lib/supabase/server";
 
-/** The password check: both sides are hashed first so the compare is constant-time whatever the lengths are. */
+// A fixed, public salt: it only separates this use of scrypt from any other. What matters is that the comparison is
+// slow (a memory-hard KDF, not a bare SHA-256) and constant-time (timingSafeEqual on two digests of the same length).
+const PASSWORD_SALT = "biddr-prelaunch-password-v1";
+
+/** The password check: both sides go through scrypt to a fixed length, then compare in constant time. */
 export function passwordMatches(input: string): boolean {
   const expected = process.env.PRELAUNCH_PASSWORD;
   if (!expected) return false;
-  const a = createHash("sha256").update(input).digest();
-  const b = createHash("sha256").update(expected).digest();
+  const a = scryptSync(input, PASSWORD_SALT, 32);
+  const b = scryptSync(expected, PASSWORD_SALT, 32);
   return timingSafeEqual(a, b);
 }
 
