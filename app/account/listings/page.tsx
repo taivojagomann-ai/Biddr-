@@ -18,6 +18,7 @@ import { HistoryRejectedPanel } from "./history-panel";
 import { nextBidder, type SecondChanceOffer } from "@/lib/after-sale";
 import { contactForPaidPayment } from "@/lib/contacts";
 import type { BuyerPaymentRow } from "@/lib/settlement";
+import { ResetForTesting } from "./reset-for-testing";
 import { SalePanel, type SaleState } from "./sale-panel";
 import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
 import { loadPostAuction, type PostAuctionView } from "@/lib/post-auction";
@@ -35,6 +36,7 @@ import { loadVerificationModels } from "@/lib/listing-checks/load-model";
 import type { VerificationModel } from "@/lib/listing-checks/verification-model";
 import { Suspense } from "react";
 import { activePaidSeats, seatSettings } from "@/lib/premium-seat";
+import { SEAT_MIN_REMAINING_MS } from "@/lib/premium-seat-messages";
 import { FeatureCar, SeatPaymentReturn, type FeatureOffer } from "./feature-car";
 
 export const metadata: Metadata = { title: "My listings" };
@@ -133,7 +135,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
       seatSettings(admin),
       activePaidSeats(admin),
       ids.length
-        ? admin.from("premium_seat_purchases").select("id, auction_id").in("auction_id", ids).eq("seller_id", user.id).in("status", ["paid"]).returns<{ id: string; auction_id: string }[]>()
+        ? admin.from("premium_seat_purchases").select("id, auction_id").in("auction_id", ids).eq("seller_id", user.id).in("status", ["paid"]).is("expired_at", null).returns<{ id: string; auction_id: string }[]>()
         : Promise.resolve({ data: [] as { id: string; auction_id: string }[] }),
       seatable.length
         ? admin.from("premium_seat_waitlist").select("auction_id").in("auction_id", seatable.map((l) => l.id)).is("notified_at", null).returns<{ auction_id: string }[]>()
@@ -163,7 +165,8 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
           receipt: rec ? { id: rec.id, number: rec.number } : null,
         });
       } else if ((l.status === "upcoming" || l.status === "live") && l.ends_at && Date.parse(l.ends_at) > now) {
-        offers.set(l.id, active >= settings.limit ? { state: "full", priceEur: settings.priceEur, waitlisted: waitingSet.has(l.id) } : { state: "available", priceEur: settings.priceEur });
+        if (Date.parse(l.ends_at) - now < SEAT_MIN_REMAINING_MS) offers.set(l.id, { state: "too_soon", priceEur: settings.priceEur });
+        else offers.set(l.id, active >= settings.limit ? { state: "full", priceEur: settings.priceEur, waitlisted: waitingSet.has(l.id) } : { state: "available", priceEur: settings.priceEur });
       }
     }
   }
@@ -395,6 +398,7 @@ export default async function MyListingsPage({ searchParams }: { searchParams?: 
                     />
                   ) : null}
                   {l.status === "sold" && sales.has(l.id) ? <SalePanel auctionId={l.id} title={l.title} state={sales.get(l.id)!} /> : null}
+                  {l.status !== "draft" && l.status !== "rejected" ? <ResetForTesting auctionId={l.id} title={l.title} /> : null}
                   {postAuction.has(l.id) ? (
                     <div className="mt-3">
                       <PostAuctionPanel view={postAuction.get(l.id)!} initialNow={renderedAt} anchorId={`after-auction-${l.id}`} />

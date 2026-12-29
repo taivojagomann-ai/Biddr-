@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -64,17 +65,10 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
   for (const d of receiptRows ?? []) receipts.set(d.buyer_payment_id, [...(receipts.get(d.buyer_payment_id) ?? []), d]);
 
   return (
-    <main className="container py-8 sm:py-12">
-      <Link href="/admin" className="text-sm text-mute hover:text-chalk">
-        ← All auctions
-      </Link>
-      <h1 className="mt-4 font-wide text-3xl font-extrabold tracking-tight">Payments</h1>
-      <p className="mt-1 text-sm text-mute">
-        Buyer&apos;s premiums for sold cars. Links open the payment in Stripe&apos;s dashboard.{" "}
-        <Link href="/admin/invoices" className="font-semibold text-chalk underline underline-offset-4">
-          All invoices
-        </Link>
-      </p>
+    <main className="container py-8 sm:py-10">
+      <AdminPageHeading title="Payments" count={rows.length}>
+        Buyer&apos;s premiums for sold cars. Links open the payment in Stripe&apos;s dashboard.
+      </AdminPageHeading>
 
       <nav aria-label="Payment status" className="mt-6 flex flex-wrap gap-2 text-sm">
         {FILTERS.map((f) => (

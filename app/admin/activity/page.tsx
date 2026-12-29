@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
@@ -14,9 +15,8 @@ export default async function AdminActivityPage() {
   if (!ctx) notFound();
   const rows = await recentActivity(ctx.db, 100);
   return (
-    <main className="container max-w-5xl py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Activity log</h1>
-      <p className="mt-1 text-sm text-mute">Admin actions and key events (auctions ending, buyer&apos;s premiums paid). The latest 100.</p>
+    <main className="container max-w-5xl py-8 sm:py-8 sm:py-10">
+      <AdminPageHeading title="Activity log">Admin actions and key events (auctions ending, buyer&apos;s premiums paid). The latest 100.</AdminPageHeading>
       {rows.length === 0 ? (
         <p className="mt-8 text-sm text-mute">Nothing has happened yet.</p>
       ) : (

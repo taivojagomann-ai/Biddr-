@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ExternalLink, Menu, X } from "lucide-react";
+import { ExternalLink, Gavel, LayoutDashboard, LifeBuoy, Menu, Settings, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import type { AdminCounts } from "@/lib/admin-counts";
-import { ADMIN_NAV, activeNavKey } from "@/lib/admin-nav";
+import { ADMIN_SECTIONS, activeNav, sectionBadge, sectionHref, type Section, type SectionKey } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 import { AdminSearch } from "./admin-search";
 
@@ -35,54 +35,101 @@ function useCounts(initial: Counts, refreshKey: string) {
   return counts;
 }
 
-function NavList({ counts, activeKey, onNavigate }: { counts: Counts; activeKey: string | null; onNavigate: (href: string) => void }) {
+const SECTION_ICONS: Record<SectionKey, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  auctions: Gavel,
+  people: Users,
+  money: Wallet,
+  support: LifeBuoy,
+  settings: Settings,
+};
+
+/** The left sidebar: the main sections, a divider, then Settings. A section's badge adds up the action counts of its tabs. */
+function NavList({ counts, current, onNavigate }: { counts: Counts; current: SectionKey | null; onNavigate: (href: string) => void }) {
+  const items = ADMIN_SECTIONS.filter((s) => s.key !== "settings");
+  const settings = ADMIN_SECTIONS.find((s) => s.key === "settings")!;
+  const render = (section: Section) => {
+    const active = section.key === current;
+    const Icon = SECTION_ICONS[section.key];
+    const n = sectionBadge(section, counts);
+    const href = sectionHref(section);
+    return (
+      <li key={section.key}>
+        <Link
+          href={href}
+          aria-current={active ? (section.key === "dashboard" ? "page" : "true") : undefined}
+          data-section={section.key}
+          onClick={() => onNavigate(href)}
+          className={cn(
+            "flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal",
+            active ? "bg-[#2A1608] font-bold text-[#FF8A4C]" : "text-[#D4D4D8] hover:bg-line",
+          )}
+        >
+          <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
+          <span className="flex-1">{section.label}</span>
+          {n > 0 ? (
+            <span data-badge={`section-${section.key}`} className="min-w-6 rounded-full bg-signal px-2 py-0.5 text-center text-xs font-bold text-asphalt tabular">
+              {n}
+              <span className="sr-only"> {n === 1 ? "needs" : "need"} action</span>
+            </span>
+          ) : null}
+        </Link>
+      </li>
+    );
+  };
   return (
     <nav aria-label="Admin">
-      <ul className="space-y-5">
-        {ADMIN_NAV.map((group, gi) => (
-          <li key={group.label ?? gi}>
-            {group.label ? (
-              <p id={`admin-nav-${group.label.toLowerCase()}`} className="mb-1.5 px-3 text-xs font-bold uppercase tracking-[0.14em] text-mute">
-                {group.label}
-              </p>
-            ) : null}
-            <ul aria-labelledby={group.label ? `admin-nav-${group.label.toLowerCase()}` : undefined} className="space-y-0.5">
-              {group.items.map((item) => {
-                const current = item.key === activeKey;
-                const n = item.badge ? counts[item.badge].count : 0;
-                return (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      aria-current={current ? "page" : undefined}
-                      onClick={() => onNavigate(item.href)}
-                      className={cn(
-                        "flex min-h-11 items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal",
-                        current ? "bg-signal font-semibold text-asphalt" : "text-chalk hover:bg-line",
-                      )}
-                    >
-                      <span>{item.label}</span>
-                      {n > 0 ? (
-                        <span
-                          data-badge={item.key}
-                          className={cn(
-                            "min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular",
-                            current ? "bg-asphalt text-signal" : "bg-signal text-asphalt",
-                          )}
-                        >
-                          {n}
-                          <span className="sr-only"> {n === 1 ? "needs" : "need"} action</span>
-                        </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
+      <ul className="space-y-1">
+        {items.map(render)}
+        <li aria-hidden="true" className="my-3 border-t border-line" />
+        {render(settings)}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * The top of the page: the section's name as the page's h1 and its sub-pages as links (each tab is its own page, so
+ * these are links with aria-current, not ARIA tabs). A detail page (one auction, one report) has its own h1: the bar still shows, with the current tab
+ * marked where there is one, and the page keeps its own heading. Scrolls sideways on narrow screens.
+ */
+function SectionHeader({ section, tab, detail, counts }: { section: Section; tab: string | null; detail: boolean; counts: Counts }) {
+  if (!section.tabs.length) return null;
+  return (
+    <div className="border-b border-line">
+      <div className="container pb-0 pt-6 sm:pt-8">
+        {!detail ? <h1 className="font-wide text-3xl font-extrabold tracking-tight">{section.label}</h1> : null}
+        {/* relative: the screen-reader-only text of a badge is positioned against this bar, so it is clipped with it and never widens the page */}
+        <nav aria-label={section.label} className={cn("relative -mx-4 overflow-x-auto px-4", detail ? "" : "mt-4")}>
+          <ul className="flex min-w-max gap-1">
+            {section.tabs.map((t) => {
+              const active = t.key === tab;
+              const n = t.badge ? counts[t.badge].count : 0;
+              return (
+                <li key={t.key}>
+                  <Link
+                    href={t.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal",
+                      active ? "border-signal font-bold text-white" : "border-transparent text-[#A1A1AA] hover:text-white",
+                    )}
+                  >
+                    {t.label}
+                    {n > 0 ? (
+                      <span data-badge={t.key} className="min-w-6 rounded-full bg-signal px-2 py-0.5 text-center text-xs font-bold text-asphalt tabular">
+                        {n}
+                        <span className="sr-only"> {n === 1 ? "needs" : "need"} action</span>
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </div>
+    </div>
   );
 }
 
@@ -110,7 +157,7 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
     setHash(href.includes("#") ? `#${href.split("#")[1]}` : "");
     setDrawer(false);
   }, []);
-  const activeKey = activeNavKey(pathname ?? "", new URLSearchParams(params.toString()), hash);
+  const active = activeNav(pathname ?? "", new URLSearchParams(params.toString()), hash);
 
   return (
     <div className="min-h-dvh bg-asphalt">
@@ -160,10 +207,11 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
       <div className="lg:flex">
         <aside className="hidden w-[248px] shrink-0 border-r border-line lg:block">
           <div className="sticky top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto px-3 py-5">
-            <NavList counts={counts} activeKey={activeKey} onNavigate={onNavigate} />
+            <NavList counts={counts} current={active?.section.key ?? null} onNavigate={onNavigate} />
           </div>
         </aside>
         <div id="admin-content" tabIndex={-1} className="min-w-0 flex-1 pb-16 outline-none">
+          {active ? <SectionHeader section={active.section} tab={active.tab} detail={active.detail} counts={counts} /> : null}
           {children}
         </div>
       </div>
@@ -189,7 +237,7 @@ export function AdminShell({ adminName, initialCounts, children }: { adminName: 
               </DialogPrimitive.Close>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-4">
-              <NavList counts={counts} activeKey={activeKey} onNavigate={onNavigate} />
+              <NavList counts={counts} current={active?.section.key ?? null} onNavigate={onNavigate} />
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

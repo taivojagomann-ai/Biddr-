@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LocalDateTime } from "@/components/local-date-time";
 import { requireAdmin } from "@/lib/admin";
 import { formatEur } from "@/lib/format";
 import { activePaidSeats, seatSettings } from "@/lib/premium-seat";
-import { PremiumSeatRowActions, PremiumSettingsForm } from "./premium-seat-admin";
+import { PremiumSeatRowActions, PremiumSettingsForm, SeatPaymentCheck } from "./premium-seat-admin";
 
 export const metadata: Metadata = { title: "Premium seats" };
 export const dynamic = "force-dynamic";
@@ -48,16 +49,12 @@ export default async function AdminPremiumSeatsPage() {
   ]);
 
   return (
-    <main className="container max-w-5xl space-y-8 py-8 sm:py-12">
+    <main className="container max-w-5xl space-y-8 py-8 sm:py-10">
       <div>
-        <Link href="/admin" className="inline-flex min-h-11 items-center text-sm text-mute hover:text-chalk">
-          ← Admin
-        </Link>
-        <h1 className="font-wide text-3xl font-extrabold tracking-tight">Premium seats</h1>
-        <p className="mt-1 text-sm text-mute">
+        <AdminPageHeading title="Premium seats">
           Optional paid places in the home page&apos;s featured carousel, always labelled &quot;Featured&quot;. Paid seats active now: {active} of{" "}
           {settings.limit}.
-        </p>
+        </AdminPageHeading>
       </div>
 
       <section aria-labelledby="settings-heading" className="rounded-lg border border-line bg-panel p-4">
@@ -65,6 +62,16 @@ export default async function AdminPremiumSeatsPage() {
           Settings
         </h2>
         <PremiumSettingsForm initial={settings} />
+      </section>
+
+      <section aria-labelledby="check-heading" className="space-y-2 rounded-lg border border-line bg-panel p-4">
+        <h2 id="check-heading" className="text-lg font-bold">
+          Check payments
+        </h2>
+        <p className="text-sm text-mute">
+          Looks at every premium-seat payment Stripe took in the last 60 days. A charge with neither a seat nor a refund is listed; &quot;Check and fix&quot; gives the seat if it still can be given, otherwise refunds it. This also runs on its own every 5 minutes for payments that are still open.
+        </p>
+        <SeatPaymentCheck />
       </section>
 
       <section aria-labelledby="paid-heading" className="space-y-3">

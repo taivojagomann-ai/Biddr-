@@ -183,7 +183,7 @@ test.describe("admin", () => {
 
     // The admin's invoice list for this month: both documents, VAT totals, CSV.
     await page.goto("/admin/invoices");
-    await expect(page.getByRole("heading", { level: 1, name: "Invoices" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Invoices" })).toBeVisible();
     await expect(page.getByRole("link", { name: `${inv!.number} (PDF, opens in a new tab)`, exact: true })).toHaveAttribute("target", "_blank");
     await expect(page.getByRole("link", { name: `${credit.number} (PDF, opens in a new tab)`, exact: true })).toBeVisible();
     await expect(page.getByText(`Credit note for ${inv!.number}`)).toBeVisible();

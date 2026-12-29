@@ -86,7 +86,11 @@ async function handle(admin: ReturnType<typeof getAdminSupabase>, event: Stripe.
     case "payment_intent.succeeded":
       if (event.data.object.metadata?.kind === "premium_seat") {
         // A seller bought a premium seat.
-        await finishSeatPayment(admin, await stripe.paymentIntents.retrieve(event.data.object.id));
+        // The same path as the confirm route, so nothing depends on the browser. A charged payment that is neither a seat
+        // nor refunded yet fails the event: Stripe sends it again.
+        if (!(await finishSeatPayment(admin, await stripe.paymentIntents.retrieve(event.data.object.id)))) {
+          throw new Error(`premium seat payment ${event.data.object.id} is not finished`);
+        }
       } else if (event.data.object.metadata?.kind === "buyer_premium") {
         // The winner paid the premium (on the site or off-session): mark it paid.
         const pi = await stripe.paymentIntents.retrieve(event.data.object.id, { expand: ["latest_charge"] });

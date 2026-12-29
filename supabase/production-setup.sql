@@ -5298,7 +5298,13 @@ create table if not exists public.premium_seat_purchases (
 create index if not exists premium_seat_purchases_auction_idx on public.premium_seat_purchases (auction_id, created_at desc);
 create index if not exists premium_seat_purchases_status_idx on public.premium_seat_purchases (status, paid_at desc);
 -- One paid seat per auction.
-create unique index if not exists premium_seat_purchases_one_paid on public.premium_seat_purchases (auction_id) where status = 'paid';
+-- (Migration 0056 replaces this index with one that covers only active seats; on a re-run the old one is not made again.)
+do $$
+begin
+  if to_regclass('public.premium_seat_purchases_one_active_paid') is null then
+    create unique index if not exists premium_seat_purchases_one_paid on public.premium_seat_purchases (auction_id) where status = 'paid';
+  end if;
+end $$;
 
 drop trigger if exists premium_seat_purchases_touch on public.premium_seat_purchases;
 create trigger premium_seat_purchases_touch before update on public.premium_seat_purchases
@@ -7963,4 +7969,176 @@ alter table public.launch_signups enable row level security;
 revoke all on public.launch_signups from anon, authenticated;
 
 
--- End of setup: 54 migrations applied.
+-- =============================================================================
+-- Migration: 0056_premium_seat_safety.sql
+-- =============================================================================
+-- =============================================================================
+-- 0056: Premium seats: money safety (DECISIONS.md point 51).
+--
+-- - premium_seat_purchases.expired_at: set when a paid seat no longer counts (its auction ended or
+--   was withdrawn, or the seat lapsed). The unique index "one paid seat per auction" now covers only
+--   ACTIVE paid seats (status 'paid' and expired_at is null), so a seller can buy a new seat for an
+--   auction whose earlier seat is over (the old index made that second payment impossible to record,
+--   after the card had been charged). Paid seats whose seat is already over are marked expired here.
+--   The old index is replaced, not just added to: it is the one thing that blocked the second seat.
+-- - Notification type premium_seat_problem: told to every admin when a seat payment had to be
+--   refunded automatically (or the refund itself failed).
+--
+-- Idempotent: safe to run more than once.
+-- =============================================================================
+
+alter table public.premium_seat_purchases add column if not exists expired_at timestamptz;
+
+-- Paid seats that are over: the auction no longer carries a paid seat, or it has lapsed.
+update public.premium_seat_purchases p
+   set expired_at = coalesce(least(a.premium_seat_until, now()), now())
+  from public.auctions a
+ where a.id = p.auction_id
+   and p.status = 'paid'
+   and p.expired_at is null
+   and (a.premium_seat_source is distinct from 'paid'
+        or a.premium_seat_until is null
+        or a.premium_seat_until <= now()
+        or a.status not in ('upcoming', 'live'));
+
+drop index if exists public.premium_seat_purchases_one_paid;
+create unique index if not exists premium_seat_purchases_one_active_paid
+  on public.premium_seat_purchases (auction_id) where status = 'paid' and expired_at is null;
+
+-- Notifications. Widen-only, as in earlier migrations.
+do $$
+declare
+  v_def text;
+  v_types text[] := array['question', 'answer', 'outbid', 'listing_approved', 'listing_rejected',
+      'auction_live', 'auction_ended', 'auction_won', 'listing_submitted',
+      'watch_ending_soon', 'watch_live', 'inspection_rejected',
+      'withdrawal_approved', 'withdrawal_declined',
+      'seller_decided', 'inspection_decision_reminder', 'inspection_decision_expired',
+      'history_report_rejected', 'premium_due', 'premium_paid', 'premium_failed',
+      'make_suggested', 'premium_reminder', 'premium_unpaid', 'buyer_did_not_pay',
+      'second_chance_offer', 'second_chance_closed', 'bidding_unblocked',
+      'new_message', 'report_opened', 'report_resolved', 'account_blocked', 'selling_unblocked',
+      'viewing_update', 'conversation_reported', 'messaging_unblocked',
+      'identity_required', 'identity_verified', 'listing_on_hold', 'listing_needs_check',
+      'receipt_ready', 'listing_edited',
+      'premium_seat_paid', 'premium_seat_refunded', 'premium_seat_available',
+      'post_auction_opened', 'post_auction_turn', 'post_auction_offer', 'post_auction_accepted',
+      'post_auction_declined', 'post_auction_expiring', 'post_auction_turn_passed',
+      'post_auction_turn_ended', 'post_auction_closed',
+      'support_handover', 'support_message', 'support_reply', 'chatbot_budget',
+      'business_submitted', 'business_checked', 'business_needs_changes',
+      'hold_renewal_needed',
+      'cancellation_fee_invoiced', 'cancellation_fee_reminder', 'cancellation_fee_overdue', 'cancellation_fee_paid',
+      'bid_cancelled', 'result_voided', 'admin_notice',
+      'premium_seat_problem'];
+begin
+  select pg_get_constraintdef(oid) into v_def from pg_constraint
+   where conrelid = 'public.notifications'::regclass and conname = 'notifications_type_check';
+  if v_def is null or exists (select 1 from unnest(v_types) as t(v) where position(quote_literal(t.v) in v_def) = 0) then
+    alter table public.notifications drop constraint if exists notifications_type_check;
+    execute format('alter table public.notifications add constraint notifications_type_check check (type in (%s))',
+      (select string_agg(quote_literal(t), ', ') from unnest(v_types) t));
+  end if;
+end $$;
+
+
+-- =============================================================================
+-- Migration: 0057_staging_test_reset.sql
+-- =============================================================================
+-- =============================================================================
+-- 0057: "Reset for testing" (staging only; DECISIONS.md point 52) and the end an earlier payment belongs to.
+--
+-- - buyer_payments.auction_ends_at: the end of the auction that made the payment. buyer_payment_on_sold() records it,
+--   and no longer lets an old payment of an earlier end stand in for the new winner's (settlement refuses such a
+--   payment too, lib/settlement.ts).
+-- - staging_reset_auction(): deletes the bids, holds, payments, offers, seat purchases, documents and notifications of
+--   one auction and starts it again as live. Only the service role can call it, and the app refuses to unless the
+--   build is NEXT_PUBLIC_APP_ENV=staging (the button, and /api/staging/reset-auction, which answers 403 otherwise).
+--   Test data only: it also removes invoices and receipts, which are otherwise final.
+--
+-- Idempotent: safe to run more than once. Nothing is dropped.
+-- =============================================================================
+
+alter table public.buyer_payments add column if not exists auction_ends_at timestamptz;
+
+create or replace function public.buyer_payment_on_sold()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_hold text;
+begin
+  if new.is_demo or new.status::text <> 'sold' or old.status::text = 'sold'
+     or new.leading_bidder_id is null or coalesce(new.current_bid, 0) <= 0 then
+    return null;
+  end if;
+  -- A payment already there for this end of the auction (a retry): keep it. One left from an EARLIER end is never
+  -- reused for the new winner; if it still blocks a new one, say so (the sale then needs an admin).
+  if exists (select 1 from public.buyer_payments where auction_id = new.id and (auction_ends_at is null or auction_ends_at = new.ends_at)) then
+    return null;
+  end if;
+  if exists (select 1 from public.buyer_payments where auction_id = new.id and status not in ('unpaid', 'cancelled')) then
+    raise warning 'auction % has an active payment from an earlier end; no payment was made for the new winner', new.id;
+    return null;
+  end if;
+  select stripe_payment_intent_id into v_hold
+    from public.bid_holds
+   where auction_id = new.id and user_id = new.leading_bidder_id and status::text in ('authorized', 'captured')
+   order by created_at desc limit 1;
+  insert into public.buyer_payments (auction_id, winner_id, seller_id, winning_bid, premium_amount, hold_payment_intent_id, auction_ends_at)
+  values (new.id, new.leading_bidder_id, new.seller_id, new.current_bid, public.buyers_premium(new.current_bid), v_hold, new.ends_at);
+  perform public.call_app_job('/api/stripe/settle');
+  return null;
+end $$;
+
+create or replace function public.staging_reset_auction(p_auction uuid, p_minutes integer)
+returns timestamptz language plpgsql security definer set search_path = public as $$
+declare
+  v_ends timestamptz;
+begin
+  if p_minutes is null or p_minutes < 1 or p_minutes > 1440 then
+    raise exception 'minutes must be between 1 and 1440';
+  end if;
+  if not exists (select 1 from public.auctions where id = p_auction) then
+    raise exception 'no such auction';
+  end if;
+  v_ends := now() + make_interval(mins => p_minutes);
+
+  -- Issued documents are final; for test data they go too (the triggers are switched off for this transaction only).
+  alter table public.receipts disable trigger receipts_immutable;
+  alter table public.invoices disable trigger invoices_immutable;
+  delete from public.receipts where auction_id = p_auction;
+  delete from public.invoices where auction_id = p_auction;
+  alter table public.invoices enable trigger invoices_immutable;
+  alter table public.receipts enable trigger receipts_immutable;
+
+  delete from public.premium_seat_waitlist where auction_id = p_auction;
+  delete from public.premium_seat_purchases where auction_id = p_auction;
+  delete from public.post_auction_turns where auction_id = p_auction;
+  delete from public.post_auction_offers where auction_id = p_auction;
+  delete from public.second_chance_offers where auction_id = p_auction;
+  delete from public.sale_reports where auction_id = p_auction;
+  delete from public.conversations where auction_id = p_auction;
+  delete from public.buyer_payments where auction_id = p_auction;
+  delete from public.cancellation_cases where auction_id = p_auction;
+  delete from public.voided_bids where auction_id = p_auction;
+  delete from public.bids where auction_id = p_auction;
+  delete from public.bid_holds where auction_id = p_auction;
+  delete from public.notifications where auction_id = p_auction;
+
+  update public.auctions
+     set status = 'live'::public.auction_status,
+         starts_at = now() - interval '1 minute',
+         ends_at = v_ends,
+         current_bid = null, leading_bidder_id = null, bid_count = 0, reserve_met = false,
+         premium_seat_until = null, premium_seat_source = null,
+         post_auction_until = null, post_auction_closed_at = null, post_auction_close_reason = null,
+         sold_via = null, final_price = null, buyer_id = null,
+         result_voided_at = null, result_void_reason = null, result_void_note = null,
+         paused_at = null, pause_category = null
+   where id = p_auction;
+  return v_ends;
+end $$;
+revoke all on function public.staging_reset_auction(uuid, integer) from public, anon, authenticated;
+grant execute on function public.staging_reset_auction(uuid, integer) to service_role;
+
+
+-- End of setup: 56 migrations applied.

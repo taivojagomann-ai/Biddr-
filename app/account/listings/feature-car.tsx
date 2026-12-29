@@ -8,26 +8,38 @@ import { StatusIcon } from "@/components/status-icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatEur } from "@/lib/format";
+import { SEAT_MESSAGES, seatPaymentError } from "@/lib/premium-seat-messages";
 import { stripeAppearance, stripePromise } from "@/lib/stripe-client";
 import { joinFeaturedWaitlist } from "./actions";
 
 export type FeatureOffer =
   | { state: "available"; priceEur: number }
   | { state: "full"; priceEur: number; waitlisted: boolean }
+  | { state: "too_soon"; priceEur: number }
   | { state: "featured"; priceEur: number; until: string | null; paid: boolean; invoice: { id: string; number: string } | null; receipt: { id: string; number: string } | null };
 
 const SEAT_TEXT = "Shown in the featured carousel on Biddr's home page, labelled \"Featured\", until the auction ends.";
 const REFUND_TEXT =
   "If you withdraw the auction before it goes live, or Biddr removes the seat, you get your money back automatically. Once the auction has gone live there's no automatic refund.";
 
-async function confirmOnServer(paymentIntentId: string): Promise<"paid" | "refunded" | null> {
+/** Charged, but the server hasn't answered yet (the webhook and the safety net finish it, with a seat or a refund). */
+const PENDING_TEXT = "Your payment went through, but we couldn't finish featuring this car yet. Reload this page in a moment.";
+
+type SeatResult = { status: "paid" } | { status: "refunded"; amountEur: number };
+
+/** What the seller is told after a payment that went through. */
+const resultText = (r: SeatResult) =>
+  r.status === "refunded" ? SEAT_MESSAGES.refunded(r.amountEur) : "Paid. Your car is featured on the home page until the auction ends.";
+
+async function confirmOnServer(paymentIntentId: string): Promise<SeatResult | null> {
   const res = await fetch("/api/premium-seat/confirm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ paymentIntentId }),
   }).catch(() => null);
-  const body = (await res?.json().catch(() => null)) as { status?: "paid" | "refunded" } | null;
-  return res?.ok ? (body?.status ?? null) : null;
+  const body = (await res?.json().catch(() => null)) as { status?: "paid" | "refunded"; amountEur?: number } | null;
+  if (!res?.ok || !body?.status) return null;
+  return body.status === "refunded" ? { status: "refunded", amountEur: body.amountEur ?? 0 } : { status: "paid" };
 }
 
 /**
@@ -76,7 +88,7 @@ export function FeatureCar({ auctionId, title, offer }: { auctionId: string; tit
       <div data-feature-state="full" className="space-y-2 rounded-md border border-line p-2.5 text-sm">
         <p className="flex gap-2">
           <StatusIcon kind="waiting" className="mt-0.5 size-4" />
-          <span>All featured places are taken right now.</span>
+          <span>{SEAT_MESSAGES.full}</span>
         </p>
         {waitlisted ? (
           <p role="status" className="pl-6 text-mute">
@@ -102,6 +114,15 @@ export function FeatureCar({ auctionId, title, offer }: { auctionId: string; tit
           </p>
         ) : null}
       </div>
+    );
+  }
+
+  if (offer.state === "too_soon") {
+    return (
+      <p data-feature-state="too_soon" className="flex gap-2 rounded-md border border-line p-2.5 text-sm">
+        <StatusIcon kind="waiting" className="mt-0.5 size-4" />
+        <span>{SEAT_MESSAGES.endsTooSoon}</span>
+      </p>
     );
   }
 
@@ -158,14 +179,10 @@ export function FeatureCar({ auctionId, title, offer }: { auctionId: string; tit
                 <SeatPayForm
                   auctionId={auctionId}
                   amountEur={secret.amountEur}
-                  onPaid={(status) => {
+                  onPaid={(result) => {
                     setOpen(false);
                     setSecret(null);
-                    setDone(
-                      status === "refunded"
-                        ? "The payment went through, but the car couldn't be featured any more, so it was refunded straight away."
-                        : "Paid. Your car is featured on the home page until the auction ends.",
-                    );
+                    setDone(resultText(result));
                     router.refresh();
                   }}
                 />
@@ -188,7 +205,7 @@ export function FeatureCar({ auctionId, title, offer }: { auctionId: string; tit
   );
 }
 
-function SeatPayForm({ auctionId, amountEur, onPaid }: { auctionId: string; amountEur: number; onPaid: (status: "paid" | "refunded") => void }) {
+function SeatPayForm({ auctionId, amountEur, onPaid }: { auctionId: string; amountEur: number; onPaid: (result: SeatResult) => void }) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -206,16 +223,15 @@ function SeatPayForm({ auctionId, amountEur, onPaid }: { auctionId: string; amou
     });
     if (stripeError) {
       setBusy(false);
-      setError(
-        stripeError.type === "card_error" || stripeError.type === "validation_error"
-          ? `${stripeError.message ?? "Your card was declined."} Nothing was charged. Try again or use another card.`
-          : "The payment didn't go through. Check your connection and try again.",
-      );
+      setError(seatPaymentError(stripeError));
       return;
     }
-    const status = paymentIntent?.status === "succeeded" ? await confirmOnServer(paymentIntent.id) : null;
+    const result = paymentIntent?.status === "succeeded" ? await confirmOnServer(paymentIntent.id) : null;
     setBusy(false);
-    if (status) onPaid(status);
+    if (result) onPaid(result);
+    // The card was charged but the server couldn't finish yet (the webhook will): never tell the seller to pay again.
+    else if (paymentIntent?.status === "succeeded") setError(PENDING_TEXT);
+    else if (paymentIntent?.status === "processing") setError("Your payment is still being processed. Reload this page in a moment.");
     else setError("The payment didn't go through. Try again or use another card.");
   }
 
@@ -249,14 +265,15 @@ export function SeatPaymentReturn() {
   const router = useRouter();
   const pathname = usePathname();
   const handled = useRef(false);
-  const [result, setResult] = useState<"paid" | "refunded" | "failed" | null>(null);
+  const [result, setResult] = useState<SeatResult | "failed" | "pending" | null>(null);
   useEffect(() => {
     const pi = params.get("payment_intent");
     if (handled.current || params.get("seat") !== "return" || !pi) return;
     handled.current = true;
     void (async () => {
-      const status = params.get("redirect_status") === "failed" ? null : await confirmOnServer(pi);
-      setResult(status ?? "failed");
+      const failed = params.get("redirect_status") === "failed";
+      const confirmed = failed ? null : await confirmOnServer(pi);
+      setResult(confirmed ?? (failed ? "failed" : "pending"));
       router.replace(pathname, { scroll: false });
       router.refresh();
     })();
@@ -264,11 +281,7 @@ export function SeatPaymentReturn() {
   if (!result) return null;
   return (
     <p role="status" className="mt-6 rounded-md border border-line bg-panel p-3 text-sm">
-      {result === "paid"
-        ? "Paid. Your car is featured on the home page until the auction ends."
-        : result === "refunded"
-          ? "The payment went through, but the car couldn't be featured any more, so it was refunded straight away."
-          : "The payment didn't go through. Nothing was charged; you can try again."}
+      {result === "failed" ? "The payment didn't go through. Nothing was charged; you can try again." : result === "pending" ? PENDING_TEXT : resultText(result)}
     </p>
   );
 }

@@ -48,6 +48,8 @@ export interface BuyerPaymentRow {
   second_chance_offer_id?: string | null;
   /** 0039: set when this sale was agreed after the auction (the accepted offer). */
   post_auction_offer_id?: string | null;
+  /** 0057: the end of the auction that made this payment (null on older rows). */
+  auction_ends_at?: string | null;
 }
 
 import { PAYMENT_DUE_HOURS, REMINDER_HOURS, SECOND_CHANCE_HOURS } from "@/lib/settlement-constants";
@@ -55,7 +57,7 @@ import { POST_AUCTION_CARD_HOURS } from "@/lib/post-auction-shared";
 
 /** A post-auction buyer with no saved card (DECISIONS.md point 12a): they add one and pay within 48 hours. */
 const ADD_CARD_REASON = "Add a card to complete the purchase.";
-import { notifyFreedSeats } from "@/lib/premium-seat";
+import { notifyFreedSeats, retrySeatPayments } from "@/lib/premium-seat";
 export { PAYMENT_DUE_HOURS, REMINDER_HOURS, SECOND_CHANCE_HOURS, SELLER_PAYMENT_DAYS } from "@/lib/settlement-constants";
 /** A claimed attempt older than this is considered abandoned and can be retried. */
 const CLAIM_MS = 2 * 60 * 1000;
@@ -273,6 +275,16 @@ export async function settleBuyerPayment(admin: Admin, id: string, from: BuyerPa
   const row = await claim(admin, id, from);
   if (!row) return null;
   try {
+    // A payment that belongs to an EARLIER end of this auction (it was started again for testing, or the end moved) is
+    // never settled for whoever wins now: it is cancelled with a note, so an old winner can't be charged silently.
+    if (row.auction_ends_at) {
+      const { data: auction } = await admin.from("auctions").select("ends_at").eq("id", row.auction_id).maybeSingle<{ ends_at: string | null }>();
+      if (auction?.ends_at && Math.abs(Date.parse(auction.ends_at) - Date.parse(row.auction_ends_at)) > 1000) {
+        console.warn("settlement: payment", id, "belongs to an earlier end of auction", row.auction_id, "- not settled");
+        await update(admin, id, { status: "cancelled", failure_reason: "This payment belongs to an earlier end of the auction and was not settled." });
+        return "cancelled";
+      }
+    }
     return await settle(admin, row);
   } catch (e) {
     // Network or Stripe outage: stay 'pending' so the scheduler retries.
@@ -294,6 +306,7 @@ export async function settlePending(
   invoices: number;
   receipts: number;
   seatsAvailable: number;
+  seatPayments: number;
 }> {
   const { data } = await admin
     .from("buyer_payments")
@@ -315,7 +328,12 @@ export async function settlePending(
   const receipts = await issueMissingReceipts(admin);
   // Featured places freed by auctions that ended: tell the sellers who asked.
   const seatsAvailable = await notifyFreedSeats(admin);
-  return { attempted: data?.length ?? 0, results, deadlines, invoices, receipts, seatsAvailable };
+  // Premium-seat payments the browser and the webhook never finished, or whose refund failed (DECISIONS.md point 51).
+  const seatPayments = await retrySeatPayments(admin).catch((e) => {
+    console.error("settlement: seat payments failed", e);
+    return 0;
+  });
+  return { attempted: data?.length ?? 0, results, deadlines, invoices, receipts, seatsAvailable, seatPayments };
 }
 
 /**

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { AdminBackLink } from "@/components/admin/page-heading";
+import { backToList } from "@/lib/admin-back";
 import { isPastEnd } from "@/lib/auction-end";
 import { findMake } from "@/lib/data/car-makes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, ExternalLink, Mail, Phone } from "lucide-react";
+import { ClipboardCheck, ExternalLink, Mail, Phone } from "lucide-react";
 import { requireAdmin } from "@/lib/admin";
-import { ADMIN_STATUS_LABELS, MAX_AUCTION_MS } from "@/lib/admin-schemas";
+import { ADMIN_STATUS_LABELS, ADMIN_TABS, MAX_AUCTION_MS } from "@/lib/admin-schemas";
 import { LocalDateTime } from "@/components/local-date-time";
 import { COUNTRY_NAMES, formatEur, formatKm } from "@/lib/format";
 import { REPORT_MAX_AGE_DAYS, daysSince, euCountryName } from "@/lib/sell";
@@ -203,15 +205,19 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
     { label: "Has a cover photo", done: (a.gallery_urls.exterior ?? []).length > 0 },
   ];
 
+  // Back to the list the auction belongs to (its status tab), with the filters the admin came from.
+  const ownTab = ADMIN_TABS.find((t) => (t.statuses as readonly string[]).includes(a.status)) ?? ADMIN_TABS[0];
+  const backHref = backToList("/admin/auctions", `/admin/auctions?tab=${ownTab.key}`);
+  const backTab = ADMIN_TABS.find((t) => backHref.includes(`tab=${t.key}`)) ?? ownTab;
+  const backLabel = backTab.label;
+
   const pricingMode = a.status === "draft" || a.status === "upcoming" ? "full" : a.status === "live" ? "reserve-only" : "closed";
 
   return (
     <main className="container max-w-5xl py-8 sm:py-10">
-      <Link href="/admin/auctions" className="inline-flex items-center gap-1.5 text-sm text-mute hover:text-chalk">
-        <ArrowLeft aria-hidden className="size-4" /> All auctions
-      </Link>
+      <AdminBackLink href={backHref}>{backLabel}</AdminBackLink>
 
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-wide text-2xl font-extrabold tracking-tight sm:text-3xl">{a.title}</h1>
           <p className="mt-1 text-sm text-mute">

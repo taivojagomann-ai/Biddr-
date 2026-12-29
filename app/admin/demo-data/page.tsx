@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdminPageHeading } from "@/components/admin/page-heading";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { isDemoDataEnabled } from "@/lib/demo/config";
@@ -16,8 +17,8 @@ export default async function AdminDemoDataPage() {
   const enabled = isDemoDataEnabled();
   const demoAuctions = enabled ? await countDemoAuctions(ctx.db) : 0;
   return (
-    <main className="container max-w-3xl py-8 sm:py-10">
-      <h1 className="font-wide text-3xl font-extrabold tracking-tight">Demo data</h1>
+    <main className="container max-w-3xl py-8 sm:py-8 sm:py-10">
+      <AdminPageHeading title="Demo data">Example auctions to try the site with.</AdminPageHeading>
       {enabled ? (
         <DemoDataPanel demoAuctions={demoAuctions} />
       ) : (

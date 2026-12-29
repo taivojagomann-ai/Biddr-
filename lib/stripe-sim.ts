@@ -97,6 +97,20 @@ function receipt(piId: string) {
 }
 
 /**
+ * Refunds this simulator made for premium-seat PaymentIntents, kept in e2e/.state/stripe-sim-seat-refunds.json
+ * ({ "<pi id>": [{ "id", "amount" }] }) so the tests can count them. Like Stripe, a second full refund of the
+ * same payment is refused with charge_already_refunded.
+ */
+const SEAT_REFUNDS = join(process.cwd(), "e2e", ".state", "stripe-sim-seat-refunds.json");
+function seatRefunds(): Record<string, { id: string; amount: number }[]> {
+  try {
+    return existsSync(SEAT_REFUNDS) ? (JSON.parse(readFileSync(SEAT_REFUNDS, "utf8")) as Record<string, { id: string; amount: number }[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Refunds made outside Biddr (e.g. a partial refund in Stripe's dashboard), as the test
  * wrote them to e2e/.state/stripe-sim-refunds.json: { "<charge id>": [{ "id", "amount" }] }.
  */
@@ -356,9 +370,24 @@ export function simulateStripe(method: string, url: URL, body: URLSearchParams):
     const data = refundsOf(charge).map((r) => ({ id: r.id, object: "refund", amount: r.amount, charge, status: "succeeded", created: Math.floor(Date.now() / 1000) }));
     return json({ object: "list", data, has_more: false, url: "/v1/refunds" });
   }
+  if (method === "GET" && path === "/v1/refunds" && (url.searchParams.get("payment_intent") ?? "").startsWith("pi_e2e")) {
+    const pi = url.searchParams.get("payment_intent")!;
+    const data = (seatRefunds()[pi] ?? []).map((r) => ({ id: r.id, object: "refund", amount: r.amount, payment_intent: pi, status: "succeeded", created: Math.floor(Date.now() / 1000) }));
+    return json({ object: "list", data, has_more: false, url: "/v1/refunds" });
+  }
   if (method === "POST" && path === "/v1/refunds" && (body.get("payment_intent") ?? "").startsWith("pi_e2e")) {
+    const pi = body.get("payment_intent")!;
+    const refund = { id: `re_e2e_${Date.now().toString(36)}${counter++}`, amount: Number(body.get("amount") ?? 0) };
+    if (created.get(pi)?.metadata.kind === "premium_seat") {
+      const all = seatRefunds();
+      if (all[pi]?.length) {
+        return json({ error: { type: "invalid_request_error", code: "charge_already_refunded", message: "Charge has already been refunded." } }, 400);
+      }
+      mkdirSync(join(process.cwd(), "e2e", ".state"), { recursive: true });
+      writeFileSync(SEAT_REFUNDS, JSON.stringify({ ...all, [pi]: [refund] }));
+    }
     return json({
-      id: `re_e2e_${Date.now().toString(36)}${counter++}`,
+      id: refund.id,
       object: "refund",
       status: "succeeded",
       amount: Number(body.get("amount") ?? 0),

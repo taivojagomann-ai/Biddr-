@@ -106,4 +106,6 @@
   .left-safe { left: max(1rem, var(--safe-left)); }
   /* Page containers: the 1rem side padding grows to clear a landscape notch. */
   .container { padding-left: max(1rem, var(--safe-left)); padding-right: max(1rem, var(--safe-right)); }
+  /* Admin pages sit next to the sidebar: left-aligned, so the section title, the tabs and every page start at the same edge. */
+  #admin-content .container { margin-left: 0; margin-right: 0; }
 }

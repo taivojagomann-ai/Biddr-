@@ -9,6 +9,8 @@ const appEnv = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
   NEXT_PUBLIC_SITE_URL: APP_URL,
+  // The test site is a staging site (DECISIONS.md point 52: "Reset for testing" exists only there). Staging and development behave the same otherwise.
+  NEXT_PUBLIC_APP_ENV: "staging",
   // A made-up GA4 ID so the cookie banner and Consent Mode can be tested; the Google script is stubbed in the tests.
   NEXT_PUBLIC_GA_MEASUREMENT_ID: "G-E2ETEST123",
   NEXT_PUBLIC_ANALYTICS_IN_TESTS: "true",

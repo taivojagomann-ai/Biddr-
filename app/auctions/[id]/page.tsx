@@ -16,6 +16,7 @@ import { cache } from "react";
 import { PostAuctionPanel } from "@/components/post-auction/post-auction-panel";
 import { loadPostAuction } from "@/lib/post-auction";
 import { DecisionPanel } from "@/app/account/listings/decision-panel";
+import { ResetForTesting } from "@/app/account/listings/reset-for-testing";
 import { COMMENT_COLUMNS, type SellerInspectionDecision, type Auction, type BidHistoryRow, type CommentRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -232,6 +233,12 @@ export default async function AuctionPage({ params }: { params: { id: string } }
               />
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {/* Staging only: the button renders nothing on any other site. */}
+      {(isAdmin || auction.seller_id === user?.id) && auction.status !== "draft" && auction.status !== "rejected" ? (
+        <div className="mb-4">
+          <ResetForTesting auctionId={auction.id} title={auction.title} />
         </div>
       ) : null}
       <AuctionView
