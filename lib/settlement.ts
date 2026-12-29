@@ -48,6 +48,8 @@ export interface BuyerPaymentRow {
   second_chance_offer_id?: string | null;
   /** 0039: set when this sale was agreed after the auction (the accepted offer). */
   post_auction_offer_id?: string | null;
+  /** 0057: the end of the auction that made this payment (null on older rows). */
+  auction_ends_at?: string | null;
 }
 
 import { PAYMENT_DUE_HOURS, REMINDER_HOURS, SECOND_CHANCE_HOURS } from "@/lib/settlement-constants";
@@ -273,6 +275,16 @@ export async function settleBuyerPayment(admin: Admin, id: string, from: BuyerPa
   const row = await claim(admin, id, from);
   if (!row) return null;
   try {
+    // A payment that belongs to an EARLIER end of this auction (it was started again for testing, or the end moved) is
+    // never settled for whoever wins now: it is cancelled with a note, so an old winner can't be charged silently.
+    if (row.auction_ends_at) {
+      const { data: auction } = await admin.from("auctions").select("ends_at").eq("id", row.auction_id).maybeSingle<{ ends_at: string | null }>();
+      if (auction?.ends_at && Math.abs(Date.parse(auction.ends_at) - Date.parse(row.auction_ends_at)) > 1000) {
+        console.warn("settlement: payment", id, "belongs to an earlier end of auction", row.auction_id, "- not settled");
+        await update(admin, id, { status: "cancelled", failure_reason: "This payment belongs to an earlier end of the auction and was not settled." });
+        return "cancelled";
+      }
+    }
     return await settle(admin, row);
   } catch (e) {
     // Network or Stripe outage: stay 'pending' so the scheduler retries.
