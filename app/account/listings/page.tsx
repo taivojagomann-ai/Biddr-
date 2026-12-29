@@ -66,7 +66,8 @@ const STATUS_STYLES: Record<Auction["status"], string> = {
   withdrawn: "border-line text-mute",
 };
 
-export default async function MyListingsPage({ searchParams }: { searchParams?: { identity?: string } }) {
+export default async function MyListingsPage(props: { searchParams?: Promise<{ identity?: string }> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath("/account/listings"));

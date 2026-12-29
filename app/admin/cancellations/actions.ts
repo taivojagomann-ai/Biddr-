@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { cancelDraft, issueFeeInvoice, markFeePaid, openCase, waiveFee } from "@/lib/cancellation";
 import { getAdminSupabase } from "@/lib/supabase/server";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You can't do this." };
-const id = z.string().uuid();
+const id = uuidString();
 const note = z.string().trim().min(3, "Write at least 3 characters.").max(500, "Keep it under 500 characters.");
 
 type Guarded<T> = { ctx: NonNullable<Awaited<ReturnType<typeof requireAdmin>>>; data: T } | { result: AdminResult };

@@ -18,7 +18,8 @@ type Row = ConversationRow & { auction: { title: string; gallery_urls: GalleryUr
 type Latest = Pick<MessageRow, "conversation_id" | "sender_id" | "sender_role" | "body" | "created_at">;
 
 /** Every conversation this member has with a buyer or a seller, newest first. */
-export default async function MessagesPage({ searchParams }: { searchParams: { support?: string } }) {
+export default async function MessagesPage(props: { searchParams: Promise<{ support?: string }> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(loginPath("/account/messages"));

@@ -13,7 +13,7 @@ export const HOUR = H;
 export const DAY = 24 * H;
 
 let counter = 0;
-const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}${randomUUID().replace(/-/g, "").slice(0, 4)}`;
 
 export interface TestUser {
   id: string;

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { EU_CODES } from "@/lib/countries";
 import type { ProfileField, ProfileFormState } from "@/lib/profile";
 import { safeNext } from "@/lib/redirect";
@@ -19,7 +19,7 @@ const profileSchema = z.object({
     .trim()
     .min(2, "Enter your full name.")
     .max(120, "Keep your name under 120 characters."),
-  country: z.enum(EU_CODES, { errorMap: () => ({ message: "Choose your country." }) }),
+  country: z.enum(EU_CODES, { error: () => "Choose your country." }),
   phone: z
     .string()
     .transform((v) => v.replace(/[\s\-()]/g, ""))

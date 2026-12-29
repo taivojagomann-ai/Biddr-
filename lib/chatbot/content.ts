@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { stripHtmlComments } from "@/lib/strip-html";
 
 /**
  * Biddr's own content for the support assistant (DECISIONS.md point 19): the legal texts
@@ -67,7 +68,7 @@ export function biddrContent(): { text: string; version: string } {
       body = "(not available)";
     }
     if (s.filter) body = s.filter(body);
-    body = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+    body = stripHtmlComments(body).trim();
     return `<document title="${s.title}">\n${body}\n</document>`;
   });
   const text = parts.join("\n\n");

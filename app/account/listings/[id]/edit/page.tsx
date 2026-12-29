@@ -24,7 +24,8 @@ const withBlank = (list: string[]) => (list.length ? list : [""]);
  * listing's text while it's in review. Photos stay as they are: they are what the
  * listing is checked against.
  */
-export default async function EditListingPage({ params }: { params: { id: string } }) {
+export default async function EditListingPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!UUID_RE.test(params.id)) notFound();
   const supabase = getServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();

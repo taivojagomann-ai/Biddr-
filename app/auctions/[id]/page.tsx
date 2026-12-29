@@ -1,4 +1,5 @@
 import { contactAvailable, type ContactLink } from "@/components/auction/contact-seller";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -68,7 +69,8 @@ function shareDescription(a: Auction): string {
   return `${a.is_demo ? "Demo listing. " : ""}${facts} ${result}`;
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const params = await props.params;
   const a = (await loadAuction(params.id))?.auction;
   if (!a) return { title: "Auction not found" };
   const description = shareDescription(a);
@@ -85,7 +87,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   };
 }
 
-export default async function AuctionPage({ params }: { params: { id: string } }) {
+export default async function AuctionPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const supabase = getServerSupabase();
   const loaded = await loadAuction(params.id);
   if (!loaded) notFound();
@@ -93,7 +96,7 @@ export default async function AuctionPage({ params }: { params: { id: string } }
 
   const [{ data: { user } }, bidsRes, commentsRes] = await Promise.all([
     supabase.auth.getUser(),
-    supabase.rpc("get_bid_history", { p_auction_id: auction.id, p_limit: 100 }).returns<BidHistoryRow[]>(),
+    rpcRows<BidHistoryRow>(supabase.rpc("get_bid_history", { p_auction_id: auction.id, p_limit: 100 })),
     supabase.from("comments").select(COMMENT_COLUMNS).eq("auction_id", auction.id)
       .order("created_at", { ascending: true }).returns<CommentRow[]>(),
   ]);

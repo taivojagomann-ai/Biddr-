@@ -6,9 +6,10 @@ import { headers } from "next/headers";
  * /admin/auctions?tab=live&requests=1), when the browser says they came from that list; otherwise the
  * item's own tab. Only the path and query of the same list are ever used, never a whole address from the header.
  */
-export function backToList(listPath: string, fallback: string): string {
-  const referer = headers().get("referer");
-  const host = headers().get("host");
+export async function backToList(listPath: string, fallback: string): Promise<string> {
+  const h = await headers();
+  const referer = h.get("referer");
+  const host = h.get("host");
   if (!referer || !host) return fallback;
   try {
     const url = new URL(referer);

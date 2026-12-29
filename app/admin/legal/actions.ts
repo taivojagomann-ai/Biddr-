@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { renderEmail } from "@/lib/email/layout";

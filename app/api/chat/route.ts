@@ -59,7 +59,7 @@ export async function POST(req: Request): Promise<Response> {
     data: { user },
   } = await getServerSupabase().auth.getUser();
   const db = getAdminSupabase();
-  const jar = cookies();
+  const jar = await cookies();
   let visitorToken = jar.get(VISITOR_COOKIE)?.value ?? null;
   let setVisitor = false;
   if (!user && !visitorToken) {

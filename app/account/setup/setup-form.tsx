@@ -1,11 +1,12 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PROFILE_COUNTRIES, type ProfileField, type ProfileFormState } from "@/lib/profile";
 import type { Country } from "@/lib/types";
+import { useKeepFormValues } from "@/hooks/use-keep-form-values";
 import { saveProfile } from "./actions";
 
 type Defaults = Record<Exclude<ProfileField, "country">, string> & { country: Country | "" };
@@ -57,6 +58,8 @@ const FIELD_ORDER: ProfileField[] = ["username", "full_name", "country", "phone"
 
 export function SetupForm({ isNew, needsLegal, next, defaults }: { isNew: boolean; needsLegal: boolean; next: string; defaults: Defaults }) {
   const [state, formAction] = useFormState(saveProfile, initialState);
+  const formRef = useRef<HTMLFormElement>(null);
+  const remember = useKeepFormValues(formRef, state); // React 19 would clear the form after an error
 
   // After a failed save, put focus on the first field to fix; its error is read via aria-describedby.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function SetupForm({ isNew, needsLegal, next, defaults }: { isNew: boolea
   const describedBy = (id: ProfileField) => (fe[id] ? `${id}-error` : `${id}-hint`);
 
   return (
-    <form action={formAction} className="mt-8 space-y-5" noValidate>
+    <form ref={formRef} onSubmit={remember} action={formAction} className="mt-8 space-y-5" noValidate>
       <input type="hidden" name="next" value={next} />
 
       <Field

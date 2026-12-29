@@ -28,7 +28,8 @@ const FILTERS = [
  * Seller cancellation fee (Terms and Conditions section 5.6, DECISIONS.md point 23): drafts opened when
  * a live auction is withdrawn or by hand, invoices, payments and exceptions. Nothing is charged to a card.
  */
-export default async function AdminCancellationsPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function AdminCancellationsPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const filter = FILTERS.find((f) => f.key === searchParams.tab) ?? FILTERS[0];

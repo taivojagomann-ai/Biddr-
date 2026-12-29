@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import { Suspense } from "react";
 import { AuctionFeed } from "@/components/auction/auction-feed";
 import { AuctionFilters } from "@/components/auction/auction-filters";
@@ -32,7 +33,8 @@ function homeHref(values: Record<string, string | null | undefined>): string {
   return qs ? `/?${qs}` : "/";
 }
 
-export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+export default async function HomePage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const supabase = getServerSupabase();
   const status = parseFeedStatus(searchParams.status);
   const q = parseSearchQuery(searchParams.q);
@@ -57,12 +59,13 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     // search_auctions (0012): every word must match, ordered like the tab with exact
     // model matches first; RLS applies (security invoker).
     const searchTab = (tab: FeedStatus, limit: number) =>
-      (tab === "past" ? pastDb : supabase)
-        .rpc("search_auctions", {
-          p_query: q, p_tab: tab, p_country: country, p_condition: condition, p_limit: limit, p_offset: 0,
-        })
-        .order("sort_rank", { ascending: true })
-        .returns<AuctionSearchRow[]>();
+      rpcRows<AuctionSearchRow>(
+        (tab === "past" ? pastDb : supabase)
+          .rpc("search_auctions", {
+            p_query: q, p_tab: tab, p_country: country, p_condition: condition, p_limit: limit, p_offset: 0,
+          })
+          .order("sort_rank", { ascending: true }),
+      );
     const res = await searchTab(status, 48);
     error = res.error;
     data = (res.data ?? []).map(({ sort_rank: _rank, total_count: _total, ...card }) => card);

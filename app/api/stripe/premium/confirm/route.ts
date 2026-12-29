@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 import { jsonError } from "@/lib/holds";

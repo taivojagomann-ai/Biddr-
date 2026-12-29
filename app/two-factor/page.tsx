@@ -14,7 +14,8 @@ type SearchParams = { next?: string | string[] };
  * The admin's second step after signing in: a 6-digit code from an
  * authenticator app. Admins without one set it up here first.
  */
-export default async function TwoFactorPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function TwoFactorPage(props: { searchParams: Promise<SearchParams> }) {
+  const searchParams = await props.searchParams;
   const next = safeNext(searchParams.next, "/admin");
   const access = await getAdminAccess();
   if (access.status === "ok") redirect(next);

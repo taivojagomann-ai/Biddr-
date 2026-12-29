@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * started. Signed out (for example the documents were taken on a phone after "Continue on
  * your phone", where they aren't signed in to Biddr): a plain confirmation, no sign-in wall.
  */
-export default async function IdentityReturnPage({ searchParams }: { searchParams: { to?: string } }) {
+export default async function IdentityReturnPage(props: { searchParams: Promise<{ to?: string }> }) {
+  const searchParams = await props.searchParams;
   const to = searchParams.to && RETURN_PATH_RE.test(searchParams.to) ? searchParams.to : "/account/listings";
   const { data: { user } } = await getServerSupabase().auth.getUser();
   if (user) {

@@ -1,6 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { Extracted } from "./compare";
 import { hasLowConfidence } from "./compare";
 import { claudeCostUsd } from "./costs";

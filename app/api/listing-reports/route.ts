@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { LISTING_REPORT_HOURLY_LIMIT, LISTING_REPORT_MAX, LISTING_REPORT_MIN } from "@/lib/listing-reports";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
-  auctionId: z.string().uuid(),
+  auctionId: uuidString(),
   reason: z.enum(["illegal_content", "stolen_vehicle", "fraud_or_misleading", "counterfeit_or_ip", "other"]),
   explanation: z.string().trim().min(LISTING_REPORT_MIN, `Write at least ${LISTING_REPORT_MIN} characters.`).max(LISTING_REPORT_MAX, "Keep it under 2,000 characters."),
   email: z.string().trim().email("Enter a valid email address.").max(254).optional(),

@@ -1,5 +1,5 @@
 // Seller withdrawals (0015). No "use client": used by server actions and client dialogs.
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import type { AuctionStatus } from "@/lib/types";
 
 export const REQUEST_REASON_MIN = 20;
@@ -15,7 +15,7 @@ export function withdrawOption(status: AuctionStatus, requestStatus: string | nu
   return null;
 }
 
-const id = z.string().uuid("This link is broken. Reload the page.");
+const id = uuidString("This link is broken. Reload the page.");
 
 export const withdrawSchema = z.object({
   auctionId: id,

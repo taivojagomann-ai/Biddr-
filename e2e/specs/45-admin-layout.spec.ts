@@ -81,7 +81,7 @@ test.describe("admin layout, desktop", () => {
     for (const { section, tabs } of SECTIONS) {
       // Opening a section opens its first tab.
       await nav.getByRole("link", { name: new RegExp(`^${section}`) }).click();
-      await expect(page, section).toHaveURL(new RegExp(`${tabs[0]!.href.replace(/[?.]/g, "\\$&")}$`));
+      await expect(page, section).toHaveURL(new RegExp(`${tabs[0]!.href.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}$`));
       const bar = page.getByRole("navigation", { name: section });
       await expect(page.getByRole("heading", { level: 1 }), section).toHaveText(section);
       await expect(page.getByRole("heading", { level: 1 }), section).toHaveCount(1);

@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { startIdentityVerification } from "@/lib/identity";
 import { CHALLENGE_MINUTES, CHALLENGE_PATH_RE, DOCUMENT_PATH_RE, verificationFolder } from "@/lib/listing-checks/challenge";
 import { identityAdded } from "@/lib/listing-checks/verification-model";
@@ -70,7 +70,7 @@ async function maybeRun(auctionId: string): Promise<VerifyResult & { ran?: boole
 }
 
 const documentsSchema = z.object({
-  auctionId: z.string().uuid(),
+  auctionId: uuidString(),
   registrationPaths: z.array(z.string()).min(1, "Add the registration certificate.").max(4, "Add at most 4 files."),
   sellerIsOwner: z.boolean(),
   authorisationPaths: z.array(z.string()).max(4, "Add at most 4 files."),
@@ -102,7 +102,7 @@ export async function saveDocuments(input: unknown): Promise<VerifyResult> {
   return { ok: true, message: "Saved. Submit for checking when everything required is added." };
 }
 
-const auctionOnly = z.object({ auctionId: z.string().uuid() });
+const auctionOnly = z.object({ auctionId: uuidString() });
 
 /** A new 6-character code, valid for 15 minutes. */
 export async function startChallenge(input: unknown): Promise<VerifyResult> {
@@ -116,7 +116,7 @@ export async function startChallenge(input: unknown): Promise<VerifyResult> {
   return { ok: true, message: `Your code is valid for ${CHALLENGE_MINUTES} minutes.`, code: issued.code, expiresAt: issued.expiresAt };
 }
 
-const challengeSchema = z.object({ auctionId: z.string().uuid(), vinPath: z.string(), odometerPath: z.string() });
+const challengeSchema = z.object({ auctionId: uuidString(), vinPath: z.string(), odometerPath: z.string() });
 
 /** Upload grace: a photo taken just before the code expired may finish uploading a little after. */
 const UPLOAD_GRACE_MS = 2 * 60_000;
@@ -189,7 +189,7 @@ export async function verifyIdentity(input?: unknown): Promise<VerifyResult> {
   if (!consent.success) return { ok: false, error: "Tick the box to agree to the selfie check before you continue." };
   await getAdminSupabase().from("profiles").update({ identity_selfie_consent_at: new Date().toISOString() }).eq("id", user.id);
   // The address the member is on right now (Next checks that a server action's Origin matches its host).
-  const h = headers();
+  const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const origin = h.get("origin") ?? (host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : undefined);
   const r = await startIdentityVerification(getAdminSupabase(), user.id, returnTo.success ? returnTo.data.returnTo : undefined, origin);

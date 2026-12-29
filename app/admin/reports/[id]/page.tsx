@@ -23,7 +23,8 @@ const STATUS: Record<string, string> = { open: "Open", in_review: "In review", r
  * One report. The conversation between buyer and seller is shown only while the report
  * is open or in review, and every view is logged ("conversation.view").
  */
-export default async function ReportPage({ params }: { params: { id: string } }) {
+export default async function ReportPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireAdmin();
   if (!ctx || !UUID_RE.test(params.id)) notFound();
   const { data: report } = await ctx.db
@@ -60,7 +61,7 @@ export default async function ReportPage({ params }: { params: { id: string } })
 
   return (
     <main className="container max-w-4xl py-8 sm:py-12">
-      <AdminBackLink href={backToList("/admin/reports", "/admin/reports")}>Reports</AdminBackLink>
+      <AdminBackLink href={await backToList("/admin/reports", "/admin/reports")}>Reports</AdminBackLink>
       <h1 className="mt-2 font-wide text-2xl font-extrabold tracking-tight">
         {title}: {REASON_LABELS[report.reason]}
       </h1>

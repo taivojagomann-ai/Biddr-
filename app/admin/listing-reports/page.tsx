@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Listing reports" };
 export const dynamic = "force-dynamic";
 
 /** Reports about listings (Terms and Conditions section 14, migration 0048): review, decide, email the reporter. */
-export default async function AdminListingReportsPage({ searchParams }: { searchParams: { tab?: string } }) {
+export default async function AdminListingReportsPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
   const tab = searchParams.tab === "resolved" ? "resolved" : "open";

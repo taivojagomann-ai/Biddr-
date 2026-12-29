@@ -110,7 +110,8 @@ function dealerReportView(priv: AuctionPrivate | null, listingKm: number, starts
   };
 }
 
-export default async function AdminAuctionPage({ params }: { params: { id: string } }) {
+export default async function AdminAuctionPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const ctx = await requireAdmin();
   if (!ctx || !UUID_RE.test(params.id)) notFound();
 
@@ -207,7 +208,7 @@ export default async function AdminAuctionPage({ params }: { params: { id: strin
 
   // Back to the list the auction belongs to (its status tab), with the filters the admin came from.
   const ownTab = ADMIN_TABS.find((t) => (t.statuses as readonly string[]).includes(a.status)) ?? ADMIN_TABS[0];
-  const backHref = backToList("/admin/auctions", `/admin/auctions?tab=${ownTab.key}`);
+  const backHref = await backToList("/admin/auctions", `/admin/auctions?tab=${ownTab.key}`);
   const backTab = ADMIN_TABS.find((t) => backHref.includes(`tab=${t.key}`)) ?? ownTab;
   const backLabel = backTab.label;
 

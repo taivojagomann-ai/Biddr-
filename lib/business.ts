@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { EU_CODES } from "./countries";
 
 /**
@@ -76,7 +76,7 @@ const checkbox = (msg: string) =>
 export const businessSchema = z.object({
   company_name: z.string().trim().min(1, "Enter the company name.").max(120, "Keep the name under 120 characters."),
   registry_code: z.string().trim().min(1, "Enter the registry code.").max(40, "Keep the code under 40 characters."),
-  country: z.enum(EU_CODES, { errorMap: () => ({ message: "Choose the country the company is registered in." }) }),
+  country: z.enum(EU_CODES, { error: () => "Choose the country the company is registered in." }),
   address: z.string().trim().min(5, "Enter the business address.").max(300, "Keep the address under 300 characters."),
   email: z.string().trim().toLowerCase().email("Enter a valid business email.").max(200),
   phone: z

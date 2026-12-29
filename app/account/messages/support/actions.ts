@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { memberReply } from "@/lib/support";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
-const input = z.object({ threadId: z.string().uuid(), body: z.string().trim().min(1, "Write a message first.").max(4000, "Keep it under 4,000 characters.") });
+const input = z.object({ threadId: uuidString(), body: z.string().trim().min(1, "Write a message first.").max(4000, "Keep it under 4,000 characters.") });
 
 /** A member's reply to the Biddr team in their support conversation. */
 export async function replyToTeam(raw: unknown): Promise<{ ok: true } | { error: string }> {

@@ -27,7 +27,10 @@ const ROW_COLUMNS =
 export const metadata = { title: "Auctions" };
 
 /** The auction lists, one per status (the sidebar's Auctions group). Before the admin layout these were the tabs on /admin. */
-export default async function AdminAuctionsPage({ searchParams }: { searchParams: { tab?: string; requests?: string; post?: string } }) {
+export default async function AdminAuctionsPage(
+  props: { searchParams: Promise<{ tab?: string; requests?: string; post?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const ctx = await requireAdmin();
   if (!ctx) notFound();
 

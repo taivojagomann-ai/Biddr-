@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { acceptOffer, declineOffer, type AfterSaleResult } from "@/lib/after-sale";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
-const input = z.object({ offerId: z.string().uuid() });
+const input = z.object({ offerId: uuidString() });
 
 async function run(raw: unknown, fn: typeof acceptOffer): Promise<AfterSaleResult> {
   const { data: { user } } = await getServerSupabase().auth.getUser();

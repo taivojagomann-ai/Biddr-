@@ -1,4 +1,5 @@
 "use client";
+import { rpcRows } from "@/lib/supabase/rpc-rows";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { RealtimePostgresInsertPayload, RealtimePostgresUpdatePayload } from "@supabase/supabase-js";
@@ -71,7 +72,7 @@ export function AuctionLive({
   const prev = useRef(initialAuction);
 
   const refreshBids = useCallback(async () => {
-    const { data } = await supabase.rpc("get_bid_history", { p_auction_id: initialAuction.id, p_limit: 100 }).returns<BidHistoryRow[]>();
+    const { data } = await rpcRows<BidHistoryRow>(supabase.rpc("get_bid_history", { p_auction_id: initialAuction.id, p_limit: 100 }));
     // A signed-out visitor never keeps amounts of a closed auction (0038 already leaves them out).
     if (data) setBids(pricesHidden(prev.current.status, Boolean(userId)) ? bidsWithoutAmounts(data) : data);
   }, [supabase, initialAuction.id, userId]);
@@ -230,7 +231,7 @@ export function AuctionLive({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-10">
           {children}
-          <div className="lg:hidden"><BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} /></div>
+          <div className="lg:hidden"><BidHistory bids={bids} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} /></div>
           <Comments auctionId={auction.id} sellerId={auction.seller_id} comments={comments} currentUserId={userId} canComment={canComment}
             initialNow={initialNow} closedReason={preview ? PREVIEW_TEXT.comments : undefined}
             onPosted={(c) => setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, c]))} />
@@ -239,7 +240,7 @@ export function AuctionLive({
         <aside className="hidden lg:block">
           <div className="sticky top-20 flex flex-col gap-4">
             <BidBox {...ui} />
-            <BidHistory bids={bids} currentUserId={userId} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} />
+            <BidHistory bids={bids} initialNow={initialNow} priceHidden={Boolean(auction.price_hidden)} />
           </div>
         </aside>
       </div>

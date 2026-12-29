@@ -1,6 +1,6 @@
 // Shared by /sell (client form), its server action and /account/listings.
 // Keep this file free of "use client" so server code can import it.
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { findMake, isCarMake } from "@/lib/data/car-makes";
 import {
   HIGHLIGHTS_MIN,
@@ -291,10 +291,10 @@ export const carSchema = z
       mileageKm: wholeNumber("Enter the mileage.", 0, 1_000_000, "Enter the mileage in km, from 0 to 1,000,000."),
       engine: text("engine description", 3, 120),
       transmission: text("transmission", 2, 60),
-      drivetrain: z.enum(DRIVETRAINS, { errorMap: () => ({ message: "Choose the drivetrain." }) }),
+      drivetrain: z.enum(DRIVETRAINS, { error: () => "Choose the drivetrain." }),
       exteriorColor: text("exterior colour", 2, 40),
       city: text("city", 2, 60),
-      country: z.enum(EU_CODES, { errorMap: () => ({ message: "Choose the country." }) }),
+      country: z.enum(EU_CODES, { error: () => "Choose the country." }),
     }),
   )
   // A make typed as "Other" that is in the list after all ("skoda") becomes the listed one.
@@ -305,7 +305,7 @@ export const carSchema = z
 
 export const historySchema = z
   .object({
-    hadDamage: z.enum(["no", "yes"], { errorMap: () => ({ message: "Choose yes or no." }) }),
+    hadDamage: z.enum(["no", "yes"], { error: () => "Choose yes or no." }),
     damageSummary: z.string().trim().max(4000, "Keep the summary under 4,000 characters."),
   })
   .superRefine((v, ctx) => {
@@ -399,7 +399,7 @@ function refineDealerReport(v: DealerReportValues, ctx: z.RefinementCtx) {
 
 /** "Upload a new report" after a rejected report (0016). */
 export const newReportSchema = z
-  .object({ auctionId: z.string().uuid("This link is broken. Reload the page."), ...dealerReportShape })
+  .object({ auctionId: uuidString("This link is broken. Reload the page."), ...dealerReportShape })
   .superRefine((v, ctx) => refineDealerReport(v, ctx))
   .transform((v) => ({
     auctionId: v.auctionId,
@@ -431,11 +431,13 @@ export const priceSchema = z
           .pipe(z.number().int().max(MAX_PRICE, "Check the reserve price.").nullable()),
       ),
     dealerInspection: z.enum(["yes", "no"], {
-      errorMap: () => ({ message: "Choose whether you have a dealer inspection report." }),
+      error: () => "Choose whether you have a dealer inspection report.",
     }),
     ...dealerReportShape,
   })
   .superRefine((v, ctx) => {
+    // zod 3 skipped this check when a price was not a number at all (a range error still ran it); zod 4 runs it on whatever came out.
+    if (ctx.issues.some((i) => (i.path?.[0] === "reserve" || i.path?.[0] === "startingBid") && i.code !== "too_small" && i.code !== "too_big")) return;
     if (v.dealerInspection === "yes") {
       refineDealerReport(v, ctx);
     }
@@ -471,8 +473,8 @@ export const priceSchema = z
 export const sellerDetailsSchema = detailsSchema({ highlightsMin: HIGHLIGHTS_MIN });
 
 export const confirmSchema = z.object({
-  confirmed: z.literal(true, { errorMap: () => ({ message: "Tick the box to confirm before you submit." }) }),
-  termsAccepted: z.literal(true, { errorMap: () => ({ message: "Accept the Terms and Conditions to submit your listing." }) }),
+  confirmed: z.literal(true, { error: () => "Tick the box to confirm before you submit." }),
+  termsAccepted: z.literal(true, { error: () => "Accept the Terms and Conditions to submit your listing." }),
 });
 
 function collect(error: z.ZodError, into: SellErrors) {
@@ -523,7 +525,7 @@ export function firstErrorStep(errors: SellErrors): StepId | null {
 /** Full server-side parse. Also used to type the submission. */
 export function parseSubmission(input: unknown) {
   const base = z
-    .object({ draftId: z.string().uuid() })
+    .object({ draftId: uuidString() })
     .passthrough()
     .safeParse(input);
   if (!base.success) return { success: false as const, errors: {} as SellErrors };

@@ -12,7 +12,7 @@ export async function enterPreview(_prev: PreviewState, formData: FormData): Pro
   const password = process.env.PRELAUNCH_PASSWORD;
   if (!password) return { error: "The preview is not set up yet." };
 
-  const key = ipKey(headers());
+  const key = ipKey(await headers());
   if ((await failedTries(key)) >= MAX_FAILED_TRIES_PER_HOUR) return { error: "Too many tries. Try again in an hour." };
 
   const input = String(formData.get("password") ?? "").slice(0, 200);
@@ -21,7 +21,7 @@ export async function enterPreview(_prev: PreviewState, formData: FormData): Pro
     return { error: "That password is not right." };
   }
 
-  cookies().set(PREVIEW_COOKIE, await previewCookieValue(password), {
+  (await cookies()).set(PREVIEW_COOKIE, await previewCookieValue(password), {
     httpOnly: true,
     secure: true,
     sameSite: "lax",
@@ -35,5 +35,5 @@ export async function enterPreview(_prev: PreviewState, formData: FormData): Pro
 
 /** The footer's "Leave preview": clears the cookie. */
 export async function leavePreview(): Promise<void> {
-  cookies().set(PREVIEW_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+  (await cookies()).set(PREVIEW_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
 }

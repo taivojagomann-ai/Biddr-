@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Visitors without the preview cookie get the minimal frame while the pre-launch gate is on (DECISIONS.md point 34).
-  const gated = prelaunchOn() && !(await hasPreviewAccess(cookies().get(PREVIEW_COOKIE)?.value));
+  const gated = prelaunchOn() && !(await hasPreviewAccess((await cookies()).get(PREVIEW_COOKIE)?.value));
   return (
     <html lang="en" className={`dark ${archivo.variable}`}>
       <body className="flex min-h-dvh flex-col font-sans">

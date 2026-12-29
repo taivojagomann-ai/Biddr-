@@ -1,11 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 
 const liftSchema = z.object({
-  userId: z.string().uuid(),
+  userId: uuidString(),
   kind: z.enum(["bidding", "selling", "messaging"]).default("bidding"),
   reason: z.string().trim().min(10, "Give a reason (at least 10 characters).").max(500, "Keep the reason under 500 characters."),
 });

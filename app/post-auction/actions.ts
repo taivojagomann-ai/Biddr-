@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { postAuctionError } from "@/lib/post-auction";
 import { settleBuyerPayment } from "@/lib/settlement";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
@@ -12,12 +12,12 @@ import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
  */
 export type PostAuctionResult = { ok: true; message: string } | { ok: false; error: string };
 
-const auctionInput = z.object({ auctionId: z.string().uuid() });
+const auctionInput = z.object({ auctionId: uuidString() });
 const offerInput = z.object({
-  auctionId: z.string().uuid(),
+  auctionId: uuidString(),
   amount: z.coerce.number().int("Enter whole euros.").positive("Enter an amount.").max(100_000_000, "Enter a smaller amount."),
 });
-const acceptInput = z.object({ offerId: z.string().uuid(), auctionId: z.string().uuid() });
+const acceptInput = z.object({ offerId: uuidString(), auctionId: uuidString() });
 
 function refresh(auctionId: string) {
   revalidatePath(`/auctions/${auctionId}`);

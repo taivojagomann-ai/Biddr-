@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { stripe } from "@/lib/stripe";
 import { jsonError } from "@/lib/holds";
@@ -6,7 +6,7 @@ import type { BuyerPaymentRow } from "@/lib/settlement";
 
 export const runtime = "nodejs";
 
-const Body = z.object({ auctionId: z.string().uuid() });
+const Body = z.object({ auctionId: uuidString() });
 const RESUMABLE = new Set(["requires_payment_method", "requires_confirmation", "requires_action"]);
 
 /**

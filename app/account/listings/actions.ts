@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { checkReportPaths } from "@/lib/report-files";
 import { REPORT_BUCKET, newReportSchema } from "@/lib/sell";
 import { newHistoryReportSchema } from "@/lib/history-report";
@@ -53,7 +53,7 @@ export type NewReportResult = WithdrawResult & { fieldErrors?: Record<string, st
 
 /** "List without an inspection": seller_inspection_decision checks ownership, status and that a choice is due. */
 export async function listWithoutInspection(input: unknown): Promise<WithdrawResult> {
-  const parsed = z.object({ auctionId: z.string().uuid() }).safeParse(input);
+  const parsed = z.object({ auctionId: uuidString() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "This link is broken. Reload the page." };
   const { error } = await getServerSupabase().rpc("seller_inspection_decision", {
     p_auction_id: parsed.data.auctionId,
@@ -253,7 +253,7 @@ export async function submitNewHistoryReport(input: unknown): Promise<NewReportR
 }
 
 const damageSummarySchema = z.object({
-  auctionId: z.string().uuid("This link is broken. Reload the page."),
+  auctionId: uuidString("This link is broken. Reload the page."),
   damageSummary: z
     .string()
     .trim()
@@ -296,7 +296,7 @@ export async function updateDamageSummary(input: unknown): Promise<NewReportResu
 // Premium seat (0036): "Notify me when a place frees up".
 // -----------------------------------------------------------------------------
 export async function joinFeaturedWaitlist(input: unknown): Promise<WithdrawResult> {
-  const parsed = z.object({ auctionId: z.string().uuid() }).safeParse(input);
+  const parsed = z.object({ auctionId: uuidString() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "This listing no longer exists." };
   const { data: { user } } = await getServerSupabase().auth.getUser();
   if (!user) return { ok: false, error: "Your session has expired. Sign in again." };

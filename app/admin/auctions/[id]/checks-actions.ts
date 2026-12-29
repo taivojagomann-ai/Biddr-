@@ -1,12 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { ensureVerification, loadVerification, readyForChecks, runListingChecks } from "@/lib/listing-checks/run";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You don't have access to do this. Sign in as an admin." };
-const auctionOnly = z.object({ auctionId: z.string().uuid() });
+const auctionOnly = z.object({ auctionId: uuidString() });
 
 function refresh(id: string) {
   revalidatePath(`/admin/auctions/${id}`);
