@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { getCurrentAdminId } from "@/lib/admin";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 import { resetAuctionForTesting } from "@/lib/test-reset";
@@ -6,7 +6,7 @@ import { RESET_MINUTES_MAX, testResetAllowed, testResetRefusal } from "@/lib/tes
 
 export const runtime = "nodejs";
 
-const Body = z.object({ auctionId: z.string().uuid(), minutes: z.number().int().min(1).max(RESET_MINUTES_MAX) });
+const Body = z.object({ auctionId: uuidString(), minutes: z.number().int().min(1).max(RESET_MINUTES_MAX) });
 
 /** Staging only (DECISIONS.md point 52): 403 on every other site, before anything else is looked at. */
 export async function POST(req: Request): Promise<Response> {

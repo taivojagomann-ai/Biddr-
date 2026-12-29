@@ -1,5 +1,5 @@
 "use server";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { MESSAGE_MAX, messageError } from "@/lib/messages";
 import { getServerSupabase } from "@/lib/supabase/server";
 
@@ -8,8 +8,8 @@ export type StartResult =
   | { ok: false; error: string; field?: "topic" | "body" | "slots" };
 
 const input = z.object({
-  auctionId: z.string().uuid(),
-  topic: z.enum(["viewing", "inspection", "question"], { errorMap: () => ({ message: messageError("TOPIC_REQUIRED") }) }),
+  auctionId: uuidString(),
+  topic: z.enum(["viewing", "inspection", "question"], { error: () => messageError("TOPIC_REQUIRED") }),
   body: z.string().trim().min(1, messageError("MESSAGE_EMPTY")).max(MESSAGE_MAX, messageError("MESSAGE_TOO_LONG")),
   slots: z.array(z.string().datetime()).max(3).default([]),
 });

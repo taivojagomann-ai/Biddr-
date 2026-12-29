@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { buyerPaymentOverdue, DESCRIPTION_MIN, REASONS, type ReportReason } from "@/lib/reports";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
 export type ReportResult = { ok: true; message: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 const input = z.object({
-  conversationId: z.string().uuid(),
+  conversationId: uuidString(),
   reason: z.string(),
   description: z
     .string()

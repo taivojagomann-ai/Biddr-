@@ -1,7 +1,7 @@
 // The seller corrects their listing while it's in review (DECISIONS.md point 17).
 // The same rules as the sell form; photos aren't edited here (they are what the
 // listing is checked against). No "use client": server actions import this.
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { detailsColumns, ownershipColumns, ownershipSchema } from "@/lib/listing-details";
 import { MAX_PRICE, MIN_STARTING_BID, carSchema, listingTitle, normalizeVideoUrl, sellerDetailsSchema, wholeNumber } from "@/lib/sell";
 

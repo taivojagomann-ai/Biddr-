@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { REPORT_PATH_RE, type ReportFile } from "@/lib/report-paths";
 
 /**
@@ -102,9 +102,9 @@ export const historyReportSchema = z
 
 /** Admin: accept a report. */
 export const acceptHistorySchema = z.object({
-  auctionId: z.string().uuid(),
+  auctionId: uuidString(),
   checks: z.object(
-    Object.fromEntries(HISTORY_CHECKS.map((c) => [c.key, z.literal(true, { errorMap: () => ({ message: "Confirm this before accepting." }) })])) as Record<
+    Object.fromEntries(HISTORY_CHECKS.map((c) => [c.key, z.literal(true, { error: () => "Confirm this before accepting." })])) as Record<
       HistoryCheckKey,
       z.ZodLiteral<true>
     >,
@@ -122,14 +122,14 @@ export const acceptHistorySchema = z.object({
 
 /** Admin: reject a report. */
 export const rejectHistorySchema = z.object({
-  auctionId: z.string().uuid(),
+  auctionId: uuidString(),
   reason: z.string().trim().min(10, "Give the seller a reason (at least 10 characters).").max(500, "Keep the reason under 500 characters."),
 });
 
 /** Seller: another report after a rejection (or the damage summary corrected), while the listing is in review. */
 export const newHistoryReportSchema = z
   .object({
-    auctionId: z.string().uuid("This link is broken. Reload the page."),
+    auctionId: uuidString("This link is broken. Reload the page."),
     historyFiles: reportFiles,
     historyLink: z.string().trim().max(500, "Keep the link under 500 characters."),
     historyShareAllowed: z.boolean().catch(false),

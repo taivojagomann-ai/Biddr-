@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { noticeRefine, noticeShape, type AdminResult } from "@/lib/admin-schemas";
 import { BUSINESS_CHECKLIST } from "@/lib/business";
@@ -8,7 +8,7 @@ import { BUSINESS_NOTICE_DAYS, NOTICE_CATEGORIES } from "@/lib/notice-shared";
 import { sendNotice } from "@/lib/notices";
 
 const checklistShape = Object.fromEntries(BUSINESS_CHECKLIST.map((c) => [c.key, z.boolean()])) as Record<string, z.ZodBoolean>;
-const userId = z.string().uuid();
+const userId = uuidString();
 
 /** Reasons that allow ending a business account at once, without the 30 days' notice (Terms: the law requires it, or a repeated or serious breach). */
 const IMMEDIATE_TERMINATION_CATEGORIES = ["legal_requirement", "breach_of_terms", "manipulation_or_fraud"];

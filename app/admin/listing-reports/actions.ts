@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { renderEmail } from "@/lib/email/layout";
@@ -10,7 +10,7 @@ import { siteUrl } from "@/lib/site";
 import { sendNotice } from "@/lib/notices";
 
 const Input = z.object({
-  reportId: z.string().uuid(),
+  reportId: uuidString(),
   decision: z.enum(["no_action", "listing_removed", "listing_restricted", "other_action"]),
   note: z.string().trim().min(3, "Write at least 3 characters.").max(1000, "Keep it under 1,000 characters."),
 });

@@ -1,11 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { completeSale, offerToNextBidder, relistCar, type AfterSaleResult } from "@/lib/after-sale";
 import { getAdminSupabase, getServerSupabase } from "@/lib/supabase/server";
 
-const auctionInput = z.object({ auctionId: z.string().uuid() });
-const paymentInput = z.object({ paymentId: z.string().uuid() });
+const auctionInput = z.object({ auctionId: uuidString() });
+const paymentInput = z.object({ paymentId: uuidString() });
 
 async function sellerId(): Promise<string | null> {
   const { data: { user } } = await getServerSupabase().auth.getUser();

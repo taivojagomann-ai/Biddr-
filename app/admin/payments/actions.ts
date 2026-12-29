@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import type { AdminResult } from "@/lib/admin-schemas";
 import { ensureCreditNote } from "@/lib/invoice/issue";
@@ -9,7 +9,7 @@ import { settleBuyerPayment, type BuyerPaymentRow } from "@/lib/settlement";
 import { stripe } from "@/lib/stripe";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You don't have access to do this. Sign in as an admin." };
-const idSchema = z.object({ paymentId: z.string().uuid() });
+const idSchema = z.object({ paymentId: uuidString() });
 
 function refresh(auctionId: string) {
   revalidatePath("/admin/payments");

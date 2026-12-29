@@ -1,6 +1,6 @@
 // Structured listing details (0007): shared by the sell form, the admin editor and
 // the public auction page. No "use client" here; server code imports this.
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { EU_CODES, EU_COUNTRIES } from "@/lib/countries";
 import type { BodyStyle, RegistrationCountry, SellerType, ServiceRecord } from "@/lib/types";
 
@@ -204,15 +204,15 @@ export interface OwnershipInput {
 }
 
 export const bodyStyleSchema = z.enum(["coupe", "sedan", "estate", "hatchback", "convertible", "suv", "other"], {
-  errorMap: () => ({ message: "Choose the body style." }),
+  error: () => "Choose the body style.",
 });
 export const registrationSchema = z.enum([...EU_CODES, "other_eu", "non_eu"], {
-  errorMap: () => ({ message: "Choose where the car is registered." }),
+  error: () => "Choose where the car is registered.",
 });
-export const sellerTypeSchema = z.enum(["private", "dealer"], { errorMap: () => ({ message: "Choose who is selling." }) });
+export const sellerTypeSchema = z.enum(["private", "dealer"], { error: () => "Choose who is selling." });
 
 export const isRegisteredSchema = z.enum(["yes", "no"], {
-  errorMap: () => ({ message: "Say whether the car is registered right now." }),
+  error: () => "Say whether the car is registered right now.",
 });
 
 export const ownerCountSchema = z
@@ -271,6 +271,8 @@ export const ownershipSchema = z
     isRegistered: isRegisteredSchema,
   })
   .superRefine((v, ctx) => {
+    // zod 3 skipped this check once the owner count was invalid; zod 4 would run it anyway.
+    if (ctx.issues.some((i) => i.path?.[0] === "ownerCount")) return;
     if (v.sellerType === "dealer") {
       if (v.dealerName.length < 2) ctx.addIssue({ code: "custom", path: ["dealerName"], message: "Enter the company name." });
       if (v.dealerRegistryCode.length < 3) {

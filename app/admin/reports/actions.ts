@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { uuidString, z } from "@/lib/zod";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { noticeRefine, noticeShape, type AdminResult } from "@/lib/admin-schemas";
 import { NOTICE_CATEGORIES } from "@/lib/notice-shared";
@@ -8,7 +8,7 @@ import { MESSAGE_MAX } from "@/lib/messages";
 import type { ReportRow } from "@/lib/reports";
 
 const NOT_ALLOWED: AdminResult = { ok: false, error: "You don't have access to do this. Sign in as an admin." };
-const reportId = z.object({ reportId: z.string().uuid() });
+const reportId = z.object({ reportId: uuidString() });
 
 function refresh(id: string) {
   revalidatePath("/admin/reports");
@@ -68,7 +68,7 @@ export async function sendSupportMessage(input: unknown): Promise<AdminResult> {
 }
 
 const resolveSchema = reportId.extend({
-  outcome: z.enum(["resolved", "sale_failed"], { errorMap: () => ({ message: "Choose the outcome." }) }),
+  outcome: z.enum(["resolved", "sale_failed"], { error: () => "Choose the outcome." }),
   resolution: z.string().trim().min(10, "Explain the decision (at least 10 characters).").max(2000, "Keep it under 2,000 characters."),
 });
 
