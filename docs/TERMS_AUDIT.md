@@ -56,7 +56,7 @@ The legal wording was not changed. Where text and code differ, the last column s
 | B3 | Last 2 minutes: ends 2 minutes after the bid | `place_bid` (migration 0001 and later) | ✅ |
 | B3 | Reserve: sale arises only if met | `reserve_met`; status `reserve_not_met`; post-auction offers | ✅ |
 | B3 | Both parties are told and receive contact details | Notifications at sale; contact details hidden in messages until the buyer fee is paid (migration 0029) | ✅ |
-| B4 | Hold **equal to the buyer fee** that would apply, never more than €3,500 | `holdForBid`: buyer fee **plus a 20% buffer**, max €3,500 (`lib/pricing.ts`) | ⚠️ hold is up to 20% more than the text says. Options: (a) reduce buffer to 0 and re-hold on every raise (more card friction), (b) change the text to "up to 120% of the buyer fee" (needs your legal text). Owner decision |
+| B4 | Hold based on the buyer fee that would apply, plus a margin of up to 20%, never more than €3,500 | `holdForBid`: buyer fee **plus a 20% buffer**, max €3,500 (`lib/pricing.ts`) | ✅ Text updated to match (DECISIONS.md point 59) |
 | B4 | Release hold after the auction for non-winners | Release job (`releaseAuctionHolds`) | ✅ |
 | B4 | Capture the hold for the winner immediately | Settlement captures/charges the premium right after the end (`lib/settlement.ts`) | ✅ |
 | B4 | New hold if it expires; may cancel bids if we cannot place one | Re-authorisation cron (migration 0044). The code **blocks new bids** when the hold is invalid and keeps existing bids | ⚠️ code is milder than the text; allowed by "may" |

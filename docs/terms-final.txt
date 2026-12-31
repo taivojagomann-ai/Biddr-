@@ -165,7 +165,7 @@ If a bid is placed in the last 2 minutes, the auction is extended so that it end
 The auction is won by the highest valid bid when it ends. Where a listing has a reserve price, a sale arises only if the reserve is met.
 When the auction is won, a binding sale contract is formed between the seller and the winning buyer at the final bid. Biddr is not a party to that contract. We notify both parties and share the contact details they need to complete the sale.
 4. Card Authorisation
-Before your first bid in an auction, we place a temporary authorisation (hold) on your payment card through our payment provider, Stripe, equal to the buyer fee that would apply if your bid won. If you raise your bid, we increase the hold accordingly. The hold is never more than €3,500 and is not a payment.
+Before your first bid in an auction, we place a temporary authorisation (hold) on your payment card through our payment provider, Stripe, based on the buyer fee that would apply if your bid won, plus a margin of up to 20% so that small bid increases do not need a new hold. If you raise your bid beyond that, we increase the hold. The hold is never more than €3,500 and is not a payment.
 If you do not win, we release the hold after the auction ends. How quickly the funds become available again depends on your bank.
 If you win, we capture the hold as payment of the buyer fee immediately after the auction ends.
 If the hold expires before the auction ends, we may place a new hold on the same card or ask you to confirm a new one. If we cannot place a valid hold, we may cancel your bids in that auction.
