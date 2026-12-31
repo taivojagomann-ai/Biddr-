@@ -1,7 +1,7 @@
 # Open items
 
 Kept in sync: every PR that finishes, adds or changes an item here updates this file in the same PR.
-Last updated: 2026-12-31 (after PR #153).
+Last updated: 2026-12-31 (after Release 12, PR #155).
 
 ## Current setup (important)
 - There is **no separate production database yet**. biddr.org (Vercel Production, branch `main`) uses the **same Supabase project as staging** (`llvwxllsymnodigglzzp`). The future live database `biddr-prod` has not been created.
@@ -14,13 +14,12 @@ Last updated: 2026-12-31 (after PR #153).
 - Vercel Preview: `NEXT_PUBLIC_APP_ENV=staging` set.
 - Vercel Production: `NEXT_PUBLIC_APP_ENV` removed (set to `production` only when `biddr-prod` and the Stripe live keys are in place). SMTP variables are set in Production and Preview.
 - Card hold: buyer fee plus up to 20% margin, never more than €3,500. Final (DECISIONS 5 and 59).
-- Releases 8–11 are on `main` (Release 11: Security Advisor, code scanning, Next 15, zod 4). Production was redeployed after Release 11.
-- Bidding Terms section 4 wording (PR #153) is merged into `staging`; it reaches biddr.org with the next release.
+- Releases 8–12 are on `main` (Release 11: Security Advisor, code scanning, Next 15, zod 4; Release 12: Bidding Terms section 4 wording, PR #153). Production was redeployed after Release 11.
 
 ## Still open now
-- [ ] **Release staging → main** (carries PR #153), then check biddr.org/test: the gate, "coming soon" without legal links, no test tools, sign-in, a bid with a test card, admin, PDFs, the assistant.
+- [ ] **Check biddr.org/test** now that Release 12 is on `main`: the gate, "coming soon" without legal links, no test tools, sign-in, a bid with a test card, admin, PDFs, the assistant, and the new Bidding Terms section 4 (owner).
 - [ ] **Admin → Premium seats → Check and fix** on staging (owner).
-- [ ] **GitHub code scanning:** after the release confirm every fixed alert is closed and list any that are left.
+- [ ] **GitHub code scanning:** now that Release 11 and 12 are on `main`, confirm every fixed alert is closed and list any that are left.
 - [ ] **Bidding Terms: publish in Admin → Legal?** Merging the text changes nothing for members. Only "Publish" there (now, or with 15 days' notice and an email) asks members to accept again. Owner's decision; note it writes to the shared database.
 - [ ] **Next.js 16:** needs a decision (no advisory depends on it).
 - [ ] Real-device checks: iPhone safe areas, Android, final-minute ring, premium-seat texts, PDFs, admin navigation on a phone.
