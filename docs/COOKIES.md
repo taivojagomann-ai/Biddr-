@@ -12,7 +12,7 @@ Updated on 2026-12-12 (Google Analytics, banner, Cookie Policy page, click-to-lo
 | Stripe (`js.stripe.com`, loaded by `lib/stripe-client.ts` on card and payment steps) | Stripe | Payment and fraud prevention (`__stripe_mid`, `__stripe_sid`) | Stripe's own | No: payment security |
 | `biddr_consent` | Biddr (`components/cookies/cookie-consent.tsx`) | Remembers the visitor's cookie choice (`granted`/`denied`); only read by the browser | 12 months | No: needed to remember the choice |
 | Google Analytics (`_ga`, `_ga_<ID>`) | Google | Counts visits | Google's own (up to 2 years) | **Yes**: set only after Accept, and only when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set |
-| YouTube (`youtube-nocookie.com`) or Vimeo embed on a listing with a video | Google / Vimeo | Plays the seller's video. Loads **only after the visitor presses Play video** (nothing before) | Provider's own | Loaded at the visitor's request |
+| YouTube (`youtube-nocookie.com`) or Vimeo embed on a listing with a video (the gallery's Video tab: the cold start and the optional repair video) | Google / Vimeo | Plays the seller's video. Loads **only after the visitor presses Play video** on that video (nothing before, also not when the Video tab is opened) | Provider's own | Loaded at the visitor's request |
 
 ## Analytics
 

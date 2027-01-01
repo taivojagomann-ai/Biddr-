@@ -14,7 +14,6 @@ import {
 import { SellerCard, type SellerInfo } from "@/components/auction/seller-card";
 import type { ContactLink } from "@/components/auction/contact-seller";
 import { SpecSheet } from "@/components/auction/spec-sheet";
-import { VideoPlayer } from "@/components/auction/video-player";
 import { DemoBadge, HistoryBadge, InspectionBadge, ReserveBadge, RestoredBadge } from "@/components/auction/badges";
 import type { CarVerticalAffiliate } from "@/lib/carvertical-link";
 import { HistoryReportSection } from "@/components/auction/history-report";
@@ -137,7 +136,6 @@ export function AuctionView({
           <ItemsIncluded auction={auction} />
           <SellerNotes auction={auction} />
           {seller ? <SellerCard seller={seller} contact={preview ? null : contact} /> : null}
-          {auction.video_url && <VideoPlayer url={auction.video_url} title={auction.title} />}
         </AuctionLive>
       </Suspense>
     </>

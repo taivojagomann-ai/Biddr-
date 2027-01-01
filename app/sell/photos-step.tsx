@@ -16,6 +16,8 @@ export interface PhotosStepProps {
   pendingError?: string;
   videoUrl: string;
   onVideoUrl: (v: string) => void;
+  repairVideoUrl: string;
+  onRepairVideoUrl: (v: string) => void;
   onAdd: (section: PhotoSection, files: File[]) => void;
   onRemove: (section: PhotoSection, id: string) => void;
   onRetry: (section: PhotoSection, id: string) => void;
@@ -68,6 +70,26 @@ export function PhotosStep(props: PhotosStepProps) {
           inputMode="url"
           value={props.videoUrl}
           onChange={(e) => props.onVideoUrl(e.target.value)}
+          placeholder="https://www.youtube.com/watch?v=…"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </Field>
+
+      <Field
+        field="repairVideoUrl"
+        label="Repair video"
+        optional
+        error={errors.repairVideoUrl}
+        hint="Show the repair process, before and after. A YouTube or Vimeo link."
+        className="mt-6"
+      >
+        <Input
+          {...fieldProps("repairVideoUrl", errors.repairVideoUrl, true)}
+          type="url"
+          inputMode="url"
+          value={props.repairVideoUrl}
+          onChange={(e) => props.onRepairVideoUrl(e.target.value)}
           placeholder="https://www.youtube.com/watch?v=…"
           autoCapitalize="none"
           spellCheck={false}

@@ -54,6 +54,12 @@ test.describe("sell flow", () => {
     await continueButton(page).click();
     await expect(page.getByText("Add at least 6 photos here (0 so far).")).toBeVisible();
     await fillPhotosStep(page);
+    // The optional repair video: its hint, the same link check as the cold start video, and the stored link.
+    await expect(page.getByText("Show the repair process, before and after.")).toBeVisible();
+    await page.getByLabel("Repair video").fill("https://example.com/video");
+    await continueButton(page).click();
+    await expect(page.getByText("Paste a YouTube or Vimeo link, or leave this empty.")).toBeVisible();
+    await page.getByLabel("Repair video").fill("https://youtu.be/9bZkp7q19f0");
     await continueButton(page).click();
 
     // Price: minimum starting bid and reserve rules.
@@ -78,7 +84,7 @@ test.describe("sell flow", () => {
     await submit(page);
 
     const { auction, priv } = await submittedListing(seller.id, vin);
-    expect(auction).toMatchObject({ status: "draft", seller_type: "private", has_reserve: true, starting_bid: 20_000, condition_type: "clean", mileage_km: 48_500 });
+    expect(auction).toMatchObject({ status: "draft", seller_type: "private", has_reserve: true, starting_bid: 20_000, condition_type: "clean", mileage_km: 48_500, video_url: null, repair_video_url: "https://youtu.be/9bZkp7q19f0" });
     expect(priv).toMatchObject({ requested_reserve: 25_000, dealer_inspection_provided: false });
     await page.goto("/account/listings");
     await expect(page.getByText(/2019 BMW M2 Competition/).first()).toBeVisible();

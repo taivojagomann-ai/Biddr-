@@ -1,10 +1,12 @@
 "use client";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, FileText, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Maximize2, Play } from "lucide-react";
 import { PhotoViewer, type ViewerPhoto } from "@/components/auction/photo-viewer";
+import { VideoPlayer } from "@/components/auction/video-player";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { videoEmbed } from "@/lib/video-embed";
 import type { Auction } from "@/lib/types";
 
 type Section = { key: string; label: string; photos: string[] };
@@ -17,9 +19,36 @@ export function Gallery({ auction }: { auction: Auction }) {
     { key: "before", label: "Before repair", photos: auction.before_photos_urls },
   ].filter((s) => s.photos.length > 0);
 
+  // The listing's videos share one "Video" tab: the cold start and walkaround, then the repair video. A link that is not a
+  // YouTube or Vimeo video gives no tab (lib/video-embed.ts).
+  const videos = [
+    { key: "cold-start", label: "Cold start and walkaround", url: auction.video_url },
+    { key: "repair", label: "Repair", url: auction.repair_video_url },
+  ].filter((v): v is { key: string; label: string; url: string } => Boolean(v.url) && videoEmbed(v.url!) !== null);
+  const coldStart = videos.find((v) => v.key === "cold-start");
+
   // A public, redacted copy of an accepted dealer report.
   const hasDocs = Boolean(auction.inspection_report_url) && auction.inspection_type === "authorised_dealer";
-  const first = sections[0]?.key ?? (hasDocs ? "docs" : "exterior");
+  const first = sections[0]?.key ?? (hasDocs ? "docs" : videos.length ? "video" : "exterior");
+  const [tab, setTab] = useState(first);
+  const videoPanel = useRef<HTMLDivElement>(null);
+  /** "Watch cold start" (or "Watch repair video" when that is the only one): opens the Video tab and moves focus into it. */
+  const watchVideo = useCallback(() => {
+    setTab("video");
+    requestAnimationFrame(() => videoPanel.current?.focus());
+  }, []);
+  const watchLabel = coldStart ? "Watch cold start" : "Watch repair video";
+  const watchButton = videos.length ? (
+    <button
+      type="button"
+      data-watch-video=""
+      onClick={watchVideo}
+      className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-line bg-panel px-4 text-sm font-semibold hover:border-mute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+    >
+      <Play className="size-4" aria-hidden /> {watchLabel}
+      <span className="sr-only">, opens the Video tab</span>
+    </button>
+  ) : null;
 
   // The full-screen viewer goes through every section in order: Exterior, Interior, ...
   const viewerPhotos = useMemo<ViewerPhoto[]>(
@@ -78,13 +107,14 @@ export function Gallery({ auction }: { auction: Auction }) {
   }, []);
 
   return (
-    <Tabs defaultValue={first} className="w-full">
+    <Tabs value={tab} onValueChange={setTab} className="w-full">
       <TabsList aria-label="Photo categories">
         {sections.map((s) => (
           <TabsTrigger key={s.key} value={s.key}>
             {s.label} <span className="ml-1 text-mute tabular">{s.photos.length}</span>
           </TabsTrigger>
         ))}
+        {videos.length > 0 && <TabsTrigger value="video">Video</TabsTrigger>}
         {hasDocs && <TabsTrigger value="docs">Inspection documents</TabsTrigger>}
       </TabsList>
 
@@ -100,9 +130,18 @@ export function Gallery({ auction }: { auction: Auction }) {
             carTitle={auction.title}
             label={s.label}
             onOpen={(i, from) => openViewer(offsets[s.key]! + i, from)}
+            action={watchButton}
           />
         </TabsContent>
       ))}
+
+      {videos.length > 0 && (
+        <TabsContent value="video" ref={videoPanel} className="space-y-6">
+          {videos.map((v) => (
+            <VideoPlayer key={v.key} url={v.url} title={auction.title} label={v.label} headingId={`video-heading-${v.key}`} />
+          ))}
+        </TabsContent>
+      )}
 
       {hasDocs && (
         <TabsContent value="docs">
@@ -156,11 +195,14 @@ function PhotoStrip({
   carTitle,
   label,
   onOpen,
+  action,
 }: {
   photos: string[];
   carTitle: string;
   label: string;
   onOpen: (index: number, from: HTMLElement | null) => void;
+  /** Shown right under the photo (the "Watch cold start" button). */
+  action?: React.ReactNode;
 }) {
   const [index, setIndex] = useState(0);
   const indexRef = useRef(0);
@@ -294,6 +336,7 @@ function PhotoStrip({
           ))}
         </div>
       </div>
+      {action}
       {photos.length > 1 && (
         <div ref={thumbsRef} className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
           {photos.map((src, i) => (

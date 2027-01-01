@@ -1,7 +1,7 @@
 # Open items
 
 Kept in sync: every PR that finishes, adds or changes an item here updates this file in the same PR.
-Last updated: 2027-01-01 (confetti and cookie banner PR).
+Last updated: 2027-01-01 (listing videos PR).
 
 ## Current setup (important)
 - There is **no separate production database yet**. biddr.org (Vercel Production, branch `main`) uses the **same Supabase project as staging** (`llvwxllsymnodigglzzp`). The future live database `biddr-prod` has not been created.
@@ -17,6 +17,7 @@ Last updated: 2027-01-01 (confetti and cookie banner PR).
 - Releases 8–12 are on `main` (Release 11: Security Advisor, code scanning, Next 15, zod 4; Release 12: Bidding Terms section 4 wording, PR #153). Production was redeployed after Release 11.
 
 ## Still open now
+- [ ] **Migration 0059 (repair video)** is applied to the shared database with "Apply migrations to staging" once the listing-videos PR is merged (biddr.org uses the same database, so it covers both).
 - [ ] **Check biddr.org/test** now that Release 12 is on `main`: the gate, "coming soon" without legal links, no test tools, sign-in, a bid with a test card, admin, PDFs, the assistant, and the new Bidding Terms section 4 (owner).
 - [ ] **Admin → Premium seats → Check and fix** on staging (owner).
 - [ ] **GitHub code scanning:** now that Release 11 and 12 are on `main`, confirm every fixed alert is closed and list any that are left.

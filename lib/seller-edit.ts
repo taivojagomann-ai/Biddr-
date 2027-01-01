@@ -22,6 +22,12 @@ const extraSchema = z.object({
     .max(500)
     .refine((v) => v === "" || normalizeVideoUrl(v) !== null, "Paste a YouTube or Vimeo link, or leave this empty.")
     .transform((v) => (v === "" ? null : normalizeVideoUrl(v))),
+  repairVideoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || normalizeVideoUrl(v) !== null, "Paste a YouTube or Vimeo link, or leave this empty.")
+    .transform((v) => (v === "" ? null : normalizeVideoUrl(v))),
 });
 
 /** The car and the listing's text: the auctions columns they write, or field errors. */
@@ -56,6 +62,7 @@ export function parseListingEdit(input: unknown, restored: boolean): { ok: true;
       location_country: c.country,
       damage_history_summary: restored ? extra.data.damageSummary : null,
       video_url: extra.data.videoUrl,
+      repair_video_url: extra.data.repairVideoUrl,
       ...ownershipColumns(own.data),
     },
   };
@@ -141,7 +148,7 @@ export const EDIT_LABELS: Record<string, string> = {
   title: "Title", make: "Make", make_other: "Make not in the list", model: "Model", variant: "Variant", year: "Year", vin: "VIN",
   mileage_km: "Mileage (km)", engine: "Engine", transmission: "Transmission", drivetrain: "Drivetrain",
   exterior_color: "Exterior colour", location_city: "City", location_country: "Country",
-  damage_history_summary: "Damage and repair summary", video_url: "Video link", body_style: "Body style",
+  damage_history_summary: "Damage and repair summary", video_url: "Video link", repair_video_url: "Repair video link", body_style: "Body style",
   interior_color: "Interior colour", owner_count: "Number of owners", seller_type: "Seller", dealer_name: "Dealer company name",
   dealer_registry_code: "Dealer registry code", registration_country: "Registered in", is_registered: "Registered right now",
   highlights: "Highlights", equipment: "Equipment", modifications: "Modifications", no_modifications: "No modifications",

@@ -96,6 +96,8 @@ test.describe("cookie consent", () => {
       return r.fulfill({ status: 200, contentType: "text/html", body: "<html></html>" });
     });
     await page.goto(`/auctions/${a.id}`);
+    // The video sits in the gallery's Video tab (opened by "Watch cold start"); opening the tab loads nothing either.
+    await page.getByRole("button", { name: /^Watch cold start/ }).click();
     const placeholder = page.locator("[data-video-placeholder]");
     await expect(placeholder).toBeVisible();
     await expect(page.locator("iframe[src*='youtube']")).toHaveCount(0);

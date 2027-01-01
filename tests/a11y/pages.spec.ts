@@ -89,7 +89,7 @@ function sellDraft(step: number) {
       serviceHistory: [{ date: "2025-06", mileage: "11000", description: "Oil service", workshop: "BMW Tallinn" }],
       itemsIncluded: ["Second key"], sellerNotes: "Garaged.",
       damageSummary: "Rear bumper replaced at a main-dealer body shop after a car park scrape. Airbags did not deploy.",
-      videoUrl: "", startingBid: "60000", reserve: "70000", confirmed: false, termsAccepted: false,
+      videoUrl: "", repairVideoUrl: "", startingBid: "60000", reserve: "70000", confirmed: false, termsAccepted: false,
       dealerInspection: "yes", reportDealerName: "Demo BMW Centre", reportDealerCity: "Helsinki", reportDealerCountry: "FI",
       reportDate: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10), reportMileage: "11900",
       reportFiles: [{ path: `${ME}/3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f/aaaaaaaa-0000-4000-8000-000000000001.pdf`, name: "bmw-report.pdf" }],
@@ -1254,6 +1254,55 @@ test.describe("Dealer inspected and Accident repaired badges", () => {
       "this isn't an independent check",
     );
     await expectNoSeriousViolations(page, "Selling dealer inspection");
+  });
+
+  // Desktop and phone: the listing videos live in the gallery's Video tab (not at the bottom of the page).
+  test("the Video tab holds the cold start and the repair video, and Watch cold start opens it", async ({ page }) => {
+    await page.goto(`/auctions/${RESTORED}`);
+    const tab = page.getByRole("tab", { name: "Video", exact: true });
+    await expect(tab).toBeVisible();
+    await expect(tab).toHaveAttribute("aria-selected", "false");
+    // Nothing from the video providers and no video section until the tab is opened.
+    await expect(page.locator("[data-video]")).toHaveCount(0);
+    // Only the video providers' frames count: other scripts on the page (for example Stripe) may add frames of their own.
+    const frames = page.locator("iframe[src*='youtube-nocookie.com'], iframe[src*='player.vimeo.com']");
+    const watch = page.getByRole("button", { name: /^Watch cold start/ });
+    await expect(watch).toBeVisible();
+    await watch.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const panel = page.getByRole("tabpanel", { name: "Video" });
+    await expect(panel).toBeFocused();
+    await expect(panel.getByRole("heading", { level: 2, name: "Cold start and walkaround" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Repair" })).toBeVisible();
+    await expect(panel.locator("[data-video-placeholder]")).toHaveCount(2);
+    await expect(frames).toHaveCount(0);
+    // The button belongs to the photo tabs: in the Video tab it is gone. The videos are not repeated at the bottom of the page.
+    await expect(watch).toHaveCount(0);
+    await expect(page.locator("[data-video]")).toHaveCount(2);
+    // Each video asks on its own (privacy: a frame is loaded only after its own Play).
+    await panel.locator("[data-video='video-heading-repair']").getByRole("button", { name: "Play video" }).click();
+    await expect(frames).toHaveCount(1);
+    await expect(page.locator("iframe[src*='player.vimeo.com/video/123456789']")).toHaveCount(1);
+    await expect(panel.locator("[data-video-placeholder]")).toHaveCount(1);
+    await noHorizontalScroll(page, "Video tab");
+    // Only the tab panel: focusing it scrolled the page, and the sticky header then overlaps other parts of the page.
+    await expectNoSeriousViolations(page, "Video tab", '[role="tabpanel"]');
+    // Back to the photos: the Watch button is there again and the frame is gone.
+    await page.getByRole("tab", { name: /^Exterior/ }).click();
+    await expect(page.getByRole("button", { name: /^Watch cold start/ })).toBeVisible();
+    await expect(frames).toHaveCount(0);
+  });
+
+  test("only a cold start video: no Repair heading; no video at all: no Video tab and no button", async ({ page }) => {
+    await page.goto(`/auctions/${LIVE}`);
+    await page.getByRole("tab", { name: "Video", exact: true }).click();
+    const panel = page.getByRole("tabpanel", { name: "Video" });
+    await expect(panel.getByRole("heading", { level: 2, name: "Cold start and walkaround" })).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2, name: "Repair" })).toHaveCount(0);
+    await page.goto(`/auctions/${SOLD}`);
+    await expect(page.getByRole("tab", { name: /^Exterior/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Video", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Watch / })).toHaveCount(0);
   });
 
   test("the accident damage photo section is called Before repair", async ({ page }) => {

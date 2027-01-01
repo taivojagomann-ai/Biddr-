@@ -727,6 +727,8 @@ export function SellForm({
               pendingError={pendingError}
               videoUrl={values.videoUrl}
               onVideoUrl={(v) => set("videoUrl", v)}
+              repairVideoUrl={values.repairVideoUrl}
+              onRepairVideoUrl={(v) => set("repairVideoUrl", v)}
               onAdd={addPhotos}
               onRemove={removePhoto}
               onRetry={retryPhoto}
