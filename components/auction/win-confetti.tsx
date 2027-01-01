@@ -3,19 +3,42 @@ import { useEffect } from "react";
 
 const COLORS = ["#FF5500", "#FFB38A", "#F4F4F5", "#FACC15"];
 
-/** localStorage key: one celebration per user per auction. */
-export const confettiKey = (auctionId: string, userId: string) => `biddr:won:${auctionId}:${userId}`;
+/**
+ * localStorage key: one celebration per user per *settlement*, not per auction id. A settlement is the auction id plus the end
+ * time it closed at (the same pair `buyer_payments.auction_ends_at` uses): a reset or relisted auction has a new end time, so
+ * it celebrates again. The end time is compared as milliseconds, so the realtime and server-rendered spellings agree.
+ */
+export const confettiKey = (auctionId: string, endsAt: string | null | undefined, userId: string) => {
+  const ms = endsAt ? Date.parse(endsAt) : NaN;
+  return `biddr:won:${auctionId}:${Number.isFinite(ms) ? ms : "none"}:${userId}`;
+};
+
+/** Forgets every remembered win of this auction in this browser (used by "Reset for testing"). Returns how many were removed. */
+export function clearConfettiMemory(auctionId: string): number {
+  try {
+    const prefix = `biddr:won:${auctionId}:`;
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(prefix)) keys.push(k);
+    }
+    keys.forEach((k) => window.localStorage.removeItem(k));
+    return keys.length;
+  } catch {
+    return 0;
+  }
+}
 
 /**
  * The winner's confetti (DECISIONS.md point 45), across the whole viewport: a burst from the centre, then 250 ms later one from the
  * left edge (angled up-right) and 400 ms later one from the right edge (angled up-left). Mounted only when the server has
- * confirmed the win. Fires once per user per auction (remembered in localStorage), so a reload does not repeat it, and never
- * with prefers-reduced-motion. On phones the centre burst starts just above the sticky bid bar.
+ * confirmed the win. Fires once per user per settlement (remembered in localStorage, see `confettiKey`), so a reload does not repeat it, and never
+ * with prefers-reduced-motion (the only reason it is skipped once the win is confirmed). On phones the centre burst starts just above the sticky bid bar.
  */
-export function WinConfetti({ auctionId, userId }: { auctionId: string; userId: string }) {
+export function WinConfetti({ auctionId, userId, endsAt }: { auctionId: string; userId: string; endsAt: string | null }) {
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const key = confettiKey(auctionId, userId);
+    const key = confettiKey(auctionId, endsAt, userId);
     try {
       if (window.localStorage.getItem(key)) return;
       window.localStorage.setItem(key, "1");
@@ -39,6 +62,6 @@ export function WinConfetti({ auctionId, userId }: { auctionId: string; userId: 
       cancelled = true;
       timers.forEach(clearTimeout);
     };
-  }, [auctionId, userId]);
+  }, [auctionId, userId, endsAt]);
   return null;
 }

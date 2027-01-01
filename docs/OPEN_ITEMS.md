@@ -1,7 +1,7 @@
 # Open items
 
 Kept in sync: every PR that finishes, adds or changes an item here updates this file in the same PR.
-Last updated: 2026-12-31 (after Release 12, PR #155).
+Last updated: 2027-01-01 (confetti and cookie banner PR).
 
 ## Current setup (important)
 - There is **no separate production database yet**. biddr.org (Vercel Production, branch `main`) uses the **same Supabase project as staging** (`llvwxllsymnodigglzzp`). The future live database `biddr-prod` has not been created.
@@ -27,7 +27,7 @@ Last updated: 2026-12-31 (after Release 12, PR #155).
 ## Before public launch (see the live setup guide; not now)
 - [ ] Create `biddr-prod`, apply all migrations (`supabase/production-setup.sql`), run the Security Advisor there.
 - [ ] `biddr-prod`: custom SMTP, one-time-code email templates, code length 6 and expiry 600.
-- [ ] Vercel Production: switch to the `biddr-prod` Supabase project and the Stripe live keys, `NEXT_PUBLIC_APP_ENV=production`, `PRELAUNCH_COOKIE_SECRET`.
+- [ ] Vercel Production: switch to the `biddr-prod` Supabase project and the Stripe live keys, `NEXT_PUBLIC_APP_ENV=production`, `PRELAUNCH_COOKIE_SECRET`. The cookie banner and Google Analytics appear only with `NEXT_PUBLIC_APP_ENV=production` **and** `NEXT_PUBLIC_GA_MEASUREMENT_ID` set (redeploy after setting either; DECISIONS 61).
 - [ ] Stripe live webhook including the dispute events (`charge.dispute.*`).
 - [ ] Real-card test behind `/test`.
 - [ ] Cookie Policy date and the legal placeholders filled in; lawyer review.

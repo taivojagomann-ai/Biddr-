@@ -250,7 +250,7 @@ export function AuctionLive({
       </p>
       {preview ? null : <TimerAnnouncer endsAt={auction.ends_at} live={auction.status === "live" && !auction.paused_at} initialNow={initialNow} />}
       {userId && auction.status === "sold" && auction.leading_bidder_id === userId && auction.sold_via !== "post_auction" && !auction.price_hidden && !preview ? (
-        <WinConfetti auctionId={auction.id} userId={userId} />
+        <WinConfetti auctionId={auction.id} userId={userId} endsAt={auction.ends_at} />
       ) : null}
 
       <StickyBidBar {...ui} />
