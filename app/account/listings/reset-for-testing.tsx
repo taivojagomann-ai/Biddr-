@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton } from "@/app/admin/auctions/[id]/confirm-button";
+import { clearConfettiMemory } from "@/components/auction/win-confetti";
 import { LocalDateTime } from "@/components/local-date-time";
 import { Input } from "@/components/ui/input";
 import { RESET_CONFIRM, RESET_LABEL, RESET_MINUTES_DEFAULT, RESET_MINUTES_MAX, testResetVisible } from "@/lib/test-reset-guard";
@@ -35,6 +36,8 @@ export function ResetForTesting({ auctionId, title }: { auctionId: string; title
       return false;
     }
     setEndsAt(body.endsAt);
+    // The winner's confetti is remembered per settlement; forget this browser's memory of the earlier win too.
+    clearConfettiMemory(auctionId);
     router.refresh();
     return true;
   }

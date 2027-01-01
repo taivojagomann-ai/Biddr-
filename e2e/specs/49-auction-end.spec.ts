@@ -8,7 +8,7 @@
 import { test, expect, expectAccessible, expectNoHorizontalScroll, realtimeReady, signIn } from "../support/fixtures";
 import { bid, createAuction, createUser, getAuction, iso, readyBidder, runJob, setAuction } from "../support/factory";
 import { endView, endViewPreview, formatPanelTime, isPastEnd, panelPhase, timerAnnouncement } from "../../lib/auction-end";
-import { confettiKey } from "../../components/auction/win-confetti";
+import { clearConfettiMemory, confettiKey } from "../../components/auction/win-confetti";
 
 test.skip(({ isMobile }) => isMobile, "runs once; the phone bar is checked at a phone width below");
 
@@ -48,6 +48,46 @@ test.describe("the rules, without a browser", () => {
     expect(isPastEnd({ status: "live", ends_at: new Date(now + 1000).toISOString() }, now)).toBe(false);
     expect(isPastEnd({ status: "live", ends_at: new Date(now - 1).toISOString(), paused_at: new Date(now - 5000).toISOString() }, now)).toBe(false);
     expect(isPastEnd({ status: "sold", ends_at: new Date(now - 1).toISOString() }, now)).toBe(false);
+  });
+
+  test("the confetti is remembered per settlement (auction id + end time), not per auction id", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const first = "2026-05-01T10:00:00+00:00";
+    // The same instant in the other spelling (realtime vs server render) is the same settlement.
+    expect(confettiKey(id, first, "u")).toBe(confettiKey(id, "2026-05-01T10:00:00.000Z", "u"));
+    // A reset or relisted auction closes at a new time: a new settlement, so it celebrates again.
+    expect(confettiKey(id, "2026-05-01T12:30:00+00:00", "u")).not.toBe(confettiKey(id, first, "u"));
+    // Another winner of the same settlement, and another auction, are separate too.
+    expect(confettiKey(id, first, "v")).not.toBe(confettiKey(id, first, "u"));
+    expect(confettiKey("22222222-2222-4222-8222-222222222222", first, "u")).not.toBe(confettiKey(id, first, "u"));
+    // The old per-auction key never matches a new one.
+    expect(confettiKey(id, first, "u")).not.toBe(`biddr:won:${id}:u`);
+    expect(confettiKey(id, null, "u")).toBe(`biddr:won:${id}:none:u`);
+  });
+
+  test("clearConfettiMemory forgets every remembered win of that auction only", () => {
+    const store = new Map<string, string>();
+    const fake = {
+      get length() { return store.size; },
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      removeItem: (k: string) => void store.delete(k),
+    };
+    const g = globalThis as unknown as { window?: unknown };
+    const before = g.window;
+    g.window = { localStorage: fake };
+    try {
+      const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      const b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+      store.set(confettiKey(a, "2026-05-01T10:00:00Z", "u"), "1");
+      store.set(confettiKey(a, "2026-05-02T10:00:00Z", "u"), "1");
+      store.set(`biddr:won:${a}:u`, "1"); // the old per-auction key
+      store.set(confettiKey(b, "2026-05-01T10:00:00Z", "u"), "1");
+      store.set("biddr:sell-draft:u", "keep");
+      expect(clearConfettiMemory(a)).toBe(3);
+      expect(Array.from(store.keys()).sort()).toEqual([confettiKey(b, "2026-05-01T10:00:00Z", "u"), "biddr:sell-draft:u"].sort());
+    } finally {
+      g.window = before;
+    }
   });
 
   test("the win state needs the server's settlement: a timer at 0 only gives Bidding closed", () => {
@@ -261,17 +301,18 @@ test.describe("the result, only after the server has settled it", () => {
     await expect(panel).toHaveAttribute("data-end-view", "closed", { timeout: 15_000 });
     await expect(page.getByText("You won!")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Pay buyer fee to see seller" })).toHaveCount(0);
-    expect(await page.evaluate((k) => window.localStorage.getItem(k), confettiKey(a.id, winner.id))).toBeNull();
-
     // The server settles it.
     await runJob("advance_auction_states");
+    const settled = await getAuction<{ ends_at: string }>(a.id);
+    const winKey = confettiKey(a.id, settled.ends_at, winner.id);
+    expect(await page.evaluate((k) => window.localStorage.getItem(k), winKey)).toBeNull();
     await expect(panel).toHaveAttribute("data-end-view", "won", { timeout: 20_000 });
     await expect(panel.getByText("You won!")).toBeVisible();
     await expect(panel.locator("[data-ring-tone]")).toHaveAttribute("data-ring-tone", "green");
     await expect(panel.getByText("Buyer fee", { exact: true })).toBeVisible();
     await expect(panel.getByRole("link", { name: "Pay buyer fee to see seller" })).toHaveAttribute("href", "/account/purchases");
     await expect(page.getByRole("status").filter({ hasText: "You won the auction" })).toHaveCount(1);
-    await expect.poll(() => page.evaluate((k) => window.localStorage.getItem(k), confettiKey(a.id, winner.id))).toBe("1");
+    await expect.poll(() => page.evaluate((k) => window.localStorage.getItem(k), winKey)).toBe("1");
     await expectAccessible(page, "The win state", "#bid");
 
     // A reload does not celebrate again: the canvas of the first burst is gone and none is made.
@@ -306,7 +347,29 @@ test.describe("the result, only after the server has settled it", () => {
     await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "won");
     await page.waitForTimeout(800);
     await expect(page.locator("canvas")).toHaveCount(0);
-    expect(await page.evaluate((k) => window.localStorage.getItem(k), confettiKey(a.id, winner.id))).toBeNull();
+    const settled = await getAuction<{ ends_at: string }>(a.id);
+    expect(await page.evaluate((k) => window.localStorage.getItem(k), confettiKey(a.id, settled.ends_at, winner.id))).toBeNull();
+  });
+
+  test("an earlier win of the same auction id does not silence the next one (reset or relisted auction)", async ({ page, context }) => {
+    const a = await createAuction({ seller: await createUser({ role: "seller" }), startingBid: 10_000, endsAt: iso(30 * MIN) });
+    const winner = await readyBidder(a.id);
+    expect((await bid(winner, a.id, 10_000)).error).toBeNull();
+    await setAuction(a.id, { ends_at: iso(-SEC) });
+    await runJob("advance_auction_states");
+    const settled = await getAuction<{ ends_at: string }>(a.id);
+    const current = confettiKey(a.id, settled.ends_at, winner.id);
+    await signIn(context, winner);
+    // What an earlier test win left in this browser: the old per-auction key, and the key of another settlement (another end time).
+    await page.addInitScript(([oldKey, otherSettlement]) => {
+      window.localStorage.setItem(oldKey, "1");
+      window.localStorage.setItem(otherSettlement, "1");
+    }, [`biddr:won:${a.id}:${winner.id}`, confettiKey(a.id, "2020-01-01T00:00:00Z", winner.id)] as const);
+    await page.goto(`/auctions/${a.id}`);
+    await expect(page.locator("#bid")).toHaveAttribute("data-end-view", "won");
+    // It fires now (this settlement has no memory yet) and remembers this settlement only.
+    await expect.poll(() => page.evaluate((k) => window.localStorage.getItem(k), current)).toBe("1");
+    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 5_000 });
   });
 
   test("reserve not met and no bids show their result with See similar cars", async ({ page }) => {
