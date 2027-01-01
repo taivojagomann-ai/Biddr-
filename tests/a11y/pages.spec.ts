@@ -1264,6 +1264,8 @@ test.describe("Dealer inspected and Accident repaired badges", () => {
     await expect(tab).toHaveAttribute("aria-selected", "false");
     // Nothing from the video providers and no video section until the tab is opened.
     await expect(page.locator("[data-video]")).toHaveCount(0);
+    // Only the video providers' frames count: other scripts on the page (for example Stripe) may add frames of their own.
+    const frames = page.locator("iframe[src*='youtube-nocookie.com'], iframe[src*='player.vimeo.com']");
     const watch = page.getByRole("button", { name: /^Watch cold start/ });
     await expect(watch).toBeVisible();
     await watch.click();
@@ -1273,13 +1275,13 @@ test.describe("Dealer inspected and Accident repaired badges", () => {
     await expect(panel.getByRole("heading", { level: 2, name: "Cold start and walkaround" })).toBeVisible();
     await expect(panel.getByRole("heading", { level: 2, name: "Repair" })).toBeVisible();
     await expect(panel.locator("[data-video-placeholder]")).toHaveCount(2);
-    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(frames).toHaveCount(0);
     // The button belongs to the photo tabs: in the Video tab it is gone. The videos are not repeated at the bottom of the page.
     await expect(watch).toHaveCount(0);
     await expect(page.locator("[data-video]")).toHaveCount(2);
     // Each video asks on its own (privacy: a frame is loaded only after its own Play).
     await panel.locator("[data-video='video-heading-repair']").getByRole("button", { name: "Play video" }).click();
-    await expect(page.locator("iframe")).toHaveCount(1);
+    await expect(frames).toHaveCount(1);
     await expect(page.locator("iframe[src*='player.vimeo.com/video/123456789']")).toHaveCount(1);
     await expect(panel.locator("[data-video-placeholder]")).toHaveCount(1);
     await noHorizontalScroll(page, "Video tab");
@@ -1288,7 +1290,7 @@ test.describe("Dealer inspected and Accident repaired badges", () => {
     // Back to the photos: the Watch button is there again and the frame is gone.
     await page.getByRole("tab", { name: /^Exterior/ }).click();
     await expect(page.getByRole("button", { name: /^Watch cold start/ })).toBeVisible();
-    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(frames).toHaveCount(0);
   });
 
   test("only a cold start video: no Repair heading; no video at all: no Video tab and no button", async ({ page }) => {
