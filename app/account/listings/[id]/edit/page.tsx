@@ -89,6 +89,7 @@ export default async function EditListingPage(props: { params: Promise<{ id: str
                   country: a.location_country,
                   damageSummary: a.damage_history_summary ?? "",
                   videoUrl: a.video_url ?? "",
+                  repairVideoUrl: a.repair_video_url ?? "",
                   bodyStyle: a.body_style ?? "",
                   interiorColor: a.interior_color ?? "",
                   ownerCount: a.owner_count ? String(a.owner_count) : "",

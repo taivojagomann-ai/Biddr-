@@ -41,7 +41,7 @@ export function ListingForm({
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((p) => ({ ...p, [k]: value }));
   const models = useModelSuggestions(v.makeOther ? "" : v.make);
 
-  const text = (key: "title" | "year" | "vin" | "variant" | "engine" | "transmission" | "exteriorColor" | "city" | "mileageKm" | "videoUrl" | "interiorColor" | "ownerCount" | "dealerName" | "dealerRegistryCode", label: string, opts: { optional?: boolean; wide?: boolean; inputMode?: "numeric" | "url" } = {}) => (
+  const text = (key: "title" | "year" | "vin" | "variant" | "engine" | "transmission" | "exteriorColor" | "city" | "mileageKm" | "videoUrl" | "repairVideoUrl" | "interiorColor" | "ownerCount" | "dealerName" | "dealerRegistryCode", label: string, opts: { optional?: boolean; wide?: boolean; inputMode?: "numeric" | "url" } = {}) => (
     <div className={opts.wide ? "sm:col-span-2" : undefined}>
       <Label htmlFor={`listing-${key}`} optional={opts.optional}>
         {label}
@@ -212,7 +212,8 @@ export function ListingForm({
         />
         <FieldNote error={fe.damageSummary} hint={restored ? "Shown to bidders. Accident-repaired cars must have one." : undefined} />
       </div>
-      {text("videoUrl", "Video link (YouTube or Vimeo)", { optional: true, wide: true, inputMode: "url" })}
+      {text("videoUrl", "Cold start video link (YouTube or Vimeo)", { optional: true, wide: true, inputMode: "url" })}
+      {text("repairVideoUrl", "Repair video link (YouTube or Vimeo)", { optional: true, wide: true, inputMode: "url" })}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : seller ? "Save changes" : "Save listing details"}

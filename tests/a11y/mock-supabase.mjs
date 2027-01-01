@@ -36,7 +36,7 @@ const base = {
   exterior_color: "Isle of Man Green", location_country: "EE", damage_history_summary: null,
   inspection_partner_name: null, inspection_report_url: null, inspection_date: null, inspection_highlights: [],
   inspection_type: null, inspected_by_seller: false,
-  before_photos_urls: [], video_url: null, has_reserve: false, reserve_met: false, current_bid: null,
+  before_photos_urls: [], video_url: null, repair_video_url: null, has_reserve: false, reserve_met: false, current_bid: null,
   leading_bidder_id: null, bid_count: 0, min_bid_increment: 250, created_at: iso(-72 * H), updated_at: iso(-H),
   seller: { username: "baltic_m", country: "EE" },
 };
@@ -75,6 +75,7 @@ const AUCTIONS = [
     inspection_partner_name: "Demo Audi Centre, Riga", inspection_type: "authorised_dealer", inspection_report_url: `${BASE}/storage/v1/object/public/inspection-reports/r2.pdf`,
     inspection_highlights: ["Chassis measured within factory tolerance"], gallery_urls: gallery("rs4"),
     before_photos_urls: [photo("rs4-before-1"), photo("rs4-before-2")], starting_bid: 30000, has_reserve: false,
+    video_url: "https://youtu.be/9bZkp7q19f0", repair_video_url: "https://vimeo.com/123456789",
     starts_at: iso(-2 * 24 * H), ends_at: iso(30 * H), status: "live",
     // A premium seat (0035): featured although it ends in more than 24 hours.
     premium_seat_until: iso(30 * H), premium_seat_source: "admin",

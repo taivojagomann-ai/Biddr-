@@ -70,6 +70,8 @@ export interface Auction {
   before_photos_urls: string[];
   gallery_urls: GalleryUrls;
   video_url: string | null;
+  /** Optional second video, the repair process (0059). */
+  repair_video_url: string | null;
   starting_bid: number;
   has_reserve: boolean;
   /** The seller chose "Other": the make isn't in lib/data/car-makes.ts (0023). */

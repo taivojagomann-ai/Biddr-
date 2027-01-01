@@ -136,6 +136,12 @@ export const listingSchema = z.object({
     .max(500)
     .refine((v) => v === "" || normalizeVideoUrl(v) !== null, "Paste a YouTube or Vimeo link, or leave this empty.")
     .transform((v) => (v === "" ? null : normalizeVideoUrl(v))),
+  repairVideoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || normalizeVideoUrl(v) !== null, "Paste a YouTube or Vimeo link, or leave this empty.")
+    .transform((v) => (v === "" ? null : normalizeVideoUrl(v))),
   // Ownership and registration (0007). Optional for admins, since older listings may lack them.
   bodyStyle: z.union([bodyStyleSchema, z.literal("")]).transform((v) => (v === "" ? null : v)),
   interiorColor: optionalText(60, "interior colour"),

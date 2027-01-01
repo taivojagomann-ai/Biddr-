@@ -207,6 +207,7 @@ export function ReviewStep({
             <Row key={s.key} label={s.label} value={`${photos[s.key].length} photos`} />
           ))}
           <Row label="Video" value={values.videoUrl} />
+          <Row label="Repair video" value={values.repairVideoUrl} />
         </Block>
 
         <Block title="Price and inspection" step={STEP.price} onEdit={onEdit} hasErrors={stepsWithErrors.has(STEP.price)}>

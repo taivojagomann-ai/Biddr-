@@ -151,6 +151,7 @@ export async function updateListing(input: unknown): Promise<AdminResult> {
     location_country: v.country,
     damage_history_summary: v.damageSummary,
     video_url: v.videoUrl,
+    repair_video_url: v.repairVideoUrl,
     body_style: v.bodyStyle,
     interior_color: v.interiorColor,
     owner_count: v.ownerCount,

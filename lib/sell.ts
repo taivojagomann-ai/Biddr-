@@ -126,6 +126,8 @@ export interface SellInput extends OwnershipInput, DetailsInput, HistoryReportVa
   damageSummary: string;
   photos: SellPhotos;
   videoUrl: string;
+  /** Optional second video: the repair process (migration 0059). */
+  repairVideoUrl: string;
   startingBid: string;
   reserve: string;
   /** Required, no default: does the seller have an authorised dealer's pre-sale inspection report? */
@@ -153,7 +155,7 @@ export const FIELD_STEP: Record<SellField, StepId> = {
   hadDamage: 2, damageSummary: 2,
   highlights: 3, equipment: 3, modifications: 3, noModifications: 3, knownFlaws: 3, noKnownFlaws: 3,
   serviceHistory: 3, itemsIncluded: 3, sellerNotes: 3,
-  "photos.exterior": 4, "photos.interior": 4, "photos.mechanical": 4, "photos.before": 4, videoUrl: 4,
+  "photos.exterior": 4, "photos.interior": 4, "photos.mechanical": 4, "photos.before": 4, videoUrl: 4, repairVideoUrl: 4,
   startingBid: 5, reserve: 5, dealerInspection: 5, reportDealerName: 5, reportDealerCity: 5, reportDealerCountry: 5,
   reportDate: 5, reportMileage: 5, reportFiles: 5,
   historyReport: 5, historyFiles: 5, historyLink: 5, historyShareAllowed: 5,
@@ -173,6 +175,7 @@ export function emptySellInput(draftId: string, country: Country | ""): SellInpu
     noKnownFlaws: false, serviceHistory: [emptyServiceRow()], itemsIncluded: [""], sellerNotes: "",
     photos: { exterior: [], interior: [], mechanical: [], before: [] },
     videoUrl: "",
+    repairVideoUrl: "",
     startingBid: "", reserve: "", dealerInspection: "", reportDealerName: "", reportDealerCity: "", reportDealerCountry: "",
     reportDate: "", reportMileage: "", reportFiles: [],
     historyReport: "", historyFiles: [], historyLink: "", historyShareAllowed: false,
@@ -332,6 +335,7 @@ export function photosSchema(restored: boolean) {
     .object({
       photos: z.object({ exterior: urlList, interior: urlList, mechanical: urlList, before: urlList }),
       videoUrl: z.string().trim().max(500),
+      repairVideoUrl: z.string().trim().max(500).default(""),
     })
     .superRefine((v, ctx) => {
       for (const s of photoSectionsFor(restored)) {
@@ -347,10 +351,14 @@ export function photosSchema(restored: boolean) {
       if (v.videoUrl && !normalizeVideoUrl(v.videoUrl)) {
         ctx.addIssue({ code: "custom", path: ["videoUrl"], message: "Paste a YouTube or Vimeo link, or leave this empty." });
       }
+      if (v.repairVideoUrl && !normalizeVideoUrl(v.repairVideoUrl)) {
+        ctx.addIssue({ code: "custom", path: ["repairVideoUrl"], message: "Paste a YouTube or Vimeo link, or leave this empty." });
+      }
     })
     .transform((v) => ({
       photos: { ...v.photos, before: restored ? v.photos.before : [] },
       videoUrl: v.videoUrl ? normalizeVideoUrl(v.videoUrl) : null,
+      repairVideoUrl: v.repairVideoUrl ? normalizeVideoUrl(v.repairVideoUrl) : null,
     }));
 }
 
@@ -588,6 +596,7 @@ export function listingColumns(parsed: Extract<ReturnType<typeof parseSubmission
     gallery_urls: { exterior: v.photos.exterior, interior: v.photos.interior, mechanical: v.photos.mechanical },
     before_photos_urls: v.photos.before,
     video_url: v.videoUrl,
+    repair_video_url: v.repairVideoUrl,
     starting_bid: v.startingBid,
     ...ownershipColumns(parsed.ownership),
     ...detailsColumns(parsed.details),
